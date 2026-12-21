@@ -25,3 +25,10 @@ yarn-error.log*
 .idea
 *.swp
 .superpowers/
+
+# Catalogue tool (Python)
+tools/catalogue/.venv/
+tools/catalogue/snapshots/
+tools/catalogue/out/
+__pycache__/
+.pytest_cache/
