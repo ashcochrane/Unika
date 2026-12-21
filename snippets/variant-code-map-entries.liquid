@@ -1,11 +1,16 @@
 {% comment %}
-  One product's entries for variant-code-map, each emitted as
-  `,"<code>":{...}` so the caller can join products by dropping the first comma.
-  The first variant per code wins; codes are unique across ColorFill products,
-  so de-duplicating within the product is enough.
+  One product's records for variant-code-map, one per SKU code, each emitted as
+  `|~|<code>|=|{...}` so the caller can split them and de-duplicate codes
+  across products.
+
+  A ColorFill colour sells a Single and an Outer under the same code
+  ("71101000-CF007" and "71101000-CF007-9"), so the variant is chosen by option
+  value, not position: the first variant for the code with an option value
+  containing `prefer`, else the first variant for the code.
 
   Accepts:
   - target: {Product}
+  - prefer: {String} "Single" or "Outer"
 {% endcomment %}
 
 {%- assign seen = ';' -%}
@@ -15,13 +20,28 @@
     {%- assign code = parts[1] | strip | upcase -%}
     {%- assign needle = code | append: ';' | prepend: ';' -%}
     {%- unless seen contains needle -%}
-      {%- assign seen = seen | append: code | append: ';' -%}
-      {%- assign label = target.title -%}
-      {%- if target.variants.size > 1 -%}
-        {%- assign label = target.title | append: ' — ' | append: variant.title -%}
-      {%- endif -%}
-      ,{{ code | json }}:{"id":{{ variant.id }},"available":{{ variant.available }},"title":{{ label | json }},"price":
-      {{- variant.price | money_with_currency | json -}}
+      {%- liquid
+        assign seen = seen | append: code | append: ';'
+        assign chosen = variant
+        for candidate in target.variants
+          assign candidate_parts = candidate.sku | split: '-'
+          assign candidate_code = candidate_parts[1] | strip | upcase
+          if candidate_code == code
+            assign candidate_options = candidate.options | join: '|'
+            if candidate_options contains prefer
+              assign chosen = candidate
+              break
+            endif
+          endif
+        endfor
+
+        assign label = target.title
+        if target.variants.size > 1
+          assign label = target.title | append: ' — ' | append: chosen.title
+        endif
+      -%}
+      |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ chosen.available }},"title":{{ label | json }},"price":
+      {{- chosen.price | money_with_currency | json -}}
       }
     {%- endunless -%}
   {%- endif -%}

@@ -1,0 +1,10 @@
+{% comment %}
+  Outputs "true" when the visitor is a B2B buyer in the AU Trade market, which
+  buys outers only. The one place the theme decides "AU trade"; capture it:
+
+    {%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+    {%- if au_trade contains 'true' -%} … {%- endif -%}
+
+  Presentation only: the AU Trade catalog's quantity rules enforce outers.
+{% endcomment %}
+{%- if customer.b2b? and localization.market.handle == 'au-trade' -%}true{%- endif -%}

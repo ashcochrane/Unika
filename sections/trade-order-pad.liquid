@@ -22,14 +22,17 @@
   if pad_collection == blank or pad_collection.products_count == 0
     assign pad_collection = collections.all
   endif
+-%}
 
-  comment
-    Australian trade buys outers only, so Single variants are left off the pad
-    there. This is presentation, not enforcement: the AU Trade catalog's quantity
-    rules are what stop a Single being bought.
-  endcomment
+{%- comment -%}
+  Australian trade buys outers only, so Single variants are left off the pad
+  there. This is presentation, not enforcement: the AU Trade catalog's quantity
+  rules are what stop a Single being bought.
+{%- endcomment -%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- liquid
   assign hide_singles = false
-  if customer.b2b? and localization.market.handle == 'au-trade'
+  if au_trade contains 'true'
     assign hide_singles = true
   endif
 -%}
@@ -110,6 +113,19 @@
           {%- endcomment -%}
           {%- paginate pad_collection.products by 250 -%}
             {%- for product in pad_collection.products -%}
+              {%- liquid
+                if hide_singles
+                  assign shown = 0
+                  for variant in product.variants
+                    unless variant.options contains 'Single'
+                      assign shown = shown | plus: 1
+                    endunless
+                  endfor
+                  if shown == 0
+                    continue
+                  endif
+                endif
+              -%}
               <tbody class="order-pad__group" data-order-pad-group>
                 {%- if product.variants.size > 1 -%}
                   <tr class="order-pad__group-head">

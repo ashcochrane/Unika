@@ -3,16 +3,16 @@
 
   Variant SKUs are shaped "<internal>-<code>[-<packsize>]", e.g.
   "71100961-CB402" or "71101000-CF007-9". The code is index 1 after splitting
-  on "-". A ColorFill colour sells a Single and an Outer under the same code, so
-  the first variant per code wins (product variant order puts Single first).
-  TopSeal has two variants per code too, so this stays ColorFill-only until the
-  value shape becomes an array.
+  on "-". Where a code has a Single and an Outer, the Outer is chosen for AU
+  trade buyers (who buy outers only) and the Single for everyone else. A code
+  appears once: the first product listing it wins. TopSeal has two variants per
+  code too, so this stays ColorFill-only until the value shape becomes an array.
 
   Accepts:
   - collection_handle: {String} read every product in this collection (paginated,
     so it is not capped by all_products' 20-handle limit). Preferred.
   - product_handles: {String} comma-separated product handles. Fallback for when
-    the collection does not exist yet; capped at 20 handles by all_products.
+    the collection has no products yet; capped at 20 handles by all_products.
 
   Never render this inside another paginate tag.
 
@@ -21,13 +21,21 @@
   {% render 'variant-code-map', product_handles: 'colorfill-box' %}
 {% endcomment %}
 
-{%- capture entries -%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- liquid
+  assign prefer = 'Single'
+  if au_trade contains 'true'
+    assign prefer = 'Outer'
+  endif
+-%}
+
+{%- capture records -%}
   {%- if collection_handle != blank -%}
     {%- assign source = collections[collection_handle] -%}
     {% # theme-check-disable PaginationSize %}
     {%- paginate source.products by 250 -%}
       {%- for target in source.products -%}
-        {%- render 'variant-code-map-entries', target: target -%}
+        {%- render 'variant-code-map-entries', target: target, prefer: prefer -%}
       {%- endfor -%}
     {%- endpaginate -%}
     {% # theme-check-enable PaginationSize %}
@@ -35,10 +43,33 @@
     {%- assign handles = product_handles | split: ',' -%}
     {%- for handle in handles -%}
       {%- assign handle_key = handle | strip -%}
-      {%- render 'variant-code-map-entries', target: all_products[handle_key] -%}
+      {%- render 'variant-code-map-entries', target: all_products[handle_key], prefer: prefer -%}
     {%- endfor -%}
   {%- endif -%}
 {%- endcapture -%}
+
+{%- liquid
+  assign seen = ';'
+  assign entries = ''
+  assign rows = records | split: '|~|'
+  for row in rows
+    assign row_parts = row | split: '|=|'
+    if row_parts.size < 2
+      continue
+    endif
+    assign code = row_parts[0] | strip
+    assign needle = ';' | append: code | append: ';'
+    if seen contains needle
+      continue
+    endif
+    assign seen = seen | append: code | append: ';'
+    assign entry = code | json | append: ':' | append: row_parts[1]
+    if entries != blank
+      assign entries = entries | append: ','
+    endif
+    assign entries = entries | append: entry
+  endfor
+-%}
 {
-{{- entries | strip | remove_first: ',' -}}
+{{- entries | strip -}}
 }
