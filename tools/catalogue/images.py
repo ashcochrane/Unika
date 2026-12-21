@@ -46,6 +46,9 @@ SHARED_PACK_SHOT = "1eBvvWHU0_92PNAf47YwFtHdLzXymy3gU"
 REGENERATE_SWATCH = {"colorfill-polar-white", "colorfill-oak-woodmix", "colorfill-walnut",
                      "colorfill-linear-oak-effect"}
 
+# Their Drive box swatches carry the same wrong names, so those box images are dropped.
+SKIP_BOX_IMAGE = {"colorfill-walnut", "colorfill-linear-oak-effect"}
+
 # Hand-picked matches for new non-ColorFill products (Drive title -> product handle). Everything
 # else on Drive is either already live, shared across colours (ColorSeal), or ambiguous
 # (e.g. "Pipe Roses x2 Oak" is two roses; the product is a pack of 4) and is left unmapped.
@@ -234,7 +237,7 @@ def propose_rows(catalogue: Sequence[ProductSpec], drive_listing: dict) -> list[
                     add(spec, GENERATED, 2)
                 elif (key, 2) in tubes:
                     add(spec, ids[tubes[(key, 2)]], 2)
-                if key in boxes:
+                if key in boxes and spec.handle not in SKIP_BOX_IMAGE:
                     add(spec, ids[boxes[key]], 3)
             else:
                 add(spec, SHARED_PACK_SHOT, 1)

@@ -97,3 +97,14 @@ def test_swatches_with_wrong_text_are_regenerated():
               if r["position"] == "2"}
     assert [second[h] for h in list(second)[:4]] == ["generated"] * 4
     assert second["colorfill-black"] == "s4"
+
+
+def test_box_images_with_wrong_names_are_dropped():
+    colours = ["Walnut", "Linear Oak Effect", "Black"]
+    files = []
+    for i, c in enumerate(colours):
+        files += [{"id": f"p{i}", "title": f"ColorFill Tube - {c} (9-Pack) - 1.jpg", "mimeType": "image/jpeg"},
+                  {"id": f"b{i}", "title": f"ColorFill Box - {c}.jpg", "mimeType": "image/jpeg"}]
+    cat = [spec(f"ColorFill – {c}", handle="colorfill-" + c.lower().replace(" ", "-")) for c in colours]
+    third = {r["handle"] for r in images.propose_rows(cat, {"files": files}) if r["position"] == "3"}
+    assert third == {"colorfill-black"}
