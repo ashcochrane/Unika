@@ -18,15 +18,16 @@ from html import escape
 from pathlib import Path
 from typing import Callable, Sequence
 
-from tools.catalogue.diff import ChangeSet, PriceChange, diff
+from tools.catalogue.diff import ChangeSet, PriceChange, diff, pick_current, sku_index
 from tools.catalogue.model import ProductSpec, VariantSpec
 from tools.catalogue.store import LiveVariant, StoreState
 
 OUT = Path(__file__).parent / "out"
 MARKET_NAMES = {"nz": "NZ store", "nz-trade": "NZ trade", "au-trade": "AU trade"}
 FLAG_WARNING = re.compile(r"^Shopify prices row (\S+) \(")
-CSV_FIELDS = ("handle", "old_handle", "variant", "sku", "current_store", "new_store",
-              "store_change_pct", "nz_trade", "au_trade", "flag")
+CSV_FIELDS = ("kind", "handle", "old_handle", "variant", "sku", "current_store", "new_store",
+              "store_change_pct", "nz_trade", "au_trade", "flag", "note")
+EXISTING, NEW_VARIANT, PRODUCT_CHANGE = "existing variant", "new variant", "product change"
 
 
 def nz(v: Decimal) -> str:
@@ -51,14 +52,18 @@ class Row:
     old_handle: str
     variant: str
     sku: str
-    current_store: Decimal
-    new_store: Decimal
+    current_store: Decimal | None
+    new_store: Decimal | None
     nz_trade: str
     au_trade: str
     flag: str
+    kind: str = EXISTING
+    note: str = ""
 
     @property
     def change(self) -> Decimal | None:
+        if self.current_store is None or self.new_store is None:
+            return None
         return pct(self.current_store, self.new_store)
 
 
@@ -66,26 +71,16 @@ def existing_rows(cs: ChangeSet, catalogue: Sequence[ProductSpec], store: StoreS
     changes: dict[tuple[str, str], PriceChange] = {(c.sku, c.field): c for c in cs.price_changes}
     flags = {m.group(1): w.split("): ", 1)[1] for w in getattr(catalogue, "warnings", [])
              if (m := FLAG_WARNING.match(w))}
-    live: dict[str, list[tuple[str, str, LiveVariant]]] = {}
-    for p in store.products:
-        for v in p.variants:
-            live.setdefault(v.sku, []).append((p.handle, p.status, v))
-
-    def current(sku: str, handle: str) -> tuple[str, LiveVariant] | None:
-        hits = live.get(sku, [])
-        for rank in (lambda h, s: h == handle, lambda h, s: s == "ACTIVE", lambda h, s: True):
-            for h, s, v in hits:
-                if rank(h, s):
-                    return h, v
-        return None
+    index = sku_index(store)
 
     rows: list[Row] = []
     for spec in catalogue:
         for v in spec.variants:
-            found = current(v.sku, spec.handle)
+            found = pick_current(index, v.sku, spec.handle)
             if found is None:
-                continue  # new variant: shown in the new-products table / not repriced
-            old_handle, lv = found
+                continue  # not live: a new variant, shown in the product-updates / new-products tables
+            live_product, lv = found
+            old_handle = live_product.handle
             mine = [changes.get((v.sku, f)) for f in ("store", "nz-trade", "au-trade")]
             if not any(mine):
                 continue
@@ -97,6 +92,32 @@ def existing_rows(cs: ChangeSet, catalogue: Sequence[ProductSpec], store: StoreS
                 flag=flags.get(v.sku, "")))
     rows.sort(key=lambda r: abs(r.change) if r.change is not None else Decimal("Infinity"), reverse=True)
     return rows
+
+
+def update_rows(cs: ChangeSet, catalogue: Sequence[ProductSpec]) -> list[Row]:
+    """Everything the plan changes on products that already exist, other than repricing a live
+    variant: variants being added (with their prices), changed option values, title/status/template."""
+    specs = {p.handle: p for p in catalogue}
+    rows: list[Row] = []
+    for u in sorted(cs.update_products, key=lambda u: u.handle):
+        spec = specs[u.handle]
+        if u.changes:
+            note = "; ".join(f"{k}: {_show(old)} → {_show(new)}" for k, (old, new) in sorted(u.changes.items()))
+            rows.append(Row(u.handle, u.handle, "", "", None, None, "", "", "", PRODUCT_CHANGE, note))
+        for sku, (old, new) in sorted(u.variant_options.items()):
+            rows.append(Row(u.handle, u.handle, " / ".join(new), sku, None, None, "", "", "",
+                            PRODUCT_CHANGE, f"option values: {' / '.join(old)} → {' / '.join(new)}"))
+        for v in u.new_variants:
+            rows.append(Row(
+                u.handle, u.handle, " / ".join(v.options), v.sku, None, v.store_price,
+                nz(v.nz_trade) if "nz-trade" in spec.markets else "—",
+                au(v.au_trade) if "au-trade" in spec.markets and v.au_trade is not None else "—",
+                "", NEW_VARIANT))
+    return rows
+
+
+def _show(value) -> str:
+    return "none" if value is None else (" / ".join(value) if isinstance(value, tuple) else str(value))
 
 
 def _trade_text(change: PriceChange | None, wanted: Decimal | None, fmt: Callable) -> str:
@@ -170,6 +191,13 @@ def render(cs: ChangeSet, rows: Sequence[Row], catalogue: Sequence[ProductSpec],
                    "<br>".join(escape(_price_text(v, p.markets)) for v in p.variants), img])
     t2_html = _table(("Title", "SKU", "Status", "Markets", "Prices", "Image"), t2)
 
+    ups = update_rows(cs, catalogue)
+    t_up = [[escape(u.handle), escape(u.kind), escape(u.variant), escape(u.sku),
+             "" if u.new_store is None else nz(u.new_store), escape(u.nz_trade), escape(u.au_trade),
+             escape(u.note)] for u in ups]
+    t_up_html = _table(("Product", "What changes", "Variant", "SKU", "Store price", "NZ trade",
+                        "AU trade", "Detail"), t_up, numeric=(4,))
+
     t3 = [[escape(r.path), escape(r.target)] for r in sorted(cs.redirects_to_create, key=lambda r: r.path)]
     t3_html = _table(("Old address", "Goes to"), t3)
 
@@ -184,9 +212,15 @@ def render(cs: ChangeSet, rows: Sequence[Row], catalogue: Sequence[ProductSpec],
 {li(summary)}
 <h2 id="existing-variants">Existing variants: price changes ({len(rows)})</h2>
 <p>Biggest store-price change first. “none →” means the
-trade price is being set for the first time. Scroll sideways on a phone.</p>
+trade price is being set for the first time. Scroll sideways on a phone.
+Variants with no price change are not listed.</p>
 {t1_html}
+<h2 id="product-updates">Changes to existing products ({len(ups)})</h2>
+<p>Variants being added to products already on the store (with their prices), and title, status or
+option changes.</p>
+{t_up_html}
 <h2 id="new-products">New products ({len(cs.create_products)})</h2>
+<p>ColorFill colours already listed in the first table move onto their new colour page and appear here too.</p>
 {t2_html}
 <h2 id="redirects">Redirects ({len(cs.redirects_to_create)})</h2>
 <p>Old addresses that will forward to the new product page.</p>
@@ -206,11 +240,14 @@ def write_report(cs: ChangeSet, out: Path, *, catalogue: Sequence[ProductSpec], 
     with (out / "price_report.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, CSV_FIELDS)
         w.writeheader()
-        for r in rows:
-            w.writerow({"handle": r.handle, "old_handle": r.old_handle, "variant": r.variant,
-                        "sku": r.sku, "current_store": nz(r.current_store), "new_store": nz(r.new_store),
-                        "store_change_pct": pct_text(r.change), "nz_trade": r.nz_trade,
-                        "au_trade": r.au_trade, "flag": r.flag})
+        for r in [*rows, *update_rows(cs, catalogue)]:
+            w.writerow({"kind": r.kind, "handle": r.handle, "old_handle": r.old_handle,
+                        "variant": r.variant, "sku": r.sku,
+                        "current_store": "" if r.current_store is None else nz(r.current_store),
+                        "new_store": "" if r.new_store is None else nz(r.new_store),
+                        "store_change_pct": "" if r.current_store is None else pct_text(r.change),
+                        "nz_trade": r.nz_trade, "au_trade": r.au_trade, "flag": r.flag,
+                        "note": r.note})
     return html_path
 
 

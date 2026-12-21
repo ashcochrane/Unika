@@ -84,3 +84,23 @@ def test_colorfill_existing_sku_shows_old_and_new_handle_and_redirects(tmp_path)
     assert r["nz_trade"] == "none → NZ$12.00" and r["au_trade"] == "AU$11.61"
     assert "/products/colorfill-tube-tavira" in html and "/products/colorfill-tavira" in html
     assert "Redirects to create: 1" in html
+
+
+def test_update_products_new_variant_and_status_change_shown(tmp_path):
+    desired = [pspec("tavira", [vspec("A-1", store="14.00", au="11.61"),
+                                vspec("A-9", store="120.00", nz="100.00", au="99.00", options=("Outer of 9",))],
+                     status="ACTIVE", markets=("nz", "nz-trade", "au-trade"))]
+    store = store_from(desired)
+    live = store.products[0]
+    live.variants = [live.variants[0]]  # A-9 not live yet
+    live.status = "DRAFT"
+
+    path, html, rows = run(tmp_path, desired, store)
+
+    section = html.split('id="product-updates"')[1].split("<h2")[0]
+    assert "A-9" in section and "NZ$120.00" in section and "AU$99.00" in section
+    assert "DRAFT → ACTIVE" in section
+    kinds = {(r["kind"], r["sku"]): r for r in rows}
+    assert kinds[("new variant", "A-9")]["new_store"] == "NZ$120.00"
+    assert any(r["kind"] == "product change" and "DRAFT → ACTIVE" in r["note"] for r in rows)
+    assert all(r["sku"] != "A-9" or r["kind"] == "new variant" for r in rows)

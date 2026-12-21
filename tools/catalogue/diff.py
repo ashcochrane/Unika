@@ -83,22 +83,35 @@ def _product_update(spec: ProductSpec, live: LiveProduct) -> ProductUpdate | Non
     return u if (u.changes or u.variant_options or u.new_variants) else None
 
 
+def sku_index(store: StoreState) -> dict[str, list[tuple[LiveProduct, LiveVariant]]]:
+    index: dict[str, list[tuple[LiveProduct, LiveVariant]]] = {}
+    for p in store.products:
+        for v in p.variants:
+            index.setdefault(v.sku, []).append((p, v))
+    return index
+
+
+def pick_current(index: dict[str, list[tuple[LiveProduct, LiveVariant]]], sku: str,
+                 handle: str) -> tuple[LiveProduct, LiveVariant] | None:
+    """The live variant a desired variant is priced from: on the same handle, else on an ACTIVE
+    product, else any. The report uses this too so both show the same current price."""
+    hits = index.get(sku, [])
+    for rank in (lambda p: p.handle == handle, lambda p: p.status == "ACTIVE", lambda p: True):
+        for p, v in hits:
+            if rank(p):
+                return p, v
+    return None
+
+
 def diff(desired: Sequence[ProductSpec], store: StoreState) -> ChangeSet:
     cs = ChangeSet()
     live_by_handle = {p.handle: p for p in store.products}
-    by_sku: dict[str, list[tuple[LiveProduct, LiveVariant]]] = {}
-    for p in store.products:
-        for v in p.variants:
-            by_sku.setdefault(v.sku, []).append((p, v))
+    by_sku = sku_index(store)
     cs.duplicate_skus = sorted(s for s, hits in by_sku.items() if s and len(hits) > 1)
 
     def current(sku: str, handle: str) -> LiveVariant | None:
-        hits = by_sku.get(sku, [])
-        for rank in (lambda p: p.handle == handle, lambda p: p.status == "ACTIVE", lambda p: True):
-            for p, v in hits:
-                if rank(p):
-                    return v
-        return None
+        found = pick_current(by_sku, sku, handle)
+        return None if found is None else found[1]
 
     def fixed(title: str, variant: LiveVariant | None) -> Decimal | None:
         cat = store.catalog(title)
