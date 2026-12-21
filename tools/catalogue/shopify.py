@@ -14,7 +14,7 @@ class ShopifyError(Exception):
         self.errors = errors or []
 
 
-def _last_json(stdout):
+def _last_json(stdout, stderr=""):
     """The CLI prints progress objects first; the result is the last JSON object."""
     last = None
     for line in stdout.splitlines():
@@ -28,7 +28,7 @@ def _last_json(stdout):
         try:
             last = json.loads(stdout)
         except json.JSONDecodeError:
-            raise ShopifyError(f"No JSON in CLI output: {stdout[:200]}")
+            raise ShopifyError(f"No JSON in CLI output: {stdout[:200]!r}; stderr: {stderr.strip()}")
     return last
 
 
@@ -53,12 +53,18 @@ def gql(query, variables=None, *, mutation=False):
     argv += ["--query", query]
     if variables is not None:
         argv += ["--variables", json.dumps(variables)]
-    proc = subprocess.run(argv, capture_output=True, text=True)
-    result = _last_json(proc.stdout or "")
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise ShopifyError("shopify CLI not found on PATH")
+    stderr = proc.stderr or ""
+    result = _last_json(proc.stdout or "", stderr)
     if "error" in result:
         err = result["error"]
         msg = err.get("tryMessage") or err.get("message") or str(err) if isinstance(err, dict) else str(err)
         raise ShopifyError(msg, [err])
+    if proc.returncode != 0:
+        raise ShopifyError(f"shopify CLI exited {proc.returncode}: {stderr.strip()}")
     data = result.get("data", {})
     errors = _user_errors(data)
     if errors:

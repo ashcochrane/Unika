@@ -42,3 +42,27 @@ def test_mutation_flag_adds_allow_mutations(monkeypatch):
     assert "--allow-mutations" not in calls[0]
     assert "--allow-mutations" in calls[1]
     assert json.loads(calls[1][calls[1].index("--variables") + 1]) == {"a": 1}
+
+
+def test_gql_raises_when_cli_missing(monkeypatch):
+    def run(argv, **kwargs):
+        raise FileNotFoundError("shopify")
+    monkeypatch.setattr(shopify.subprocess, "run", run)
+    with pytest.raises(ShopifyError, match="shopify CLI"):
+        gql("{ shop { name } }")
+
+
+def test_gql_raises_on_nonzero_exit_without_error_envelope(monkeypatch):
+    def run(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 1, stdout='{"data":{}}', stderr="boom")
+    monkeypatch.setattr(shopify.subprocess, "run", run)
+    with pytest.raises(ShopifyError, match="boom"):
+        gql("{ shop { name } }")
+
+
+def test_gql_raises_on_empty_stdout_with_stderr(monkeypatch):
+    def run(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="not logged in")
+    monkeypatch.setattr(shopify.subprocess, "run", run)
+    with pytest.raises(ShopifyError, match="not logged in"):
+        gql("{ shop { name } }")
