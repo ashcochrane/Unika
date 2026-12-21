@@ -84,3 +84,16 @@ def test_alt_text_for_other_products_uses_the_title():
     s = spec("Drainer Jig", product_type="Jigs", handle="drainer-jig")
     assert images.alt_text(s, 1) == "Drainer Jig"
     assert images.alt_text(s, 2) == "Drainer Jig – image 2"
+
+
+def test_swatches_with_wrong_text_are_regenerated():
+    colours = ["Polar White", "Oak Woodmix", "Walnut", "Linear Oak Effect", "Black"]
+    files = []
+    for i, c in enumerate(colours):
+        files += [{"id": f"p{i}", "title": f"ColorFill Tube - {c} (9-Pack) - 1.jpg", "mimeType": "image/jpeg"},
+                  {"id": f"s{i}", "title": f"ColorFill Tube - {c} (9-Pack) - 2.jpg", "mimeType": "image/jpeg"}]
+    cat = [spec(f"ColorFill – {c}", handle="colorfill-" + c.lower().replace(" ", "-")) for c in colours]
+    second = {r["handle"]: r["drive_file_id"] for r in images.propose_rows(cat, {"files": files})
+              if r["position"] == "2"}
+    assert [second[h] for h in list(second)[:4]] == ["generated"] * 4
+    assert second["colorfill-black"] == "s4"

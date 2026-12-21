@@ -40,6 +40,12 @@ IPS_EMAIL = "eu.sales@ipsadhesives.com"
 # The shared ColorFill pack shot every new colour starts with (Drive "COLORFILL PRODUCT SHOT.jpg").
 SHARED_PACK_SHOT = "1eBvvWHU0_92PNAf47YwFtHdLzXymy3gU"
 
+# Existing colours whose Drive "- 2.jpg" swatch carries wrong text (Polar White says CF050,
+# Oak Woodmix says "Wookmix", Walnut says "Walnut BB", Linear Oak drops "Effect"): their
+# swatch is generated from the hex like a new colour's. Pack shot and box rows are kept.
+REGENERATE_SWATCH = {"colorfill-polar-white", "colorfill-oak-woodmix", "colorfill-walnut",
+                     "colorfill-linear-oak-effect"}
+
 # Hand-picked matches for new non-ColorFill products (Drive title -> product handle). Everything
 # else on Drive is either already live, shared across colours (ColorSeal), or ambiguous
 # (e.g. "Pipe Roses x2 Oak" is two roses; the product is a pack of 4) and is left unmapped.
@@ -224,7 +230,9 @@ def propose_rows(catalogue: Sequence[ProductSpec], drive_listing: dict) -> list[
             key = _norm(_colour_name(spec))
             if (key, 1) in tubes:
                 add(spec, ids[tubes[(key, 1)]], 1)
-                if (key, 2) in tubes:
+                if spec.handle in REGENERATE_SWATCH:
+                    add(spec, GENERATED, 2)
+                elif (key, 2) in tubes:
                     add(spec, ids[tubes[(key, 2)]], 2)
                 if key in boxes:
                     add(spec, ids[boxes[key]], 3)
