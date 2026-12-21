@@ -21,11 +21,10 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Callable, Sequence
 
 from tools.catalogue.diff import AU_TRADE_CATALOG
-from tools.catalogue.shopify import ShopifyError
+from tools.catalogue.shopify import ShopifyError, snapshot_name
 from tools.catalogue.store import StoreState
 
 NZ_TRADE_HANDLE = "new-zealand-trade"
@@ -101,7 +100,6 @@ def _check_company_locations(store: StoreState) -> None:
 
 
 def plan(store: StoreState) -> list[Step]:
-    _check_company_locations(store)
     markets = {m.handle: m for m in store.markets}
     steps: list[Step] = []
 
@@ -112,6 +110,7 @@ def plan(store: StoreState) -> list[Step]:
         raise MarketsError(f"{NZ_TRADE_HANDLE}: unexpected conditions (company locations "
                            f"{nz_trade.company_location_level}, regions {nz_trade.region_codes})")
     if "NZ" not in nz_trade.region_codes:
+        _check_company_locations(store)  # only matters while narrowing; AU companies may exist after
         steps.append(Step(
             f"narrow {NZ_TRADE_HANDLE} to company locations in NZ", "marketUpdate", MARKET_UPDATE,
             {"id": nz_trade.id, "input": {"conditions": {"conditionsToAdd": {
@@ -234,7 +233,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(line)
     if not args.apply or not steps:
         return 0
-    path = snapshot(f"store-state-before-markets-{datetime.now():%Y%m%d-%H%M%S}", store.to_dict())
+    path = snapshot(snapshot_name("apply_markets"), store.to_dict())
     print(f"snapshot: {path}")
     apply(steps, gql)
     print(json.dumps(gql(VERIFY_QUERY), indent=2))

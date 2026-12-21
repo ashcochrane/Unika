@@ -1,3 +1,4 @@
+import re
 import csv
 
 import pytest
@@ -41,3 +42,44 @@ def test_write_staged(tmp_path):
     rows = list(csv.DictReader(path.open()))
     assert rows[0] == {"path": "/products/colorfill-tube-white", "target": "/products/colorfill-white"}
     assert len(rows) == 4
+
+
+def fake_store(existing, created, snapshots):
+    def gql(query, variables=None, *, mutation=False):
+        if mutation:
+            created.append(variables["urlRedirect"])
+            return {}
+        return {"urlRedirects": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                 "nodes": [{"id": r.id, "path": r.path, "target": r.target} for r in existing]}}
+
+    def snapshot(name, payload):
+        snapshots.append((name, payload))
+    return gql, snapshot
+
+
+def test_apply_snapshots_existing_redirects_before_creating():
+    from tools.catalogue.apply_redirects import apply_missing
+    existing = [Redirect("/products/old", "/products/new", id="gid://shopify/UrlRedirect/1")]
+    created, snapshots = [], []
+    gql, snap = fake_store(existing, created, snapshots)
+
+    def tracking_gql(query, variables=None, *, mutation=False):
+        if mutation:
+            assert snapshots, "snapshot must be saved before the first create"
+        return gql(query, variables, mutation=mutation)
+
+    apply_missing(wanted(catalogue()), tracking_gql, snap)
+    assert len(created) == 4
+    (name, payload), = snapshots
+    assert re.fullmatch(r"\d{8}T\d{6}Z-apply_redirects", name)
+    assert payload == [{"id": "gid://shopify/UrlRedirect/1", "path": "/products/old", "target": "/products/new"}]
+
+
+def test_apply_with_nothing_missing_takes_no_snapshot():
+    from tools.catalogue.apply_redirects import apply_missing
+    existing = [Redirect(r.path, r.target, id=f"gid://shopify/UrlRedirect/{i}")
+                for i, r in enumerate(wanted(catalogue()))]
+    created, snapshots = [], []
+    gql, snap = fake_store(existing, created, snapshots)
+    apply_missing(wanted(catalogue()), gql, snap)
+    assert created == [] and snapshots == []

@@ -2,6 +2,7 @@
 import json
 import re
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 STORE = "unika-nz.myshopify.com"
@@ -70,6 +71,12 @@ def gql(query, variables=None, *, mutation=False):
     if errors:
         raise ShopifyError("; ".join(e.get("message", str(e)) for e in errors), errors)
     return data
+
+
+def snapshot_name(command, now=None):
+    """`<UTC timestamp>-<command>`, so snapshots sort by time."""
+    now = now or datetime.now(timezone.utc)
+    return f"{now.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}-{command}"
 
 
 def snapshot(name, payload):

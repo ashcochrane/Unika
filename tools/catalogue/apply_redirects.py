@@ -3,7 +3,7 @@ handles, including the `*-copy` duplicates) plus the two fixed ones below.
 
 `python -m tools.catalogue.apply_redirects --only-staged` writes them to out/redirects.csv and
 touches nothing on the store. Without flags it lists the ones missing from the store; `--apply`
-creates those (Task 11, once the target pages exist). UNIKA_PRICELIST must be set.
+snapshots the store's redirects, then creates the missing ones (Task 11, once the target pages exist). UNIKA_PRICELIST must be set.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from tools.catalogue.model import ProductSpec
+from tools.catalogue.shopify import snapshot_name
 from tools.catalogue.store import REDIRECTS_QUERY, Redirect, _pages
 
 OUT = Path(__file__).parent / "out" / "redirects.csv"
@@ -66,6 +67,19 @@ def create(redirects: Sequence[Redirect], gql: Callable[..., dict]) -> None:
         print(f"created {r.path} -> {r.target}")
 
 
+def apply_missing(want: Sequence[Redirect], gql: Callable[..., dict],
+                  snapshot: Callable[[str, object], object]) -> list[Redirect]:
+    """Create the wanted redirects the store lacks, after snapshotting the store's redirects."""
+    existing = [Redirect(n["path"], n["target"], n["id"]) for n in _pages(gql, REDIRECTS_QUERY, "urlRedirects")]
+    missing = to_create(want, existing)
+    if missing:
+        path = snapshot(snapshot_name("apply_redirects"),
+                        [{"id": r.id, "path": r.path, "target": r.target} for r in existing])
+        print(f"snapshot: {path}")
+        create(missing, gql)
+    return missing
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pricelist", nargs="?", default=os.environ.get("UNIKA_PRICELIST"))
@@ -85,15 +99,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{len(want)} redirects staged: {write_staged(want)}")
         return 0
 
-    from tools.catalogue.shopify import gql
+    from tools.catalogue.shopify import gql, snapshot
 
+    if args.apply:
+        apply_missing(want, gql, snapshot)
+        return 0
     existing = [Redirect(n["path"], n["target"], n["id"]) for n in _pages(gql, REDIRECTS_QUERY, "urlRedirects")]
     missing = to_create(want, existing)
     for r in missing:
         print(f"{r.path} -> {r.target}")
     print(f"{len(missing)} of {len(want)} redirects missing from the store")
-    if args.apply:
-        create(missing, gql)
     return 0
 
 

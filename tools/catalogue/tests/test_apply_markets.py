@@ -175,3 +175,16 @@ def at_target_without_location() -> StoreState:
     state = at_target()
     state.locations = [MAUNGATUROTO]
     return state
+
+
+def test_non_nz_company_location_does_not_abort_once_nz_trade_is_narrowed():
+    state = at_target()
+    state.company_locations = [CompanyLocation(id="gid://shopify/CompanyLocation/2", country="AU")]
+    assert plan(state) == []
+
+
+def test_snapshot_name_is_utc_timestamp_first():
+    from datetime import datetime, timezone
+    from tools.catalogue.apply_markets import snapshot_name
+    name = snapshot_name("apply_markets", now=datetime(2026, 12, 21, 5, 6, 7, tzinfo=timezone.utc))
+    assert name == "20261221T050607Z-apply_markets"
