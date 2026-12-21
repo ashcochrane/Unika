@@ -22,6 +22,16 @@
   if pad_collection == blank or pad_collection.products_count == 0
     assign pad_collection = collections.all
   endif
+
+  comment
+    Australian trade buys outers only, so Single variants are left off the pad
+    there. This is presentation, not enforcement: the AU Trade catalog's quantity
+    rules are what stop a Single being bought.
+  endcomment
+  assign hide_singles = false
+  if customer.b2b? and localization.market.handle == 'au-trade'
+    assign hide_singles = true
+  endif
 -%}
 
 {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
@@ -110,6 +120,9 @@
                 {%- endif -%}
 
                 {%- for variant in product.variants -%}
+                  {%- if hide_singles and variant.options contains 'Single' -%}
+                    {%- continue -%}
+                  {%- endif -%}
                   {%- liquid
                     assign parts = variant.sku | split: '-'
                     assign code = ''

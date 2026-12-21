@@ -6,6 +6,26 @@
   WARNING: at 299/300 this is one entry away from silently truncating. Before adding
   more laminates, this section needs reworking — see CLAUDE.md.
 {% endcomment %}
+{%- comment -%}
+  The Add buttons read their variants from a collection (default `colorfill`) so
+  the map is not capped by all_products' 20-handle limit. Until that collection
+  has products, the handle list setting is used instead. Rendered before the
+  laminate paginate because paginate tags cannot nest.
+{%- endcomment -%}
+{%- liquid
+  assign orderable = section.settings.orderable_collection
+  if orderable == blank
+    assign orderable = collections.colorfill
+  endif
+-%}
+<script id="ColourMatcherVariants" type="application/json">
+  {%- if orderable != blank and orderable.products_count > 0 -%}
+    {%- render 'variant-code-map', collection_handle: orderable.handle -%}
+  {%- else -%}
+    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
+  {%- endif -%}
+</script>
+
 {% # theme-check-disable PaginationSize %}
 {% paginate shop.metaobjects.laminates.values by 300 %}
   {% assign metaobjects = shop.metaobjects.laminates.values %}
@@ -36,9 +56,6 @@
   <script src="{{ 'datatables.js' | asset_url }}" defer="defer"></script>
   {{ 'colour-matcher-cart.css' | asset_url | stylesheet_tag }}
   <script src="{{ 'colour-matcher-cart.js' | asset_url }}" defer="defer"></script>
-  <script id="ColourMatcherVariants" type="application/json">
-    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
-  </script>
 
   <div class="color-{{ section.settings.color_scheme }} gradient">
     <div class="colour-matcher-wrapper page-width section-{{ section.id }}-padding">
@@ -96,6 +113,7 @@
                   </td>
                   <td
                     class="hide-on-mobile"
+                    data-hex="{{ referenced_metaobject.colorfill_hex | strip }}"
                     style="background-color: {{ referenced_metaobject.colorfill_hex | strip }}"
                   />
                   {% if referenced_metaobject.colorfill_in_stock %}
@@ -139,10 +157,16 @@
   },
   "settings": [
     {
+      "type": "collection",
+      "id": "orderable_collection",
+      "label": "Orderable collection",
+      "info": "The Add button matches a row's ColorFill code against the code segment of each variant SKU in this collection (e.g. 71101338-CF402 -> CF402). Leave empty to use the colorfill collection."
+    },
+    {
       "type": "textarea",
       "id": "orderable_handles",
-      "label": "Orderable product handles",
-      "info": "Comma-separated. The Add button matches a row's ColorFill code against the code segment of each variant SKU (e.g. 71101338-CF402 -> CF402). Update this when ColorFill products are added or removed.",
+      "label": "Orderable product handles (fallback)",
+      "info": "Used only while the orderable collection has no products. Comma-separated. The Add button matches a row's ColorFill code against the code segment of each variant SKU (e.g. 71101338-CF402 -> CF402). Update this when ColorFill products are added or removed.",
       "default": "colorfill-box,colorfill-tube-black,colorfill-tube-black-aurora,colorfill-tube-brown,colorfill-tube-coffee-cream,colorfill-tube-cool-palette,colorfill-tube-doeskin,colorfill-tube-glacier-nimbus,colorfill-tube-grey-dust,colorfill-tube-grey-glint,colorfill-tube-grey-oak,colorfill-tube-grey-slate-effect,colorfill-tube-grey-vellum,colorfill-tube-grey-vellum-copy,colorfill-tube-linear-oak-effect,colorfill-tube-oak-woodmix,colorfill-tube-polar-white,colorfill-tube-riverwash-monserat,colorfill-tube-sarsen-grey,colorfill-tube-soft-white,colorfill-tube-tavira,colorfill-tube-white-granite-gloss,colorfill-tube-white-grey-marble-copy"
     },
     {

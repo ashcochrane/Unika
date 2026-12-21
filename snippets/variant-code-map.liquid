@@ -2,39 +2,43 @@
   Emits a JSON object mapping a SKU's code segment to its variant.
 
   Variant SKUs are shaped "<internal>-<code>[-<packsize>]", e.g.
-  "71100961-CB402". The code is index 1 after splitting on "-". Codes are
-  unique within ColorFill; TopSeal has two variants per code (pack sizes),
-  so this is ColorFill-only until the value shape becomes an array.
+  "71100961-CB402" or "71101000-CF007-9". The code is index 1 after splitting
+  on "-". A ColorFill colour sells a Single and an Outer under the same code, so
+  the first variant per code wins (product variant order puts Single first).
+  TopSeal has two variants per code too, so this stays ColorFill-only until the
+  value shape becomes an array.
 
   Accepts:
-  - product_handles: {String} comma-separated product handles
+  - collection_handle: {String} read every product in this collection (paginated,
+    so it is not capped by all_products' 20-handle limit). Preferred.
+  - product_handles: {String} comma-separated product handles. Fallback for when
+    the collection does not exist yet; capped at 20 handles by all_products.
+
+  Never render this inside another paginate tag.
 
   Usage:
+  {% render 'variant-code-map', collection_handle: 'colorfill' %}
   {% render 'variant-code-map', product_handles: 'colorfill-box' %}
 {% endcomment %}
 
-{%- liquid
-  assign handles = product_handles | split: ','
-  assign is_first = true
--%}
+{%- capture entries -%}
+  {%- if collection_handle != blank -%}
+    {%- assign source = collections[collection_handle] -%}
+    {% # theme-check-disable PaginationSize %}
+    {%- paginate source.products by 250 -%}
+      {%- for target in source.products -%}
+        {%- render 'variant-code-map-entries', target: target -%}
+      {%- endfor -%}
+    {%- endpaginate -%}
+    {% # theme-check-enable PaginationSize %}
+  {%- else -%}
+    {%- assign handles = product_handles | split: ',' -%}
+    {%- for handle in handles -%}
+      {%- assign handle_key = handle | strip -%}
+      {%- render 'variant-code-map-entries', target: all_products[handle_key] -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
 {
-{%- for handle in handles -%}
-  {%- assign handle_key = handle | strip -%}
-  {%- assign target = all_products[handle_key] -%}
-  {%- for variant in target.variants -%}
-    {%- assign parts = variant.sku | split: '-' -%}
-    {%- if parts.size > 1 -%}
-      {%- assign code = parts[1] | strip | upcase -%}
-      {%- unless is_first %},{% endunless -%}
-      {%- assign label = target.title -%}
-      {%- if target.variants.size > 1 -%}
-        {%- assign label = target.title | append: ' — ' | append: variant.title -%}
-      {%- endif -%}
-      {{ code | json }}:{"id":{{ variant.id }},"available":{{ variant.available }},"title":{{ label | json }},"price":
-      {{- variant.price | money_with_currency | json -}}
-      }
-      {%- assign is_first = false -%}
-    {%- endif -%}
-  {%- endfor -%}
-{%- endfor -%}
+{{- entries | strip | remove_first: ',' -}}
 }
