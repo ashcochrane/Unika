@@ -31,13 +31,13 @@
         "text_NpEJQ9": {
           "type": "text",
           "settings": {
-            "text": "<p>Please view our techincal documents related to each of our products.</p>"
+            "text": "<p>Please view our technical documents related to each of our products.</p>"
           }
         },
         "button_tE3cPd": {
           "type": "button",
           "settings": {
-            "button_label": "RESOURCE VIDEOS",
+            "button_label": "Resource videos",
             "button_link": "shopify://pages/resources",
             "button_style_secondary": false,
             "button_label_2": "",
@@ -277,21 +277,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_ftGtEQ": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_mUt9Nk",
-        "column_ftGtEQ"
+        "column_mUt9Nk"
       ],
       "settings": {
         "title": "<strong>EasiBolt</strong>",
@@ -322,21 +311,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_gtzpGn": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_ywRP4w",
-        "column_gtzpGn"
+        "column_ywRP4w"
       ],
       "settings": {
         "title": "<strong>Universal worktop jig</strong>",
@@ -367,21 +345,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_YhEXpc": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_tacfgU",
-        "column_YhEXpc"
+        "column_tacfgU"
       ],
       "settings": {
         "title": "<strong>Drainer jig</strong>",
@@ -412,21 +379,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_getc3A": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_apDKRa",
-        "column_getc3A"
+        "column_apDKRa"
       ],
       "settings": {
         "title": "<strong>Contact adhesive</strong>",
@@ -457,21 +413,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_gk9MF6": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_Et9fH9",
-        "column_gk9MF6"
+        "column_Et9fH9"
       ],
       "settings": {
         "title": "<strong>Worktop protector rods</strong>",
@@ -502,21 +447,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_3R76xK": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_QCpmmB",
-        "column_3R76xK"
+        "column_QCpmmB"
       ],
       "settings": {
         "title": "<strong>Magic eraser</strong>",
@@ -547,21 +481,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_Yph4kr": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_6RzUey",
-        "column_Yph4kr"
+        "column_6RzUey"
       ],
       "settings": {
         "title": "<strong>Non-aerosol gloss cleaner</strong>",
@@ -592,21 +515,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_LVwA4f": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_4bRV3c",
-        "column_LVwA4f"
+        "column_4bRV3c"
       ],
       "settings": {
         "title": "<strong>Super matte laminate cleaner</strong>",
@@ -637,21 +549,10 @@
             "link_label": "",
             "link": ""
           }
-        },
-        "column_DTmmf4": {
-          "type": "column",
-          "settings": {
-            "video_id": "",
-            "title": "",
-            "text": "",
-            "link_label": "",
-            "link": ""
-          }
         }
       },
       "block_order": [
-        "column_DtREG6",
-        "column_DTmmf4"
+        "column_DtREG6"
       ],
       "settings": {
         "title": "<strong>Laminate daily worktop cleaner</strong>",
