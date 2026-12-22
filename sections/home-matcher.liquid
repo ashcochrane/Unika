@@ -12,15 +12,16 @@
   the colorfill collection; while it has no products it falls back to the handle
   list setting, as the colour matcher page does.
 
-  When the colorfill collection has no visible products the board is omitted
-  and the search column takes the full width.
+  The board lists only the colorfill products that are available to buy, and
+  its heading counts them. When none is available (or the collection is empty)
+  the board is omitted and the search column takes the full width.
 {% endcomment %}
 
 {%- liquid
   assign colorfill = collections.colorfill
-  assign show_board = false
+  assign has_colours = false
   if colorfill != blank and colorfill.products_count > 0
-    assign show_board = true
+    assign has_colours = true
   endif
 
   assign matcher_url = '/pages/colour-matcher'
@@ -34,17 +35,65 @@
 {% endstyle %}
 
 <script id="ColourMatcherVariants" type="application/json">
-  {%- if show_board -%}
+  {%- if has_colours -%}
     {%- render 'variant-code-map', collection_handle: colorfill.handle -%}
   {%- else -%}
     {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
   {%- endif -%}
 </script>
 
-{%- if show_board -%}
+{%- comment -%}
+  Built before the hero opens: only available colours go on the board, so
+  whether the board shows depends on the loop. The hex map and this paginate
+  are siblings, never nested.
+{%- endcomment -%}
+{%- assign in_stock = 0 -%}
+{%- if has_colours -%}
   {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
   {%- assign hex_map = hex_map | strip -%}
+  {%- capture board_items -%}
+    {% # theme-check-disable PaginationSize %}
+    {%- paginate colorfill.products by 250 -%}
+      {%- for product in colorfill.products -%}
+        {%- unless product.available -%}
+          {%- continue -%}
+        {%- endunless -%}
+        {%- liquid
+          assign in_stock = in_stock | plus: 1
+          assign code = ''
+          assign hex = ''
+          for variant in product.variants
+            assign sku_parts = variant.sku | split: '-'
+            if sku_parts.size > 1
+              assign code = sku_parts[1] | strip | upcase
+              break
+            endif
+          endfor
+          if code != blank
+            assign hex_key = ';' | append: code | append: '='
+            assign hex_tail = hex_map | split: hex_key
+            if hex_tail.size > 1
+              assign hex = hex_tail[1] | split: ';' | first
+            endif
+          endif
+        -%}
+        <li>
+          <a class="u-board__colour" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
+            {%- render 'colour-chip', hex: hex, label: '', ring: false -%}
+            <span aria-hidden="true">{{ code | default: product.title | escape }}</span>
+          </a>
+        </li>
+      {%- endfor -%}
+    {%- endpaginate -%}
+    {% # theme-check-enable PaginationSize %}
+  {%- endcapture -%}
 {%- endif -%}
+{%- liquid
+  assign show_board = false
+  if in_stock > 0
+    assign show_board = true
+  endif
+-%}
 
 <div id="match" class="u-wrap u-hero{% unless show_board %} u-hero--solo{% endunless %}">
   <div class="u-hero__search" data-u-matcher data-src="{{ routes.root_url | append: '?section_id=laminate-data' }}">
@@ -72,6 +121,9 @@
     <p class="u-matches__none" hidden data-u-match-none>
       No laminate matches that. Check the spelling, or open the full matcher to browse by brand.
     </p>
+    <p class="u-matches__none" hidden data-u-match-failed>
+      Couldn't load the laminate list. <a class="u-link" href="{{ matcher_url }}">Open the full colour matcher</a>.
+    </p>
     <p id="HomeMatcherStatus-{{ section.id }}" class="visually-hidden" aria-live="polite" data-u-match-status></p>
 
     <p class="u-hero__more"><a class="u-link" href="{{ matcher_url }}">Open the full colour matcher</a></p>
@@ -80,40 +132,11 @@
   {%- if show_board -%}
     <div class="u-board">
       <div class="u-board__head">
-        <h2 class="u-board__title">{{ colorfill.products_count }} ColorFill colours in stock</h2>
+        <h2 class="u-board__title">{{ in_stock }} ColorFill colours in stock</h2>
         <a class="u-link" href="{{ colorfill.url }}">See all</a>
       </div>
       <ul class="u-board__grid" role="list">
-        {% # theme-check-disable PaginationSize %}
-        {%- paginate colorfill.products by 250 -%}
-          {%- for product in colorfill.products -%}
-            {%- liquid
-              assign code = ''
-              assign hex = ''
-              for variant in product.variants
-                assign sku_parts = variant.sku | split: '-'
-                if sku_parts.size > 1
-                  assign code = sku_parts[1] | strip | upcase
-                  break
-                endif
-              endfor
-              if code != blank
-                assign hex_key = ';' | append: code | append: '='
-                assign hex_tail = hex_map | split: hex_key
-                if hex_tail.size > 1
-                  assign hex = hex_tail[1] | split: ';' | first
-                endif
-              endif
-            -%}
-            <li>
-              <a class="u-board__colour" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
-                {%- render 'colour-chip', hex: hex, label: '', ring: false -%}
-                <span aria-hidden="true">{{ code | default: product.title | escape }}</span>
-              </a>
-            </li>
-          {%- endfor -%}
-        {%- endpaginate -%}
-        {% # theme-check-enable PaginationSize %}
+        {{- board_items -}}
       </ul>
     </div>
   {%- endif -%}

@@ -24,6 +24,7 @@
   var input = root.querySelector('[data-u-match-input]');
   var list = root.querySelector('[data-u-match-results]');
   var none = root.querySelector('[data-u-match-none]');
+  var failed = root.querySelector('[data-u-match-failed]');
   var status = root.querySelector('[data-u-match-status]');
 
   var variants = readVariants();
@@ -57,14 +58,23 @@
             .trim()
             .toUpperCase();
           row.cf = code;
-          row.stocked = code !== '' && Object.prototype.hasOwnProperty.call(variants, code);
+          // Stocked means it can be added now: mapped and available.
+          var variant = code !== '' && Object.prototype.hasOwnProperty.call(variants, code) ? variants[code] : null;
+          row.stocked = Boolean(variant && variant.available);
           return row;
         });
+        failed.hidden = true;
         render();
       })
       .catch(function (error) {
-        // Leave rows null: the form keeps submitting to the colour matcher page.
+        // Leave rows null so the form keeps submitting to the colour matcher
+        // page, and clear loading so the next keystroke tries again.
         console.error('[home-matcher] could not load laminates', error);
+        loading = null;
+        list.replaceChildren();
+        none.hidden = true;
+        failed.hidden = false;
+        status.textContent = "Couldn't load the laminate list.";
       });
     return loading;
   }

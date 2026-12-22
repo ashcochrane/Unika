@@ -170,11 +170,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* The tax note sits on its own line so the price line never wraps mid-phrase. */
   .u-line .u-line__tax {
-    display: inline;
+    display: block;
+    margin-top: 2px;
     color: var(--u-muted-2);
-    font-size: inherit;
+    font-size: 1.5rem;
     font-weight: 400;
+    line-height: 1.35;
     letter-spacing: 0;
   }
 
