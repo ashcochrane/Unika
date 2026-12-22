@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -80,8 +81,9 @@ QUANTITY_RULES_ADD = """mutation Rules($priceListId: ID!, $quantityRules: [Quant
   quantityRulesAdd(priceListId: $priceListId, quantityRules: $quantityRules) {
     quantityRules { minimum maximum increment productVariant { id } } userErrors { field message code } } }"""
 
-SET_STOCK = """mutation SetStock($input: InventorySetQuantitiesInput!) {
-  inventorySetQuantities(input: $input) {
+# As of 2026-07 inventorySetQuantities requires an idempotency key (`@idempotent`); see stock_step().
+SET_STOCK = """mutation SetStock($input: InventorySetQuantitiesInput!, $key: String!) {
+  inventorySetQuantities(input: $input) @idempotent(key: $key) {
     inventoryAdjustmentGroup { reason changes { name delta quantityAfterChange item { id } location { id } } }
     userErrors { field message code } } }"""
 
@@ -159,7 +161,7 @@ class Live:
     included: dict[str, set[str]] = field(default_factory=dict)  # publication id -> product ids
     collections: set[str] = field(default_factory=set)  # collection handles that exist
     redirects_csv: list[Redirect] = field(default_factory=list)
-    stock_snapshot: dict | None = None  # payload of the latest stock-phase snapshot, if any
+    stock_snapshot: dict | None = None  # the latest stock-phase completion record, if any
 
     def location_id(self) -> str:
         for loc in self.store.locations:
@@ -202,9 +204,14 @@ def read_redirects_csv(path: Path = REDIRECTS_CSV) -> list[Redirect]:
         return [Redirect(r["path"], r["target"]) for r in csv.DictReader(f)]
 
 
+STOCK_DONE = "apply_golive_stock_done"  # completion record, written only after every stock mutation succeeded
+
+
 def latest_stock_snapshot(snapshot_dir: Path = SNAPSHOT_DIR) -> dict | None:
-    """The newest stock-phase snapshot (names sort by UTC timestamp), or None."""
-    found = sorted(snapshot_dir.glob("*-apply_golive_stock.json"))
+    """The newest stock-phase completion record (names sort by UTC timestamp), or None. The before-snapshot
+    (`*-apply_golive_stock.json`) is never read here: it is written before the mutations and so also exists
+    for a run that failed."""
+    found = sorted(snapshot_dir.glob(f"*-{STOCK_DONE}.json"))
     return json.loads(found[-1].read_text()) if found else None
 
 
@@ -247,10 +254,22 @@ class PhasePlan:
     before: dict = field(default_factory=dict)  # snapshot payload: before-values of what changes
     blockers: list[str] = field(default_factory=list)  # any blocker refuses --apply
     warnings: list[str] = field(default_factory=list)
+    completion: dict | None = None  # written as `<phase>_done` only after every step succeeded
 
 
 def retiring(handle: str) -> bool:
     return handle.startswith("colorfill-tube-") or handle in ("colorfill-box", "magic-eraser")
+
+
+def stock_step(describe: str, phase: str, quantities: list[dict]) -> Step:
+    """An inventorySetQuantities step whose idempotency key is a hash of the phase and the batch's content:
+    retrying the same batch reuses the key (Shopify applies it once); a different batch gets another key."""
+    content = json.dumps({"phase": phase, "quantities": sorted(
+        (q["inventoryItemId"], q["locationId"], q["quantity"], q["changeFromQuantity"]) for q in quantities)},
+        sort_keys=True)
+    key = f"unika-golive-{phase}-" + hashlib.sha256(content.encode()).hexdigest()[:40]
+    return Step(describe, "inventorySetQuantities", SET_STOCK,
+                {"input": {"name": "available", "reason": "correction", "quantities": quantities}, "key": key})
 
 
 def _chunks(items: list, n: int) -> Iterator[list]:
@@ -518,9 +537,9 @@ def plan_stock(live: Live) -> PhasePlan:
     if retired:
         plan.lines.append(f"retiring listings no longer ACTIVE (already retired, not sources): {len(retired)}")
     for i, chunk in enumerate(_chunks(quantities, ROWS_PER_CALL), 1):
-        plan.steps.append(Step(f"set available at {NZ_LOCATION}: {len(chunk)} item(s), batch {i}",
-                               "inventorySetQuantities", SET_STOCK,
-                               {"input": {"name": "available", "reason": "correction", "quantities": chunk}}))
+        plan.steps.append(stock_step(f"set available at {NZ_LOCATION}: {len(chunk)} item(s), batch {i}",
+                                     "stock", chunk))
+    plan.completion = {"carried": plan.before["carried"]}
     plan.lines.append(f"sources: {len(moves) + len(skipped)} ({len(skipped)} with no twin, "
                       f"{sum(max(s.available or 0, 0) for s in skipped)} units left behind); "
                       f"source units carried: {sum(max(m.source.available or 0, 0) for m in moves)}; "
@@ -669,8 +688,8 @@ def plan_retire(live: Live) -> PhasePlan:
     # zero the carried sources first, compare-and-swap on the current quantity
     zeroes, plan.before["available"] = [], {}
     if live.stock_snapshot is None:
-        plan.blockers.append("no stock-phase snapshot (snapshots/*-apply_golive_stock.json): cannot tell what was "
-                             "carried, so the retiring listings' stock is not zeroed")
+        plan.blockers.append(f"no stock-phase completion record (snapshots/*-{STOCK_DONE}.json): the stock phase has "
+                             "not finished successfully, so what was carried is unknown and nothing is zeroed")
         carried = []
     else:
         carried = live.stock_snapshot.get("carried", [])
@@ -691,9 +710,8 @@ def plan_retire(live: Live) -> PhasePlan:
                        "changeFromQuantity": current})
         plan.before["available"][src.inventory_item_id] = {"sku": src.sku, "handle": src.handle, "available": current}
     for i, chunk in enumerate(_chunks(zeroes, ROWS_PER_CALL), 1):
-        plan.steps.append(Step(f"zero carried stock on retiring listings at {NZ_LOCATION}: {len(chunk)} item(s), "
-                               f"batch {i}", "inventorySetQuantities", SET_STOCK,
-                               {"input": {"name": "available", "reason": "correction", "quantities": chunk}}))
+        plan.steps.append(stock_step(f"zero carried stock on retiring listings at {NZ_LOCATION}: {len(chunk)} "
+                                     f"item(s), batch {i}", "retire", chunk))
     for p in to_draft:
         plan.steps.append(Step(f"set {p.handle} DRAFT", "productUpdate", PRODUCT_STATUS,
                                {"product": {"id": p.id, "status": "DRAFT"}}))
@@ -748,6 +766,8 @@ def run(plan: PhasePlan, gql: Gql, snapshot: Callable[[str, object], object], *,
     path = snapshot(snapshot_name(f"apply_golive_{plan.phase}"), plan.before)
     print(f"snapshot: {path}")
     apply_steps(plan.steps, gql)
+    if plan.completion is not None:
+        print(f"completion record: {snapshot(snapshot_name(f'apply_golive_{plan.phase}_done'), plan.completion)}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

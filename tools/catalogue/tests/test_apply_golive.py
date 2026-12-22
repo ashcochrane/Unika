@@ -1,10 +1,11 @@
+import json
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
 
 from tools.catalogue.apply_golive import (
-    GoLiveError, Live, VariantStock, check_approvals, plan_prices, plan_publish, plan_redirects,
+    STOCK_DONE, GoLiveError, latest_stock_snapshot, Live, VariantStock, check_approvals, plan_prices, plan_publish, plan_redirects,
     plan_retire, plan_stock, reconcile_report, run,
 )
 from tools.catalogue.diff import AU_TRADE_CATALOG, NZ_TRADE_CATALOG
@@ -125,7 +126,7 @@ def world(done=False, zero_stock="sold-out"):
         redirects_csv=[Redirect("/products/colorfill-tube-black", "/products/colorfill-black"),
                        Redirect("/products/colorfill-box", "/collections/colorfill"),
                        Redirect("/products/magic-eraser", "/collections/cleaners")],
-        stock_snapshot=plan_stock(world()).before if done else None,
+        stock_snapshot=plan_stock(world()).completion if done else None,
     )
 
 
@@ -152,7 +153,7 @@ def roots(plan):
 
 class Recorder:
     def __init__(self, fail_on=None, responses=None):
-        self.events, self.fail_on, self.calls = [], fail_on, []
+        self.events, self.fail_on, self.calls, self.snapshots = [], fail_on, [], []
         self.responses = responses or {}  # mutation root -> payload
 
     def gql(self, query, variables=None, *, mutation=False):
@@ -165,7 +166,8 @@ class Recorder:
         return self.responses.get(root, {})
 
     def snapshot(self, name, payload):
-        self.events.insert(len(self.events), ("snapshot", name))
+        self.events.append(("snapshot", name))
+        self.snapshots.append((name, payload))
         return name
 
 
@@ -416,7 +418,9 @@ def test_each_phase_snapshots_before_first_mutation():
         rec = Recorder()
         run(plan, rec.gql, rec.snapshot, apply=True)
         assert rec.events[0] == ("snapshot", rec.events[0][1]) and plan.phase in rec.events[0][1]
-        assert len(rec.events) == len(plan.steps) + 1
+        assert len(rec.events) == len(plan.steps) + 1 + (plan.completion is not None)
+        if plan.completion is not None:  # the completion record comes only after every mutation
+            assert rec.events[-1][0] == "snapshot" and rec.events[-1][1].endswith("_done")
 
 
 def test_dry_run_writes_nothing():
@@ -494,7 +498,7 @@ def test_retire_blocked_without_stock_snapshot():
     w = before_retire()
     w.stock_snapshot = None
     p = plan_retire(w)
-    assert any("no stock-phase snapshot" in b for b in p.blockers)
+    assert any("no stock-phase completion record" in b for b in p.blockers)
     rec = Recorder()
     with pytest.raises(GoLiveError):
         run(p, rec.gql, rec.snapshot, apply=True)
@@ -540,3 +544,47 @@ def test_publish_with_new_au_publication_runs_end_to_end():
     assert au_published == {pid("colorfill-black"), pid("topseal-black")}
     assert all(isinstance(x["publicationId"], str) for root, v in rec.calls if root == "publishablePublish"
                for x in v["input"])
+
+
+# --- fix round 2 ------------------------------------------------------------------------
+
+def stock_steps(plan):
+    return [s for s in plan.steps if s.mutation == "inventorySetQuantities"]
+
+
+def test_inventory_set_quantities_is_idempotent_with_a_stable_key():
+    stock, retire = stock_steps(plan_stock(world())), stock_steps(plan_retire(before_retire()))
+    assert stock and retire
+    for step in stock + retire:
+        assert "@idempotent(key: $key)" in step.query and "$key: String!" in step.query
+        assert step.variables["key"].startswith("unika-golive-")
+    assert [s.variables["key"] for s in stock_steps(plan_stock(world()))] == [s.variables["key"] for s in stock]
+    w = world()
+    w.stock[0] = replace(w.stock[0], available=17)  # a different batch
+    assert stock_steps(plan_stock(w))[0].variables["key"] != stock[0].variables["key"]
+    assert retire[0].variables["key"] != stock[0].variables["key"]
+    rec = Recorder()
+    run(plan_stock(world()), rec.gql, rec.snapshot, apply=True)
+    assert [v["key"] for root, v in rec.calls] == [stock[0].variables["key"]]
+
+
+def test_failed_stock_apply_writes_no_completion_record_and_retire_is_blocked(tmp_path):
+    plan = plan_stock(world())
+    rec = Recorder(fail_on=1)  # the snapshot, then the inventorySetQuantities call fails
+    with pytest.raises(ShopifyError):
+        run(plan, rec.gql, rec.snapshot, apply=True)
+    assert [n for n, _ in rec.snapshots] == [rec.snapshots[0][0]] and "stock_done" not in rec.snapshots[0][0]
+
+    # on disk: the failed run's before-snapshot alone is not a completion record
+    (tmp_path / "20261222T123821Z-apply_golive_stock.json").write_text(json.dumps(plan.before))
+    assert latest_stock_snapshot(tmp_path) is None
+    w = before_retire()
+    w.stock_snapshot = latest_stock_snapshot(tmp_path)
+    assert any("no stock-phase completion record" in b for b in plan_retire(w).blockers)
+
+    ok = Recorder()
+    run(plan, ok.gql, ok.snapshot, apply=True)
+    name, payload = ok.snapshots[-1]
+    assert STOCK_DONE in name and payload == {"carried": plan.before["carried"]}
+    (tmp_path / f"20261222T130000Z-{STOCK_DONE}.json").write_text(json.dumps(payload))
+    assert latest_stock_snapshot(tmp_path) == payload
