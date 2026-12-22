@@ -17,7 +17,8 @@
           "settings": {
             "text": "{{ product.vendor }}",
             "text_style": "uppercase"
-          }
+          },
+          "disabled": true
         },
         "title": {
           "type": "title",
@@ -109,7 +110,7 @@
         "colorfill_siblings": {
           "type": "colorfill_siblings",
           "settings": {
-            "heading": "Colours"
+            "heading": "Other ColorFill colours"
           }
         },
         "colorfill_matches": {
@@ -131,28 +132,24 @@
         "vendor",
         "title",
         "caption",
-        "price",
         "sku",
-        "description",
-        "colorfill_siblings",
+        "price",
         "variant_picker",
         "inventory",
         "quantity_selector",
         "buy_buttons",
         "colorfill_matches",
+        "description",
+        "colorfill_siblings",
         "collapsible-row-3",
         "collapsible-row-0",
         "collapsible-row-1",
         "collapsible-row-2",
         "share"
       ],
-      "custom_css": [
-        "h1 {font-weight: bold; text-transform: uppercase;}",
-        "button {font-weight: bold; text-transform: uppercase;}"
-      ],
       "settings": {
         "enable_sticky_info": true,
-        "color_scheme": "scheme-ecc84250-9cdb-4d5f-8cf0-d7f4c1e3ef5e",
+        "color_scheme": "scheme-1",
         "media_size": "small",
         "constrain_to_viewport": true,
         "media_fit": "contain",

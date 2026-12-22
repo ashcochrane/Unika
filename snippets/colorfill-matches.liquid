@@ -1,6 +1,6 @@
 {% comment %}
-  Lists the laminates this ColorFill colour matches, from the same laminate
-  metaobjects as the Colour Matcher. A laminate matches when its colour
+  Lists the laminates this ColorFill colour matches (name, finish, range and
+  code), from the same laminate metaobjects as the Colour Matcher. A laminate matches when its colour
   reference's colorfill_code equals any variant's code (boxed kit CB codes are
   compared as their tube CF twin, since the laminate data is keyed on CF).
 
@@ -38,12 +38,17 @@
       {%- if cf_code != blank -%}
         {%- assign needle = ';' | append: cf_code | append: ';' -%}
         {%- if codes contains needle -%}
-          <li class="colorfill-matches__item" data-laminate-match>
-            <span class="colorfill-matches__range">{{ laminate.range.value }}</span>
-            {{ laminate.name.value -}}
-            {%- if laminate.code.value != blank %}
-              <span class="colorfill-matches__code">{{ laminate.code.value }}</span>
-            {%- endif -%}
+          <li class="u-match" data-laminate-match>
+            <span>
+              <strong>{{ laminate.name.value | escape }}</strong>
+              {%- if laminate.finish.value != blank %}
+                <span class="u-match__finish">{{ laminate.finish.value | escape }}</span>
+              {%- endif -%}
+            </span>
+            <span class="u-match__where">
+              {{- laminate.range.value | escape }}
+              {{ laminate.code.value | escape -}}
+            </span>
           </li>
         {%- endif -%}
       {%- endif -%}
@@ -53,36 +58,9 @@
 {%- endcapture -%}
 
 {%- if matches contains 'data-laminate-match' -%}
-  {%- style -%}
-    .colorfill-matches {
-      margin: 2rem 0;
-    }
-    .colorfill-matches__heading {
-      margin: 0 0 1rem;
-    }
-    .colorfill-matches__list {
-      columns: 2 16rem;
-      column-gap: 2rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .colorfill-matches__item {
-      break-inside: avoid;
-      padding: 0.3rem 0;
-    }
-    .colorfill-matches__range {
-      font-weight: bold;
-    }
-    .colorfill-matches__code {
-      color: rgba(var(--color-foreground), 0.65);
-      font-size: 0.9em;
-    }
-  {%- endstyle -%}
-
   <div class="colorfill-matches">
-    <h2 class="colorfill-matches__heading h5">{{ heading | default: 'Matches these laminates' | escape }}</h2>
-    <ul class="colorfill-matches__list" role="list">
+    <h2 class="u-section-heading">{{ heading | default: 'Matches these laminates' | escape }}</h2>
+    <ul class="u-match-list" role="list">
       {{- matches -}}
     </ul>
   </div>

@@ -1,6 +1,6 @@
 <product-info
   id="MainProduct-{{ section.id }}"
-  class="section-{{ section.id }}-padding gradient color-{{ section.settings.color_scheme }}"
+  class="u-product-section section-{{ section.id }}-padding gradient color-{{ section.settings.color_scheme }}"
   data-section="{{ section.id }}"
   data-product-id="{{ product.id }}"
   data-update-url="true"
@@ -41,6 +41,7 @@
 
   <script src="{{ 'product-info.js' | asset_url }}" defer="defer"></script>
   <script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'product-buy-bar.js' | asset_url }}" defer="defer"></script>
   {%- if product.quantity_price_breaks_configured? -%}
     <script src="{{ 'show-more.js' | asset_url }}" defer="defer"></script>
     <script src="{{ 'price-per-item.js' | asset_url }}" defer="defer"></script>
@@ -73,17 +74,141 @@
   {%- endif -%}
 
   {% assign variant_images = product.images | where: 'attached_to_variant?', true | map: 'src' %}
+
+  {%- liquid
+    # ColorFill colour pages (the template has a ColorFill block) lead the
+    # gallery with a large chip in the colour's compound hex, keyed by the
+    # colour's tube code (boxed kit CB codes use their CF twin).
+    assign u_colour_hex = ''
+    assign u_colour_code = ''
+    assign u_block_types = section.blocks | map: 'type' | join: ','
+    if u_block_types contains 'colorfill_'
+      capture u_hex_map
+        render 'colorfill-hex-map'
+      endcapture
+      assign u_hex_map = u_hex_map | strip
+      for variant in product.variants
+        assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
+        assign needle = ';' | append: code | append: '='
+        assign tail = u_hex_map | split: needle
+        if code != blank and tail.size > 1
+          assign u_colour_hex = tail[1] | split: ';' | first
+          assign u_colour_code = code
+          break
+        endif
+      endfor
+    endif
+
+    assign u_colour_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+
+    # Label colour on the chip: white on dark colours. Rough luminance from
+    # the high hex digit of each channel (index in the digit string).
+    assign u_chip_text = 'dark'
+    assign u_crumb_collection = collection
+    if u_colour_hex != blank
+      assign u_crumb_collection = collections.colorfill
+      assign hex_digits = '0123456789ABCDEF'
+      assign hex_upper = u_colour_hex | upcase
+      assign red_digit = hex_upper | slice: 1
+      assign green_digit = hex_upper | slice: 3
+      assign blue_digit = hex_upper | slice: 5
+      assign red = hex_digits | split: red_digit | first | size | times: 299
+      assign green = hex_digits | split: green_digit | first | size | times: 587
+      assign blue = hex_digits | split: blue_digit | first | size | times: 114
+      assign luminance = red | plus: green | plus: blue
+      if luminance < 7500
+        assign u_chip_text = 'light'
+      endif
+    endif
+  -%}
+
   <div class="page-width">
-    <div class="product product--{{ section.settings.media_size }} product--{{ section.settings.media_position }} product--{{ section.settings.gallery_layout }} product--mobile-{{ section.settings.mobile_thumbnails }} grid grid--1-col {% if product.media.size > 0 %}grid--2-col-tablet{% else %}product--no-media{% endif %}">
+    <nav class="u-crumbs quick-add-hidden" aria-label="Breadcrumb">
+      <a href="{{ routes.root_url }}" class="u-crumbs__home">Home</a>
+      <span class="u-crumbs__home" aria-hidden="true">/</span>
+      {%- if u_crumb_collection != blank %}
+        <a href="{{ u_crumb_collection.url }}">{{ u_crumb_collection.title | escape }}</a>
+        <span aria-hidden="true">/</span>
+      {%- endif %}
+      <span aria-current="page">
+        {%- if u_colour_hex != blank %}{{ u_colour_name | escape }}{% else %}{{ product.title | escape }}{% endif -%}
+      </span>
+    </nav>
+
+    <div class="u-product product product--{{ section.settings.media_size }} product--{{ section.settings.media_position }} product--{{ section.settings.gallery_layout }} product--mobile-{{ section.settings.mobile_thumbnails }} grid grid--1-col {% if product.media.size > 0 %}grid--2-col-tablet{% else %}product--no-media{% endif %}">
       <div class="grid__item product__media-wrapper">
-        {% render 'product-media-gallery', variant_images: variant_images %}
+        {%- if u_colour_hex != blank -%}
+          <div class="u-colour-gallery">
+            <div class="u-colour-gallery__well">
+              <div
+                class="u-chip u-colour-gallery__chip u-colour-gallery__chip--{{ u_chip_text }}"
+                style="--chip: {{ u_colour_hex | escape }}"
+                role="img"
+                aria-label="{{ u_colour_name | escape }} colour sample"
+              >
+                <span class="u-colour-gallery__label" aria-hidden="true">
+                  {{- u_colour_name | escape -}}
+                  <br>
+                  {{ u_colour_code | escape -}}
+                </span>
+              </div>
+            </div>
+            {%- assign u_photos = product.media | where: 'media_type', 'image' -%}
+            {%- if u_photos.size > 0 -%}
+              <ul class="u-colour-gallery__thumbs" role="list">
+                <li>
+                  <span
+                    class="u-colour-gallery__thumb u-colour-gallery__thumb--chip"
+                    style="--chip: {{ u_colour_hex | escape }}"
+                  ></span>
+                </li>
+                {%- for media in u_photos -%}
+                  <li>
+                    <modal-opener data-modal="#ProductModal-{{ section.id }}">
+                      <button
+                        type="button"
+                        class="u-colour-gallery__thumb"
+                        aria-haspopup="dialog"
+                        data-media-id="{{ media.id }}"
+                      >
+                        {{
+                          media.preview_image
+                          | image_url: width: 300
+                          | image_tag: loading: 'lazy', sizes: '120px', widths: '150, 300', alt: media.alt
+                        }}
+                        <span class="visually-hidden">
+                          {{- 'products.product.media.open_media' | t: index: forloop.index -}}
+                        </span>
+                      </button>
+                    </modal-opener>
+                  </li>
+                {%- endfor -%}
+              </ul>
+            {%- endif -%}
+            <p class="u-colour-gallery__caption">
+              Screen colours vary. Order by code, or check against the laminates listed.
+            </p>
+          </div>
+        {%- else -%}
+          {% render 'product-media-gallery', variant_images: variant_images %}
+        {%- endif -%}
       </div>
       <div class="product__info-wrapper grid__item{% if settings.page_width > 1400 and section.settings.media_size == "small" %} product__info-wrapper--extra-padding{% endif %}{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}">
         <section
           id="ProductInfo-{{ section.id }}"
           class="product__info-container{% if section.settings.enable_sticky_info %} product__column-sticky{% endif %}"
         >
-          {%- assign product_form_id = 'product-form-' | append: section.id -%}
+          {%- liquid
+            assign product_form_id = 'product-form-' | append: section.id
+            # The description, documents and colour row render below the two
+            # columns; the quantity stepper renders inside the buy bar.
+            assign u_details = ''
+            assign u_colour_row = ''
+            assign u_quantity = ''
+            assign u_buy_rendered = false
+            assign u_price_blocks = section.blocks | where: 'type', 'price'
+            assign u_inventory_block = section.blocks | where: 'type', 'inventory' | first
+          -%}
 
           {%- for block in section.blocks -%}
             {%- case block.type -%}
@@ -98,7 +223,7 @@
                 </p>
               {%- when 'title' -%}
                 <div class="product__title" {{ block.shopify_attributes }}>
-                  <h1>{{ product.title | escape }}</h1>
+                  <h1 class="u-product__title">{{ product.title | escape }}</h1>
                   <a href="{{ product.url }}" class="product__title">
                     <h2 class="h1">
                       {{ product.title | escape }}
@@ -106,33 +231,67 @@
                   </a>
                 </div>
               {%- when 'price' -%}
-                <div id="price-{{ section.id }}" role="status" {{ block.shopify_attributes }}>
-                  {%- render 'price',
-                    product: product,
-                    use_variant: true,
-                    show_badges: true,
-                    price_class: 'price--large'
-                  -%}
+                {%- liquid
+                  # Stock line. Low stock follows the inventory block's threshold, if any.
+                  assign u_variant = product.selected_or_first_available_variant
+                  assign u_low_stock = u_inventory_block.settings.inventory_threshold | default: 0
+                  assign u_stock = 'in'
+                  assign u_stock_text = 'products.product.inventory_in_stock' | t
+                  if u_variant.available == false
+                    assign u_stock = 'out'
+                    assign u_stock_text = 'products.product.sold_out' | t
+                  elsif u_variant.inventory_management == 'shopify' and u_variant.inventory_quantity > 0 and u_variant.inventory_quantity <= u_low_stock
+                    assign u_stock = 'low'
+                    assign u_stock_text = 'products.product.inventory_low_stock' | t
+                  endif
+                -%}
+                <div
+                  id="price-{{ section.id }}"
+                  class="u-price-block"
+                  role="status"
+                  data-u-price-block
+                  {{ block.shopify_attributes }}
+                >
+                  <div class="u-price-block__row">
+                    <div
+                      class="u-price-block__price"
+                      data-u-unit-price="{{ u_variant.price }}"
+                      data-u-unit-money="{{ u_variant.price | money_with_currency | strip_html | escape }}"
+                    >
+                      {%- render 'price',
+                        product: product,
+                        use_variant: true,
+                        show_badges: false,
+                        price_class: 'u-price'
+                      -%}
+                    </div>
+                    {%- render 'price-tax-note', class: 'u-price-block__tax' -%}
+                  </div>
+                  <p class="u-stock u-stock--{{ u_stock }}">
+                    {%- if u_stock == 'in' -%}
+                      <svg
+                        aria-hidden="true"
+                        focusable="false"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="3"
+                      >
+                        <path d="M5 12.5l4.5 4.5L19 7.5"/>
+                      </svg>
+                    {%- endif -%}
+                    {{- u_stock_text -}}
+                  </p>
                 </div>
-                {%- render 'price-tax-note' -%}
                 {%- if product.quantity_price_breaks_configured? -%}
                   <div class="volume-pricing-note" id="Volume-Note-{{ section.id }}">
                     <span>{{ 'products.product.volume_pricing.note' | t }}</span>
                   </div>
                 {%- endif -%}
-                {%- if cart.taxes_included or cart.duties_included or shop.shipping_policy.body != blank -%}
-                  <div class="product__tax caption rte">
-                    {%- if cart.duties_included and cart.taxes_included -%}
-                      {{ 'products.product.duties_and_taxes_included' | t }}
-                    {%- elsif cart.taxes_included -%}
-                      GST Inclusive.
-                    {%- elsif cart.duties_included -%}
-                      {{ 'products.product.duties_included' | t }}
-                    {%- endif -%}
-                    {%- if shop.shipping_policy.body != blank -%}
-                      {{ 'products.product.shipping_policy_html' | t: link: shop.shipping_policy.url }}
-                    {%- endif -%}
-                  </div>
+                {%- if cart.duties_included -%}
+                  <p class="product__tax caption">{{ 'products.product.duties_included' | t }}</p>
                 {%- endif -%}
                 <div {{ block.shopify_attributes }}>
                   {%- assign product_form_installment_id = 'product-form-installment-' | append: section.id -%}
@@ -142,6 +301,9 @@
                   {%- endform -%}
                 </div>
               {%- when 'inventory' -%}
+                {%- if u_price_blocks.size > 0 -%}
+                  {%- continue -%}
+                {%- endif -%}
                 <p
                   class="product__inventory{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}{% if product.selected_or_first_available_variant.inventory_management != 'shopify' %} visibility-hidden{% endif %}"
                   {{ block.shopify_attributes }}
@@ -194,9 +356,12 @@
                 </p>
               {%- when 'description' -%}
                 {%- if product.description != blank -%}
-                  <div class="product__description rte quick-add-hidden" {{ block.shopify_attributes }}>
-                    {{ product.description }}
-                  </div>
+                  {%- capture u_block -%}
+                    <div class="u-details__description product__description rte" {{ block.shopify_attributes }}>
+                      {{ product.description }}
+                    </div>
+                  {%- endcapture -%}
+                  {%- assign u_details = u_details | append: u_block -%}
                 {%- endif -%}
               {%- when 'sku' -%}
                 <p
@@ -205,30 +370,26 @@
                   role="status"
                   {{ block.shopify_attributes }}
                 >
-                  <span class="visually-hidden">{{ 'products.product.sku' | t }}:</span>
-                  {{- product.selected_or_first_available_variant.sku -}}
+                  Code <strong>{{ product.selected_or_first_available_variant.sku | escape }}</strong>
                 </p>
               {%- when 'custom_liquid' -%}
                 {{ block.settings.custom_liquid }}
               {%- when 'collapsible_tab' -%}
-                <div class="product__accordion accordion quick-add-hidden" {{ block.shopify_attributes }}>
-                  <details id="Details-{{ block.id }}-{{ section.id }}">
-                    <summary>
-                      <div class="summary__title">
-                        {% render 'icon-accordion', icon: block.settings.icon %}
-                        <h2 class="h4 accordion__title inline-richtext">
-                          {{ block.settings.heading | default: block.settings.page.title | escape }}
-                        </h2>
-                      </div>
-                      {{- 'icon-caret.svg' | inline_asset_content -}}
-                    </summary>
-                    <div class="accordion__content rte" id="ProductAccordion-{{ block.id }}-{{ section.id }}">
+                {%- capture u_block -%}
+                  <div class="u-details__doc" {{ block.shopify_attributes }}>
+                    <h3 class="u-details__doc-heading">
+                      {{ block.settings.heading | default: block.settings.page.title | escape }}
+                    </h3>
+                    <div class="u-details__doc-body rte">
                       {{ block.settings.content }}
                       {{ block.settings.page.content }}
                     </div>
-                  </details>
-                </div>
+                  </div>
+                {%- endcapture -%}
+                {%- assign u_details = u_details | append: u_block -%}
               {%- when 'quantity_selector' -%}
+                {%- comment -%} Rendered inside the buy bar, beside the Add button. {%- endcomment -%}
+                {%- capture u_quantity -%}
                 <div
                   id="Quantity-Form-{{ section.id }}"
                   class="product-form__input product-form__quantity{% if settings.inputs_shadow_vertical_offset != 0 and settings.inputs_shadow_vertical_offset < 0 %} product-form__quantity-top{% endif %}"
@@ -240,7 +401,7 @@
                     | item_count_for_variant: product.selected_or_first_available_variant.id
                   -%}
                   {% # theme-check-enable %}
-                  <label class="quantity__label form__label" for="Quantity-{{ section.id }}">
+                  <label class="quantity__label form__label visually-hidden" for="Quantity-{{ section.id }}">
                     {{ 'products.product.quantity.label' | t }}
                     <span class="quantity__rules-cart{% if cart_qty == 0 %} hidden{% endif %}">
                       {%- render 'loading-spinner' -%}
@@ -441,6 +602,11 @@
                     </volume-pricing>
                   {%- endif -%}
                 </div>
+                {%- endcapture -%}
+                {%- if u_buy_rendered -%}
+                  {{ u_quantity }}
+                  {%- assign u_quantity = '' -%}
+                {%- endif -%}
               {%- when 'popup' -%}
                 <modal-opener
                   class="product-popup-modal__opener quick-add-hidden"
@@ -470,8 +636,11 @@
                   product: product,
                   product_form_id: product_form_id,
                   section_id: section.id,
-                  show_pickup_availability: true
+                  show_pickup_availability: true,
+                  quantity: u_quantity
                 -%}
+                {%- assign u_quantity = '' -%}
+                {%- assign u_buy_rendered = true -%}
               {%- when 'rating' -%}
                 {%- if product.metafields.reviews.rating.value != blank -%}
                   <div class="rating-wrapper">
@@ -662,12 +831,15 @@
               {%- when 'icon-with-text' -%}
                 {% render 'icon-with-text', block: block %}
               {%- when 'colorfill_siblings' -%}
-                <div {{ block.shopify_attributes }}>
-                  {% render 'colorfill-siblings', product: product, heading: block.settings.heading %}
-                </div>
+                {%- capture u_colour_row -%}
+                  <div {{ block.shopify_attributes }}>
+                    {% render 'colorfill-siblings', product: product, heading: block.settings.heading %}
+                  </div>
+                {%- endcapture -%}
               {%- when 'colorfill_matches' -%}
-                <div {{ block.shopify_attributes }}>
+                <div class="u-matches" {{ block.shopify_attributes }}>
                   {% render 'colorfill-matches', product: product, heading: block.settings.heading %}
+                  {% render 'colorfill-topseal-link', product: product %}
                 </div>
             {%- endcase -%}
           {%- endfor -%}
@@ -678,6 +850,19 @@
         </section>
       </div>
     </div>
+
+    {%- if u_colour_row contains 'data-colorfill-sibling' -%}
+      <div class="u-colour-row quick-add-hidden">{{ u_colour_row }}</div>
+    {%- endif -%}
+
+    {%- if u_details != blank -%}
+      <section class="u-details quick-add-hidden" aria-labelledby="ProductDetails-{{ section.id }}">
+        <h2 class="u-details__heading" id="ProductDetails-{{ section.id }}">Product details and documents</h2>
+        <div class="u-details__columns">
+          {{ u_details }}
+        </div>
+      </section>
+    {%- endif -%}
 
     {% render 'product-media-modal', variant_images: variant_images %}
 
@@ -718,14 +903,6 @@
       </script>
       <script src="{{ 'product-model.js' | asset_url }}" defer></script>
     {%- endif -%}
-
-    {%- liquid
-      if product.selected_or_first_available_variant.featured_media
-        assign seo_media = product.selected_or_first_available_variant.featured_media
-      else
-        assign seo_media = product.featured_media
-      endif
-    -%}
 
     <script type="application/ld+json">
       {{ product | structured_data }}

@@ -291,3 +291,810 @@ html body .colour-matcher-add[data-state='success'] {
   outline: 3px solid var(--u-ink);
   outline-offset: 2px;
 }
+
+/* ---------- Product pages (sections/main-product.liquid) ---------- */
+
+/* Every product page sits on Ground, whatever scheme the template picked. */
+product-info.u-product-section {
+  --color-background: 255, 255, 255;
+  --gradient-background: #ffffff;
+  background: var(--u-ground);
+}
+
+.u-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 24px;
+  color: var(--u-muted-2);
+  font-size: 1.5rem;
+}
+
+@media screen and (max-width: 749px) {
+  .u-crumbs__home {
+    display: none;
+  }
+}
+
+.u-crumbs a {
+  color: var(--u-ink);
+}
+
+.u-crumbs a:hover {
+  color: var(--u-red);
+}
+
+@media screen and (min-width: 750px) {
+  .u-product-section .u-product.product:not(.product--no-media) {
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    gap: 32px;
+  }
+
+  /* product-info prefix outranks Dawn's .product--small widths, which load later. */
+  product-info.u-product-section .u-product .product__media-wrapper,
+  product-info.u-product-section .u-product .product__info-wrapper {
+    width: auto;
+    max-width: none;
+    padding: 0;
+  }
+}
+
+@media screen and (min-width: 990px) {
+  .u-product-section .u-product.product:not(.product--no-media) {
+    gap: 64px;
+  }
+}
+
+.u-product-section .product__info-container {
+  max-width: none;
+}
+
+.u-product-section .product__info-container > * + * {
+  margin: 0;
+}
+
+.u-product-section .product__info-container > * {
+  margin-top: 0;
+}
+
+@media screen and (max-width: 749px) {
+  .u-product-section .u-product .product__info-wrapper {
+    margin-top: 20px;
+  }
+}
+
+/* Text blocks: the vendor line is a small caption, a subtitle is the lede. */
+.u-product-section .product__text {
+  margin: 0 0 6px;
+  color: var(--u-muted);
+  font-size: 1.4rem;
+}
+
+.u-product-section .product__text.subtitle {
+  margin: 10px 0 0;
+  font-size: 1.9rem;
+}
+
+.u-product-section .product__text:empty {
+  display: none;
+}
+
+.u-product-section .product__title {
+  margin: 0;
+}
+
+html body .u-product-section .u-product__title {
+  margin: 0;
+  font-weight: 800 !important; /* templates' custom CSS sets h1 bold */
+  font-size: 2.8rem;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+@media screen and (min-width: 750px) {
+  html body .u-product-section .u-product__title {
+    font-size: 4rem;
+    line-height: 1.1;
+  }
+}
+
+.u-product-section .product__sku {
+  margin: 10px 0 0;
+  color: var(--u-muted);
+  font-size: 1.7rem;
+}
+
+.u-product-section .product__sku strong {
+  color: var(--u-ink);
+}
+
+/* Price block: one price with its GST basis beside it, stock line under it. */
+/* Direct children of the info column: two classes to outrank Dawn's
+   .product__info-container > * + * margin (section CSS loads later). */
+.product__info-container > .u-price-block {
+  margin-top: 20px;
+}
+
+.u-price-block__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.u-price-block .price,
+.u-price-block .price__container {
+  margin: 0;
+}
+
+.u-price-block .price-item {
+  font-family: var(--font-heading-family);
+  font-weight: 800;
+  font-size: 3rem;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--u-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.u-price-block .price__sale s.price-item {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--u-muted-2);
+}
+
+.u-price-block .unit-price {
+  display: block;
+  margin-top: 4px;
+  font-size: 1.5rem;
+  color: var(--u-muted);
+}
+
+.u-price-block .unit-price.hidden {
+  display: none;
+}
+
+.u-price-block__tax.price__tax {
+  margin: 0;
+  color: var(--u-muted);
+  font-size: 1.7rem;
+  letter-spacing: 0;
+}
+
+@media screen and (min-width: 750px) {
+  .product__info-container > .u-price-block {
+    margin-top: 24px;
+  }
+
+  .u-price-block .price-item {
+    font-size: 3.8rem;
+  }
+}
+
+.u-stock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-weight: 600;
+  color: var(--u-muted);
+}
+
+.u-stock--in {
+  color: var(--u-green);
+}
+
+/* Option cards */
+.u-product-section .product-form__input--card {
+  max-width: none;
+  min-width: 0;
+  margin: 22px 0 0;
+}
+
+.u-option-legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.u-option-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.u-option-cards--many {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.u-option-card__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.u-option-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 12px;
+  border: 2px solid var(--u-rule);
+  border-radius: var(--u-radius-m);
+  background: var(--u-ground);
+  color: var(--u-ink);
+  cursor: pointer;
+}
+
+.u-option-card[hidden] {
+  display: none;
+}
+
+.u-option-card:hover {
+  border-color: var(--u-muted-2);
+}
+
+.u-option-card__input:checked + .u-option-card {
+  border-color: var(--u-ink);
+}
+
+.u-option-card__input:focus-visible + .u-option-card {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+.u-option-card__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.u-option-card__price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.u-option-card__note {
+  font-size: 1.45rem;
+  color: var(--u-muted-2);
+}
+
+.u-option-card--unavailable .u-option-card__name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+@media screen and (max-width: 749px) {
+  /* On a phone a pack is a row: name and note left, price right. */
+  .u-option-cards--pack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (min-width: 750px) {
+  .u-option-cards {
+    gap: 12px;
+  }
+
+  .u-option-card {
+    padding: 14px 16px;
+  }
+
+  .u-option-card__note {
+    font-size: 1.5rem;
+  }
+}
+
+/* Buy bar: quantity stepper beside the red Add button showing the total. */
+.u-product-section .product-form {
+  margin: 26px 0 0;
+}
+
+.u-buy-bar {
+  display: block;
+}
+
+.u-buy-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.u-buy-bar .product-form__quantity {
+  flex: none;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.u-buy-bar .quantity {
+  box-sizing: border-box;
+  width: auto;
+  height: 56px;
+  min-height: 0;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-m);
+}
+
+.u-buy-bar .quantity::before,
+.u-buy-bar .quantity::after {
+  display: none;
+}
+
+.u-buy-bar .quantity__button {
+  width: 48px;
+  margin: 0;
+  color: var(--u-ink);
+}
+
+.u-buy-bar .quantity__button .svg-wrapper {
+  width: 14px;
+}
+
+.u-buy-bar .quantity__input {
+  width: 40px;
+  flex: none;
+  padding: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  opacity: 1;
+  -moz-appearance: textfield;
+}
+
+.u-buy-bar .quantity__rules {
+  margin-top: 4px;
+  font-size: 1.4rem;
+}
+
+.u-buy-bar .quantity__rules:empty {
+  display: none;
+}
+
+.u-buy-bar .product-form__buttons {
+  flex: 1 1 220px;
+  max-width: none;
+}
+
+.u-product-section .u-buy-bar .product-form__submit {
+  min-height: 60px;
+  margin: 0;
+  border-radius: var(--u-radius-m);
+  font-size: 1.9rem;
+}
+
+.u-buy-bar__total {
+  font-variant-numeric: tabular-nums;
+}
+
+.product-form__submit[disabled] .u-buy-bar__total {
+  display: none;
+}
+
+.u-buy-bar .product-form__error-message-wrapper:not([hidden]) {
+  display: flex;
+  margin-bottom: 10px;
+  color: var(--u-red);
+  font-size: 1.5rem;
+}
+
+.product__info-container > share-button,
+.product__info-container > .share-button {
+  margin-top: 20px;
+}
+
+.u-trade-login {
+  margin: 14px 0 0;
+  color: var(--u-muted);
+  font-size: 1.6rem;
+}
+
+/* Phone: the stepper and Add are a bar fixed to the bottom of the screen.
+   The bar reports its height (product-buy-bar.js) so the page can make room
+   for it and the footer is not covered. */
+@media screen and (max-width: 749px) {
+  product-info:not([data-original-section]) .u-buy-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    padding: 12px 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--u-rule);
+    background: var(--u-ground);
+    box-shadow: 0 -8px 18px -12px rgba(0, 0, 0, 0.3);
+  }
+
+  product-info:not([data-original-section]) .u-buy-bar__row {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  body:has(product-info:not([data-original-section]) .u-buy-bar) {
+    padding-bottom: var(--u-buy-bar-height, calc(84px + env(safe-area-inset-bottom)));
+  }
+
+  .u-buy-bar .quantity {
+    height: 52px;
+  }
+
+  .u-buy-bar .quantity__button {
+    width: 44px;
+  }
+
+  .u-buy-bar .quantity__input {
+    width: 28px;
+    font-size: 1.7rem;
+  }
+
+  .u-buy-bar .product-form__buttons {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .u-product-section .u-buy-bar .product-form__submit {
+    min-height: 56px;
+    padding: 0 12px;
+    font-size: 1.7rem;
+  }
+
+  .u-product-section .product-form {
+    margin: 0;
+  }
+}
+
+/* Laminate matches and the matching TopSeal */
+.u-section-heading {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.9rem;
+  line-height: 1.25;
+}
+
+@media screen and (min-width: 750px) {
+  .u-section-heading {
+    font-size: 2.2rem;
+  }
+}
+
+.product__info-container > .u-matches {
+  margin-top: 28px;
+}
+
+@media screen and (min-width: 750px) {
+  .product__info-container > .u-matches {
+    margin-top: 36px;
+    padding-top: 24px;
+    border-top: 1px solid var(--u-rule);
+  }
+}
+
+.u-match-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.u-match {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--u-rule);
+}
+
+.u-match__finish {
+  color: var(--u-muted-2);
+}
+
+.u-match__where {
+  color: var(--u-muted);
+  text-align: right;
+}
+
+.u-topseal-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--u-rule);
+  border-radius: var(--u-radius-m);
+  color: var(--u-ink);
+  text-decoration: none;
+}
+
+.u-topseal-link:hover {
+  border-color: var(--u-ink);
+}
+
+.u-topseal-link:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+.u-topseal-link__dot {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.u-topseal-link__text {
+  flex: 1;
+}
+
+.u-topseal-link__sub {
+  display: block;
+  color: var(--u-muted-2);
+  font-size: 1.5rem;
+}
+
+.u-topseal-link__view {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* ColorFill colour gallery: a large chip leads, photos follow as thumbnails. */
+.u-colour-gallery__well {
+  display: flex;
+  justify-content: center;
+  padding: 28px 0;
+  border-radius: var(--u-radius-l);
+  background: var(--u-surface);
+}
+
+.u-colour-gallery__chip {
+  width: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.14),
+    0 14px 24px -14px rgba(0, 0, 0, 0.45);
+}
+
+.u-colour-gallery__label {
+  position: absolute;
+  left: 9%;
+  right: 6%;
+  bottom: 6%;
+  font-family: var(--font-heading-family);
+  font-weight: 700;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  color: var(--u-ink);
+}
+
+.u-colour-gallery__chip--light .u-colour-gallery__label {
+  color: #ffffff;
+}
+
+.u-colour-gallery__thumbs {
+  display: none;
+}
+
+.u-colour-gallery__caption {
+  margin: 12px 0 0;
+  color: var(--u-muted-2);
+  font-size: 1.5rem;
+}
+
+@media screen and (min-width: 750px) {
+  .u-colour-gallery__well {
+    padding: 48px 0;
+  }
+
+  .u-colour-gallery__chip {
+    width: 54%;
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.14),
+      0 18px 30px -18px rgba(0, 0, 0, 0.45);
+  }
+
+  .u-colour-gallery__label {
+    left: 8%;
+    font-size: 2.2rem;
+  }
+
+  .u-colour-gallery__thumbs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.u-colour-gallery__thumb {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--u-rule);
+  border-radius: var(--u-radius-m);
+  background: var(--u-ground);
+  cursor: pointer;
+}
+
+.u-colour-gallery__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.u-colour-gallery__thumb--chip {
+  border: 2px solid var(--u-ink);
+  background: var(--chip);
+  cursor: default;
+}
+
+.u-colour-gallery__thumb:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+/* Other colours: a full-width Surface band of chips, the current one ringed. */
+.u-colour-row {
+  margin: 40px calc(50% - 50vw) 0;
+  padding: 32px 0 36px;
+  background: var(--u-surface);
+}
+
+.colorfill-siblings__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.colorfill-siblings__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 14px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.colorfill-siblings__link {
+  display: block;
+  color: var(--u-muted);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  text-align: center;
+  text-decoration: none;
+}
+
+.colorfill-siblings__link:hover {
+  color: var(--u-ink);
+}
+
+.colorfill-siblings__link:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 4px;
+}
+
+.colorfill-siblings__link .u-chip--ring {
+  outline-width: 2px;
+}
+
+@media screen and (min-width: 750px) {
+  .u-colour-row {
+    padding: 40px 0 44px;
+  }
+
+  .colorfill-siblings__list {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 14px 12px;
+  }
+}
+
+/* Description and documents, below the columns. */
+.u-details {
+  padding: 40px 0 16px;
+}
+
+.u-details__heading {
+  margin: 0 0 12px;
+  font-weight: 700;
+  font-size: 1.9rem;
+}
+
+.u-details__columns {
+  display: grid;
+  gap: 24px;
+}
+
+.u-details__description {
+  max-width: 38em;
+  color: var(--u-muted);
+}
+
+.u-details__doc-heading {
+  margin: 0 0 6px;
+  font-family: var(--font-body-family);
+  font-weight: 700;
+  font-size: 1.7rem;
+  letter-spacing: 0;
+}
+
+.u-details .u-details__doc-body ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.u-details .u-details__doc-body li {
+  list-style: none !important; /* base.css sets .rte li list-style !important */
+}
+
+.u-details__doc-body p {
+  margin: 0;
+}
+
+.u-details__doc-body a {
+  color: var(--u-ink);
+  font-weight: 600;
+  text-underline-offset: 0.15em;
+}
+
+@media screen and (min-width: 750px) {
+  .u-details__heading {
+    font-size: 2.2rem;
+  }
+
+  .u-details__columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 48px;
+    align-items: start;
+  }
+
+  .u-details__doc + .u-details__doc {
+    margin-top: 24px;
+  }
+
+  .u-details__description {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+  }
+
+  .u-details__columns:has(.u-details__description) .u-details__doc {
+    grid-column: 2;
+  }
+}
+
+/* Related products load by script; with none to show the section kept its
+   padding and left an empty Slate strip above the footer. */
+product-recommendations.related-products:not(:has(*)) {
+  padding: 0;
+}
+
+.u-option-card__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.u-option-card__name .swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}

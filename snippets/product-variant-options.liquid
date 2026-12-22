@@ -18,7 +18,52 @@
 {% endcomment %}
 {%- liquid
   assign product_form_id = 'product-form-' | append: section.id
+
+  # Option cards (picker_type 'button'). A value's pack quantity is read from the
+  # value itself, in the forms the catalogue uses: "Single", "Outer of 9", a bare
+  # number under an option named Pack or Quantity ("12"), and a number of packs,
+  # sets or bolts ("25 Packs"). Anything else has no pack quantity, so its card
+  # shows no per-unit price rather than a wrong one. Cards of an option with any
+  # pack quantity show their price.
+  if picker_type == 'button'
+    assign option_name_down = option.name | downcase
+    assign counted_words = 'pack,packs,set,sets,bolt,bolts,piece,pieces'
+    assign counted_words = counted_words | split: ','
+    assign pack_qtys = ''
+    assign is_pack_option = false
+    for value in option.values
+      assign words = value.name | downcase | strip | split: ' '
+      assign candidate = ''
+      if words.size == 1 and words[0] == 'single'
+        assign candidate = '1'
+      elsif words.size == 3 and words[0] == 'outer' and words[1] == 'of'
+        assign candidate = words[2]
+      elsif words.size == 1
+        if option_name_down contains 'pack' or option_name_down contains 'quantity' or option_name_down contains 'qty'
+          assign candidate = words[0]
+        endif
+      elsif words.size == 2 and counted_words contains words[1]
+        assign candidate = words[0]
+      endif
+
+      assign qty = candidate | plus: 0
+      assign qty_text = qty | append: ''
+      if qty > 0 and qty_text == candidate
+        assign is_pack_option = true
+      else
+        assign qty = 0
+      endif
+      assign pack_qtys = pack_qtys | append: qty | append: ','
+    endfor
+    assign pack_qtys = pack_qtys | split: ','
+  endif
 -%}
+
+{%- if picker_type == 'button' -%}
+  <div
+    class="u-option-cards{% if is_pack_option %} u-option-cards--pack{% endif %}{% if option.values.size > 6 %} u-option-cards--many{% endif %}"
+  >
+{%- endif -%}
 
 {%- for value in option.values -%}
   {%- liquid
@@ -77,23 +122,74 @@
       additional_props: input_dataset
     %}
   {%- elsif picker_type == 'button' -%}
+    {%- liquid
+      # A value is offered only when a variant has it together with the values
+      # already chosen in the options before it, so a tube is not offered an
+      # outer that only the boxed kit comes in.
+      assign offered = false
+      assign earlier_count = option.position | minus: 1
+      for variant in product.variants
+        if variant.options[earlier_count] == value.name
+          assign offered = true
+          for earlier in product.options_with_values limit: earlier_count
+            if variant.options[forloop.index0] != earlier.selected_value
+              assign offered = false
+              break
+            endif
+          endfor
+          if offered
+            break
+          endif
+        endif
+      endfor
+
+      assign card_variant = value.variant
+      assign pack_qty = pack_qtys[forloop.index0] | plus: 0
+      assign value_down = value.name | downcase
+    -%}
     <input
       type="radio"
       id="{{ input_id }}"
+      class="u-option-card__input{% if option_disabled %} disabled{% endif %}"
       name="{{ input_name | escape }}"
       value="{{ value | escape }}"
       form="{{ product_form_id }}"
       {% if value.selected %}
         checked
       {% endif %}
-      {% if option_disabled %}
-        class="disabled"
-      {% endif %}
+      {% unless offered %}
+        hidden
+      {% endunless %}
       {{ input_dataset }}
     >
-    <label for="{{ input_id }}">
-      {{ value -}}
-      {{ label_unavailable }}
+    <label
+      for="{{ input_id }}"
+      class="u-option-card{% if option_disabled %} u-option-card--unavailable{% endif %}"
+      data-u-option-card
+      {% unless offered %}
+        hidden
+      {% endunless %}
+    >
+      <span class="u-option-card__head">
+        <span class="u-option-card__name">
+          {%- if value.swatch and block.settings.swatch_shape != 'none' -%}
+            {% render 'swatch', swatch: value.swatch, shape: block.settings.swatch_shape %}
+          {%- endif -%}
+          {{- value | escape -}}
+        </span>
+        {%- if is_pack_option and card_variant -%}
+          <span class="u-option-card__price">{{ card_variant.price | money_with_currency }}</span>
+        {%- endif -%}
+      </span>
+      {%- if option_disabled -%}
+        <span class="u-option-card__note">{{ 'products.product.sold_out' | t }}</span>
+      {%- elsif pack_qty > 1 and card_variant -%}
+        {%- assign unit_price = card_variant.price | times: 1.0 | divided_by: pack_qty | round -%}
+        <span class="u-option-card__note">
+          {{- unit_price | money_with_currency }} each
+          {%- if value_down contains 'outer' %}, sealed carton{% endif -%}
+        </span>
+      {%- endif -%}
     </label>
   {%- elsif picker_type == 'dropdown' or picker_type == 'swatch_dropdown' -%}
     <option
@@ -118,3 +214,7 @@
     </option>
   {%- endif -%}
 {%- endfor -%}
+
+{%- if picker_type == 'button' -%}
+  </div>
+{%- endif -%}

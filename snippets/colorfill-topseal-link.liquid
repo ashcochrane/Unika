@@ -1,0 +1,94 @@
+{% comment %}
+  A link card to the TopSeal that matches this ColorFill colour. The TopSeal
+  code comes from the same laminate metaobjects as the matches list: a laminate
+  whose colour reference has this colour's colorfill_code gives its
+  topseal_code. The card shows only when a published product sells that code
+  (a variant SKU of the form "<part>-<code>[-<pack>]"). When the laminates
+  name more than one TopSeal for the colour, the first two sold get a card.
+
+  Renders nothing when no TopSeal matches or none is sold.
+
+  Accepts:
+  - product: {Product} the ColorFill colour
+
+  Never render this inside another paginate tag.
+
+  Usage:
+  {% render 'colorfill-topseal-link', product: product %}
+{% endcomment %}
+
+{%- liquid
+  assign codes = ';'
+  for variant in product.variants
+    assign parts = variant.sku | split: '-'
+    if parts.size > 1
+      assign code = parts[1] | strip | upcase | replace_first: 'CB', 'CF'
+      assign needle = ';' | append: code | append: ';'
+      unless codes contains needle
+        assign codes = codes | append: code | append: ';'
+      endunless
+    endif
+  endfor
+
+  # ';TS290114=#DEDCD6;' entries, in the order the laminates name them
+  assign topseals = ';'
+  assign shown = 0
+-%}
+
+{% # theme-check-disable PaginationSize %}
+{%- paginate shop.metaobjects.laminates.values by 300 -%}
+  {%- liquid
+    for laminate in shop.metaobjects.laminates.values
+      assign match = laminate.reference.value
+      assign cf_code = match.colorfill_code | strip | upcase
+      assign ts_code = match.topseal_code | strip | upcase
+      if cf_code != blank and ts_code != blank
+        assign needle = ';' | append: cf_code | append: ';'
+        assign ts_key = ';' | append: ts_code | append: '='
+        if codes contains needle
+          unless topseals contains ts_key
+            assign topseals = topseals | append: ts_code | append: '=' | append: match.topseal_hex | append: ';'
+          endunless
+        endif
+      endif
+    endfor
+  -%}
+{%- endpaginate -%}
+{% # theme-check-enable PaginationSize %}
+
+{%- if topseals != ';' -%}
+  {% # theme-check-disable PaginationSize %}
+  {%- paginate collections.all.products by 250 -%}
+    {%- for candidate in collections.all.products -%}
+      {%- if shown >= 2 -%}
+        {%- break -%}
+      {%- endif -%}
+      {%- for variant in candidate.variants -%}
+        {%- assign parts = variant.sku | split: '-' -%}
+        {%- if parts.size > 1 -%}
+          {%- assign ts_code = parts[1] | strip | upcase -%}
+          {%- assign ts_key = ';' | append: ts_code | append: '=' -%}
+          {%- if topseals contains ts_key -%}
+            {%- assign ts_hex = topseals | split: ts_key | last | split: ';' | first | strip -%}
+            <a href="{{ candidate.url }}" class="u-topseal-link" data-u-topseal-link>
+              <span
+                class="u-topseal-link__dot"
+                aria-hidden="true"
+                style="--chip: {{ ts_hex | default: '#DCDDDF' | escape }}"
+              ></span>
+              <span class="u-topseal-link__text">
+                <strong>Matching TopSeal: {{ ts_code | escape }}</strong>
+                <span class="u-topseal-link__sub">Sealant for the upstand and splashback in the same colour</span>
+              </span>
+              <span class="u-topseal-link__view">View</span>
+            </a>
+            {%- assign topseals = topseals | remove: ts_key -%}
+            {%- assign shown = shown | plus: 1 -%}
+            {%- break -%}
+          {%- endif -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endfor -%}
+  {%- endpaginate -%}
+  {% # theme-check-enable PaginationSize %}
+{%- endif -%}

@@ -1,6 +1,7 @@
 {% comment %}
-  Swatch links to every ColorFill colour, one product per colour, so a buyer can
-  move between colours without going back to the collection. The swatch is the
+  A row of colour chips linking to every ColorFill colour, one product per
+  colour, so a buyer can move between colours without going back to the
+  collection. The current colour is ringed; each chip carries its code. The swatch is the
   colour's real compound hex from the laminate metaobjects (colorfill-hex-map),
   keyed by the colour's code; boxed kit codes (CB) use their tube twin (CF),
   because the laminate data is keyed on tube codes.
@@ -25,47 +26,20 @@
   {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
   {%- assign hex_map = hex_map | strip -%}
 
-  {%- style -%}
-    .colorfill-siblings {
-      margin: 2rem 0;
-    }
-    .colorfill-siblings__heading {
-      margin: 0 0 1rem;
-    }
-    .colorfill-siblings__list {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr));
-      gap: 0.8rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .colorfill-siblings__link {
-      display: block;
-      aspect-ratio: 1;
-      border-radius: 50%;
-      background-color: var(--chip, rgb(var(--color-foreground), 0.08));
-      box-shadow: inset 0 0 0 1px rgba(var(--color-foreground), 0.15);
-    }
-    .colorfill-siblings__link:hover {
-      box-shadow: inset 0 0 0 1px rgba(var(--color-foreground), 0.6);
-    }
-    .colorfill-siblings__link[aria-current='true'] {
-      outline: 2px solid rgb(var(--color-foreground));
-      outline-offset: 2px;
-    }
-  {%- endstyle -%}
-
-  <nav class="colorfill-siblings" aria-labelledby="ColorfillSiblings-{{ product.id }}">
-    <h2 class="colorfill-siblings__heading h5" id="ColorfillSiblings-{{ product.id }}">
-      {{ heading | default: 'Colours' | escape }}
-    </h2>
+  <nav class="colorfill-siblings u-wrap" aria-labelledby="ColorfillSiblings-{{ product.id }}">
+    <div class="colorfill-siblings__top">
+      <h2 class="u-section-heading" id="ColorfillSiblings-{{ product.id }}">
+        {{ heading | default: 'Colours' | escape }}
+      </h2>
+      <a href="{{ siblings.url }}" class="u-link">See all {{ siblings.products_count }}</a>
+    </div>
     <ul class="colorfill-siblings__list" role="list">
       {% # theme-check-disable PaginationSize %}
       {%- paginate siblings.products by 250 -%}
         {%- for sibling in siblings.products -%}
           {%- liquid
             assign chip = ''
+            assign chip_code = ''
             for variant in sibling.variants
               assign parts = variant.sku | split: '-'
               if parts.size > 1
@@ -74,25 +48,28 @@
                 assign tail = hex_map | split: needle
                 if tail.size > 1
                   assign chip = tail[1] | split: ';' | first
+                  assign chip_code = code
                   break
                 endif
               endif
             endfor
+            assign is_current = false
+            if sibling.id == product.id
+              assign is_current = true
+            endif
           -%}
           <li>
             <a
               href="{{ sibling.url }}"
               class="colorfill-siblings__link"
-              title="{{ sibling.title | escape }}"
-              {% if chip != blank %}
-                style="--chip: {{ chip }}"
-              {% endif %}
-              {% if sibling.id == product.id %}
+              aria-label="{{ sibling.title | escape }}{% if chip_code != blank %} {{ chip_code }}{% endif %}"
+              {% if is_current %}
                 aria-current="true"
               {% endif %}
               data-colorfill-sibling
             >
-              <span class="visually-hidden">{{ sibling.title | escape }}</span>
+              {% render 'colour-chip', hex: chip, label: '', ring: is_current %}
+              <span class="colorfill-siblings__code" aria-hidden="true">{{ chip_code }}</span>
             </a>
           </li>
         {%- endfor -%}

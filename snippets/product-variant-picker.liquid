@@ -19,12 +19,9 @@
         assign swatch_count = option.values | map: 'swatch' | compact | size
         assign picker_type = block.settings.picker_type
 
-        if swatch_count > 0 and block.settings.swatch_shape != 'none'
-          if block.settings.picker_type == 'dropdown'
-            assign picker_type = 'swatch_dropdown'
-          else
-            assign picker_type = 'swatch'
-          endif
+        # Buttons render as option cards; a card shows the value's swatch, if any.
+        if swatch_count > 0 and block.settings.swatch_shape != 'none' and picker_type == 'dropdown'
+          assign picker_type = 'swatch_dropdown'
         endif
       -%}
       {%- if picker_type == 'swatch' -%}
@@ -43,8 +40,8 @@
           %}
         </fieldset>
       {%- elsif picker_type == 'button' -%}
-        <fieldset class="js product-form__input product-form__input--pill">
-          <legend class="form__label">{{ option.name }}</legend>
+        <fieldset class="js product-form__input product-form__input--card">
+          <legend class="u-option-legend">{{ option.name }}</legend>
           {% render 'product-variant-options',
             product: product,
             option: option,

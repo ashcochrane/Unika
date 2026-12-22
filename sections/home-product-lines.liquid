@@ -17,10 +17,6 @@
 -%}
 
 {%- if shown > 0 -%}
-  {% style %}
-    {{ settings.type_header_font | font_modify: 'weight', '800' | font_face: font_display: 'swap' }}
-  {% endstyle %}
-
   <div class="u-lines">
     <div class="u-wrap u-lines__inner">
       <h2 class="u-lines__title">{{ section.settings.heading | escape }}</h2>
