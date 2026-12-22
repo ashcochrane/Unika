@@ -20,5 +20,6 @@ Go-live (`apply_golive.py`) refuses to run unless both lines below carry a date.
 
 - Prices approved: 2026-12-22
 - Dev theme approved: 2026-12-22
+- Redesign test theme approved, go-live approved: 2026-12-22
 
 Also decided by the owner on 2026-12-22: keep the spreadsheet shipping weights on live products.

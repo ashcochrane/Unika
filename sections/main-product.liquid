@@ -203,11 +203,6 @@
             # The description, documents and colour row render below the two
             # columns; the quantity stepper renders inside the buy bar.
             assign u_details = ''
-            # How-to content is the product description. Without it the details
-            # are documents only: headed "Technical documents", and unika.css hides
-            # the "Technical documents" subheading that would repeat it.
-            assign u_details_title = 'Technical documents'
-            assign u_details_class = 'u-details--docs-only'
             assign u_colour_row = ''
             assign u_quantity = ''
             assign u_buy_rendered = false
@@ -361,8 +356,6 @@
                 </p>
               {%- when 'description' -%}
                 {%- if product.description != blank -%}
-                  {%- assign u_details_title = 'How to use and technical documents' -%}
-                  {%- assign u_details_class = '' -%}
                   {%- capture u_block -%}
                     <div class="u-details__description product__description rte" {{ block.shopify_attributes }}>
                       {{ product.description }}
@@ -867,8 +860,10 @@
     {%- endif -%}
 
     {%- if u_details != blank -%}
+      {%- capture u_details_title -%}{%- render 'product-details-title', details: u_details -%}{%- endcapture -%}
+      {%- assign u_details_title = u_details_title | strip -%}
       <section
-        class="u-details {{ u_details_class }} quick-add-hidden"
+        class="u-details u-details--{{ u_details_title | handleize }} quick-add-hidden"
         aria-labelledby="ProductDetails-{{ section.id }}"
       >
         <h2 class="u-details__heading" id="ProductDetails-{{ section.id }}">{{ u_details_title }}</h2>

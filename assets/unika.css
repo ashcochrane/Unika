@@ -232,6 +232,7 @@ html body .colour-matcher-add {
   border-radius: var(--u-radius-s);
   background: var(--u-red);
   color: #ffffff;
+  font-family: inherit;
   font-weight: 700;
 }
 
@@ -257,6 +258,14 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   background: var(--u-ground);
   color: var(--u-muted);
   opacity: 1;
+}
+
+.colour-matcher-message {
+  margin: 8px 0 0;
+  color: var(--u-ink);
+  font-size: 1.4rem;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 /* Inputs */
@@ -865,7 +874,8 @@ html body .u-product-section .u-product__title {
   list-style: none;
 }
 
-.u-match {
+/* Scoped to the list: the home matcher's result rows are .u-match too. */
+.u-match-list > .u-match {
   display: flex;
   justify-content: space-between;
   gap: 12px 16px;
@@ -1114,8 +1124,9 @@ html body .u-product-section .u-product__title {
   letter-spacing: 0;
 }
 
-/* Documents only: the section heading already says "Technical documents". */
-.u-details--docs-only .u-details__doc-heading[data-u-title='technical-documents'] {
+/* The section heading already says it (snippets/product-details-title.liquid). */
+.u-details--technical-documents .u-details__doc-heading[data-u-title='technical-documents'],
+.u-details--shipping-and-returns .u-details__doc-heading[data-u-title='shipping-and-returns'] {
   display: none;
 }
 
@@ -2149,6 +2160,11 @@ html body .u-footer__heading {
   min-height: 1.45em;
   margin: 0 0 20px;
   color: var(--u-muted);
+}
+
+/* On its own line, so the price and the note do not run together. */
+.u-range__summary .price__tax:not([hidden]) {
+  display: block;
 }
 
 .u-range__summary .price__tax {

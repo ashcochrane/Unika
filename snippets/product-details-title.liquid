@@ -1,0 +1,37 @@
+{% comment %}
+  The heading of a product page's details block, from what the block holds:
+  how-to content (the product description), documents, or only shipping.
+
+  sections/main-product.liquid also makes the block's modifier class from it
+  (u-details--technical-documents), and unika.css hides the one subheading that
+  would repeat the heading.
+
+  Accepts:
+  - details: {String} the block's rendered HTML
+
+  Usage:
+  {% render 'product-details-title', details: u_details %}
+{% endcomment %}
+
+{%- liquid
+  assign has_how_to = false
+  assign has_documents = false
+  if details contains 'class="u-details__description'
+    assign has_how_to = true
+  endif
+  if details contains 'data-u-title="technical-documents"'
+    assign has_documents = true
+  endif
+
+  if has_how_to and has_documents
+    echo 'How to use and technical documents'
+  elsif has_how_to
+    echo 'How to use'
+  elsif has_documents
+    echo 'Technical documents'
+  elsif details contains 'data-u-title="shipping-and-returns"'
+    echo 'Shipping and returns'
+  else
+    echo 'Product details'
+  endif
+-%}

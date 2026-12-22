@@ -61,6 +61,7 @@
           // Stocked means it can be added now: mapped and available.
           var variant = code !== '' && Object.prototype.hasOwnProperty.call(variants, code) ? variants[code] : null;
           row.stocked = Boolean(variant && variant.available);
+          row.soldOut = Boolean(variant && !variant.available);
           return row;
         });
         failed.hidden = true;
@@ -125,7 +126,7 @@
       button.setAttribute('aria-label', 'Add ColorFill ' + row.cf + ' for ' + row.n);
       item.appendChild(button);
     } else {
-      item.appendChild(el('span', 'u-match__none-stocked', 'Not stocked'));
+      item.appendChild(el('span', 'u-match__none-stocked', row.soldOut ? 'Sold out' : 'Not stocked'));
     }
 
     return item;
@@ -144,7 +145,7 @@
     else if (noMatch) status.textContent = 'No laminate matches that.';
     else status.textContent = hits.length === 1 ? '1 laminate shown' : hits.length + ' laminates shown';
 
-    // colour-matcher-cart.js marks out-of-stock Add buttons on this event.
+    // colour-matcher-cart.js puts each Add button's state back on this event.
     document.dispatchEvent(new Event('draw.dt'));
   }
 

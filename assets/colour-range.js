@@ -51,7 +51,7 @@
   /* Everything a cell shows: the visible label, an accessible name that starts
      with that label (WCAG 2.5.3) and goes on to name the colour, whether the
      button is outlined, and a message from a refused add. failure is the
-     cell's last addFailure() for this variant, or undefined. */
+     cell's last UnikaColour.addFailure() for this variant, or undefined. */
   function cellView(colour, format, formats, quantities, failure) {
     var action = actionFor(colour, format, formats, quantities);
     var variant = colour.variants[format];
@@ -70,27 +70,6 @@
       outlined: action.inCart > 0,
       message: message,
     };
-  }
-
-  /* Why cart/add.js refused, from its status and JSON body. A 422 carries
-     Shopify's own sentence in description: "soldout" when the variant has
-     none left, "maxed" when the cart already holds all there is, "refused"
-     for anything else. Other statuses (network, 5xx) are "retry". */
-  function addFailure(status, body) {
-    if (status !== 422) {
-      return { kind: 'retry', message: 'The cart did not answer. Try again.' };
-    }
-    var message = (body && (body.description || body.message)) || 'This colour cannot be added right now.';
-    var text = String(message).toLowerCase();
-    var kind = 'refused';
-    if (text.indexOf('sold out') !== -1) {
-      kind = 'soldout';
-    } else if (
-      /can(no|'|’)t add more|all \d+ .*in your cart|only \d+ .*(in stock|available)|you can only add/.test(text)
-    ) {
-      kind = 'maxed';
-    }
-    return { kind: kind, message: String(message) };
   }
 
   /* The line above the grid: how many of the given colours can be added in
@@ -139,7 +118,6 @@
     matchesFilter: matchesFilter,
     actionFor: actionFor,
     cellView: cellView,
-    addFailure: addFailure,
     summaryText: summaryText,
     cartQuantities: cartQuantities,
   };
@@ -339,7 +317,7 @@
                   );
                   return;
                 }
-                var failure = addFailure(result.status, result.body);
+                var failure = window.UnikaColour.addFailure(result.status, result.body);
                 console.error('[colour-range] add to cart refused', result.status, failure.message);
                 if (failure.kind === 'soldout') variant.available = false;
                 if (failure.kind === 'maxed') variant.maxed = true;

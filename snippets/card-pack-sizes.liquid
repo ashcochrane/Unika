@@ -1,7 +1,8 @@
 {% comment %}
   A product card's pack sizes: the Pack or Quantity option's values, else the
-  last option's when it has several. "Packs of 1 or 6", "Single, Outer of 9 or
-  Outer of 10", "1 Set or 15 Sets". Nothing for a single-variant product.
+  last option's when it has several. "Packs of 1 or 6" for bare
+  numbers; values that name their unit are printed as they are: "Single, Outer
+  of 9 or Outer of 10", "1 Set or 15 Sets", "12 Bolts or 50 Bolts". Nothing for a single-variant product.
 
   Accepts:
   - product: {Product}
@@ -27,7 +28,15 @@
   endif
 -%}
 {%- if pack_option != null and pack_option.values.size > 1 -%}
-  {%- assign pack_names = pack_option.values | map: 'name' -%}
+  {%- liquid
+    assign pack_names = pack_option.values | map: 'name'
+    for pack_name in pack_names
+      assign pack_number = pack_name | plus: 0 | append: ''
+      if pack_number != pack_name
+        assign pack_is_quantity = false
+      endif
+    endfor
+  -%}
   <p class="u-card__packs">
     {%- if pack_is_quantity %}Packs of {% endif -%}
     {%- for pack_name in pack_names -%}

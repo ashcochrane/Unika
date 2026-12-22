@@ -3,7 +3,7 @@
   It fills the width of its container.
 
   Accepts:
-  - hex: colour of the chip, e.g. '#D2D0C6'
+  - hex: colour of the chip, e.g. '#D2D0C6'. Blank leaves the Surface grey from unika.css.
   - label: accessible name, e.g. 'Light Stone CF436'. Blank hides it from screen readers.
   - ring: true draws an Ink ring around the chip (the selected colour)
 
@@ -18,7 +18,9 @@
 -%}
 <span
   class="{{ chip_classes }}"
-  style="--chip: {{ hex | strip | escape }}"
+  {% if hex != blank %}
+    style="--chip: {{ hex | strip | escape }}"
+  {% endif %}
   {% if label != blank %}
     role="img"
     aria-label="{{ label | escape }}"

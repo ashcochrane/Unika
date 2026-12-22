@@ -6,8 +6,11 @@ import vm from 'node:vm';
 // Theme script, run as a classic script (see unika-colour.test.mjs).
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/colour-range.js', import.meta.url), 'utf8'), sandbox);
-const { addLabel, matchesFilter, actionFor, cellView, addFailure, summaryText, cartQuantities } =
-  sandbox.module.exports;
+const { addLabel, matchesFilter, actionFor, cellView, summaryText, cartQuantities } = sandbox.module.exports;
+// The refusal classifier is shared with the matchers, in unika-colour.js.
+const shared = { module: { exports: {} } };
+vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), shared);
+const { addFailure } = shared.module.exports;
 // Objects made inside the sandbox have another realm's prototype; copy them out.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -157,6 +160,7 @@ test('a 422 is read for whether any more can be added', () => {
   assert.equal(kind('You can’t add more Brown to the cart.'), 'maxed');
   assert.equal(kind('All 2 ColorFill – Brown are in your cart.'), 'maxed');
   assert.equal(kind('Only 3 of Brown are available.'), 'maxed');
+  assert.equal(kind('The maximum quantity of this item is already in your cart.'), 'maxed');
   assert.equal(kind('This item is not available in your market.'), 'refused');
   assert.equal(addFailure(422, null).message, 'This colour cannot be added right now.');
   assert.equal(addFailure(500, { description: 'x' }).kind, 'retry');

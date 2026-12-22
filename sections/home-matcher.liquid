@@ -128,7 +128,9 @@
   {%- if show_board -%}
     <div class="u-board">
       <div class="u-board__head">
-        <h2 class="u-board__title">{{ in_stock }} ColorFill colours in stock</h2>
+        <h2 class="u-board__title">
+          {{ in_stock }} ColorFill {% if in_stock == 1 %}colour{% else %}colours{% endif %} in stock
+        </h2>
         <a class="u-link" href="{{ colorfill.url }}">See all</a>
       </div>
       <ul class="u-board__grid" role="list">
@@ -234,6 +236,11 @@
 
   .u-match__none-stocked {
     text-align: center;
+  }
+
+  /* Why an add was refused (colour-matcher-cart.js), on a line of its own. */
+  .u-match .colour-matcher-message {
+    grid-column: 2 / -1;
   }
 
   .u-matches__none,
@@ -343,7 +350,8 @@
       text-align: left;
     }
 
-    .u-match > :last-child {
+    .u-match > .colour-matcher-add,
+    .u-match > .u-match__none-stocked {
       grid-column: 3;
       grid-row: 1 / span 2;
     }
@@ -369,7 +377,7 @@
       "type": "textarea",
       "id": "lede",
       "label": "Supporting line",
-      "default": "299 laminates from Formica, Laminex, Prime, Duropal, Wilsonart and Egger, each matched to a ColorFill and TopSeal colour."
+      "default": "Laminates from Formica, Laminex, Prime, Wilsonart, Duropal, Egger, Fenix, Arborite and Motivi, matched to their ColorFill and TopSeal colours."
     },
     {
       "type": "textarea",

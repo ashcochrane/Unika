@@ -3,13 +3,42 @@
  *
  * Reads a { code: {id, available, title, price} } map rendered by Liquid
  * (snippets/variant-code-map.liquid) and posts to the Cart AJAX API when a
- * row's Add button is clicked.
+ * row's Add button is clicked. A refused add shows Shopify's reason under the
+ * button, read by the same addFailure() as the colour range page
+ * (assets/unika-colour.js, which must load first).
  *
  * Event delegation is used deliberately: DataTables re-renders rows on paging,
  * search and sort, which destroys any listener bound directly to a button.
  */
 (function () {
   'use strict';
+
+  /* What an Add button shows. variant is its entry in the map, or undefined
+     when no product sells the colour; failure is the last addFailure() for it.
+     Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
+  function addView(variant, failure) {
+    const kind = failure ? failure.kind : '';
+    const message = failure && kind !== 'retry' ? failure.message : '';
+    if (!variant) return { label: 'Enquire', state: 'unstocked', disabled: true, title: 'Not stocked', message: '' };
+    if (!variant.available || kind === 'soldout') {
+      return { label: 'Sold out', state: 'error', disabled: true, title: '', message: message };
+    }
+    if (kind === 'maxed') {
+      return { label: 'No more in stock', state: 'error', disabled: true, title: '', message: message };
+    }
+    return {
+      label: kind === 'retry' ? 'Try again' : 'Add',
+      state: '',
+      disabled: false,
+      title: variant.title ? 'Add ' + variant.title + ' — ' + variant.price : '',
+      message: message,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { addView: addView };
+    return;
+  }
 
   // Keep the header's cart count in step after an Add, on any page with Add buttons.
   // Registered before the variant-map check: the colour range page has no map
@@ -78,6 +107,23 @@
   }
 
   const RESET_DELAY = 2400;
+  // The last refusal per code, so a row drawn again still shows it.
+  const failures = {};
+
+  // Refusals are read out from here: a row's own line is new to the page when
+  // it appears, which screen readers may not announce.
+  const announcer = document.createElement('p');
+  announcer.className = 'visually-hidden';
+  announcer.setAttribute('role', 'status');
+  document.body.appendChild(announcer);
+
+  function announce(text) {
+    // Clear first so the same sentence twice is still announced.
+    announcer.textContent = '';
+    window.setTimeout(function () {
+      announcer.textContent = text;
+    }, 50);
+  }
 
   function setState(button, text, state) {
     button.textContent = text;
@@ -88,25 +134,48 @@
     }
   }
 
+  function showMessage(button, text) {
+    const row = button.parentElement;
+    if (!row) return;
+    let line = row.querySelector('.colour-matcher-message');
+    if (!line && !text) return;
+    if (!line) {
+      line = document.createElement('p');
+      line.className = 'colour-matcher-message';
+      row.appendChild(line);
+    }
+    line.textContent = text;
+    line.hidden = !text;
+  }
+
+  /**
+   * The Colour Matcher covers the full Unika ColorFill range, but only part of
+   * it is stocked here. Marking unstocked rows up front is more honest than
+   * letting someone click and be told no.
+   */
+  function refresh(button) {
+    // Mid-add: the add itself refreshes the button when it is done.
+    if (button.dataset.state === 'busy' || button.dataset.state === 'success') return;
+    const code = button.dataset.code;
+    const view = addView(variants[code], failures[code]);
+    if (!button.dataset.name) button.dataset.name = button.getAttribute('aria-label') || '';
+    setState(button, view.label, view.state);
+    button.disabled = view.disabled;
+    button.title = view.title;
+    // The accessible name starts with what the button shows.
+    if (view.label === 'Add') button.setAttribute('aria-label', button.dataset.name);
+    else button.setAttribute('aria-label', view.label + ', ColorFill ' + code);
+    showMessage(button, view.message);
+  }
+
+  function refreshAll() {
+    document.querySelectorAll('.colour-matcher-add').forEach(refresh);
+  }
+
   function addToCart(button) {
     const code = button.dataset.code;
     const variant = variants[code];
-
-    if (!variant) {
-      setState(button, 'Not stocked', 'error');
-      window.setTimeout(function () {
-        setState(button, 'Add', null);
-      }, RESET_DELAY);
-      return;
-    }
-
-    if (!variant.available) {
-      setState(button, 'Out of stock', 'error');
-      window.setTimeout(function () {
-        setState(button, 'Add', null);
-      }, RESET_DELAY);
-      return;
-    }
+    if (!variant) return;
 
     button.disabled = true;
     setState(button, 'Adding', 'busy');
@@ -119,61 +188,47 @@
       body: JSON.stringify({ items: [{ id: variant.id, quantity: 1 }] }),
     })
       .then(function (response) {
-        if (!response.ok) throw new Error('cart/add returned ' + response.status);
-        return response.json();
+        return response
+          .json()
+          .catch(function () {
+            return null;
+          })
+          .then(function (body) {
+            return { status: response.status, ok: response.ok, body: body };
+          });
       })
-      .then(function () {
-        setState(button, 'Added', 'success');
-        document.dispatchEvent(
-          new CustomEvent('colour-matcher:added', { detail: { code: code, variant: variant } })
-        );
+      .catch(function () {
+        return { status: 0, ok: false, body: null };
       })
-      .catch(function (error) {
-        console.error('[colour-matcher] add to cart failed', error);
-        setState(button, 'Try again', 'error');
-      })
-      .finally(function () {
-        window.setTimeout(function () {
-          button.disabled = false;
-          setState(button, 'Add', null);
-        }, RESET_DELAY);
+      .then(function (result) {
+        if (result.ok) {
+          delete failures[code];
+          setState(button, 'Added', 'success');
+          showMessage(button, '');
+          window.setTimeout(function () {
+            delete button.dataset.state;
+            refresh(button);
+          }, RESET_DELAY);
+          document.dispatchEvent(
+            new CustomEvent('colour-matcher:added', { detail: { code: code, variant: variant } })
+          );
+          return;
+        }
+        const failure = window.UnikaColour.addFailure(result.status, result.body);
+        console.error('[colour-matcher] add to cart refused', result.status, failure.message);
+        failures[code] = failure;
+        delete button.dataset.state;
+        // Every row with this colour, not only the one pressed.
+        refreshAll();
+        announce('ColorFill ' + code + ': ' + failure.message);
       });
   }
 
-  /**
-   * The Colour Matcher covers the full Unika ColorFill range, but only part of
-   * it is stocked here. Marking unstocked rows up front is more honest than
-   * letting someone click and be told no.
-   */
-  function markUnstocked(scope) {
-    (scope || document).querySelectorAll('.colour-matcher-add').forEach(function (button) {
-      if (button.dataset.checked === '1') return;
-      button.dataset.checked = '1';
-      const variant = variants[button.dataset.code];
-      if (!variant) {
-        button.disabled = true;
-        button.title = 'Not stocked in New Zealand';
-        setState(button, 'Enquire', 'unstocked');
-      } else if (!variant.available) {
-        button.disabled = true;
-        setState(button, 'Out of stock', 'error');
-      } else if (variant.title) {
-        button.title = 'Add ' + variant.title + ' — ' + variant.price;
-      }
-    });
-  }
+  refreshAll();
 
-  markUnstocked();
-
-  // DataTables rebuilds rows on paging, search and sort, so re-mark after each draw.
-  document.addEventListener('draw.dt', function () {
-    markUnstocked();
-  });
-  if (window.jQuery) {
-    window.jQuery(document).on('draw.dt', function () {
-      markUnstocked();
-    });
-  }
+  // DataTables rebuilds rows on paging, search and sort, so refresh after each draw.
+  document.addEventListener('draw.dt', refreshAll);
+  if (window.jQuery) window.jQuery(document).on('draw.dt', refreshAll);
 
   document.addEventListener('click', function (event) {
     const button = event.target.closest('.colour-matcher-add');

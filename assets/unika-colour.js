@@ -1,5 +1,5 @@
-/* Pure helpers for the colour search and colour pickers. No DOM access, so
-   they run under node --test (tests/js/unika-colour.test.mjs). */
+/* Pure helpers for the colour search, the colour pickers and their Add
+   buttons. No DOM access, so they run under node --test (tests/js/unika-colour.test.mjs). */
 (function () {
   'use strict';
 
@@ -40,7 +40,33 @@
       .replace(/'/g, '&#39;');
   }
 
-  var api = { colourFamily: colourFamily, matchLaminates: matchLaminates, escapeText: escapeText };
+  /* Why cart/add.js refused, from its status and JSON body. A 422 carries
+     Shopify's own sentence in description: "soldout" when the variant has
+     none left, "maxed" when the cart already holds all there is, "refused"
+     for anything else. Other statuses (network, 5xx) are "retry". */
+  function addFailure(status, body) {
+    if (status !== 422) {
+      return { kind: 'retry', message: 'The cart did not answer. Try again.' };
+    }
+    var message = (body && (body.description || body.message)) || 'This colour cannot be added right now.';
+    var text = String(message).toLowerCase();
+    var kind = 'refused';
+    if (text.indexOf('sold out') !== -1) {
+      kind = 'soldout';
+    } else if (
+      /can(no|'|’)t add more|maximum quantity of this item is already in your cart|all \d+ .*in your cart|only \d+ .*(in stock|available)|you can only add/.test(text)
+    ) {
+      kind = 'maxed';
+    }
+    return { kind: kind, message: String(message) };
+  }
+
+  var api = {
+    colourFamily: colourFamily,
+    matchLaminates: matchLaminates,
+    escapeText: escapeText,
+    addFailure: addFailure,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.UnikaColour = api;
 })();

@@ -70,6 +70,7 @@
           {%- assign ts_key = ';' | append: ts_code | append: '=' -%}
           {%- if topseals contains ts_key -%}
             {%- assign ts_hex = topseals | split: ts_key | last | split: ';' | first | strip -%}
+            {%- assign ts_name = candidate.title | split: ' - ' | last | strip | downcase -%}
             <a href="{{ candidate.url }}" class="u-topseal-link" data-u-topseal-link>
               <span
                 class="u-topseal-link__dot"
@@ -78,7 +79,13 @@
               ></span>
               <span class="u-topseal-link__text">
                 <strong>Matching TopSeal: {{ ts_code | escape }}</strong>
-                <span class="u-topseal-link__sub">Sealant for the upstand and splashback in the same colour</span>
+                <span class="u-topseal-link__sub">
+                  {%- if ts_name == 'clear' -%}
+                    Clear sealant for the upstand and splashback
+                  {%- else -%}
+                    Sealant for the upstand and splashback in the same colour
+                  {%- endif -%}
+                </span>
               </span>
               <span class="u-topseal-link__view">View</span>
             </a>
