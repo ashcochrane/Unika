@@ -68,11 +68,11 @@ mismatch (pack 50 vs "BOX 25").
 
 ## Markets and catalogs (Shopify's recommended blended-store model)
 
-| Market | Type | Condition | Catalog | Currency | State |
-|---|---|---|---|---|---|
-| New Zealand (Retail) | Region | NZ | none (store prices) | NZD | live (exists) |
-| New Zealand (Trade) | B2B | company locations **in NZ** | 1: NZ Trade, fixed prices | NZD | live (exists, needs fixing) |
-| Australia (Trade) | B2B | company locations **in AU** | 2: AU Trade, fixed prices | AUD | **built, off** |
+| Market               | Type   | Condition                   | Catalog                   | Currency | State                       |
+| -------------------- | ------ | --------------------------- | ------------------------- | -------- | --------------------------- |
+| New Zealand (Retail) | Region | NZ                          | none (store prices)       | NZD      | live (exists)               |
+| New Zealand (Trade)  | B2B    | company locations **in NZ** | 1: NZ Trade, fixed prices | NZD      | live (exists, needs fixing) |
+| Australia (Trade)    | B2B    | company locations **in AU** | 2: AU Trade, fixed prices | AUD      | **built, off**              |
 
 Catalog slot 3 is never spent (Grow cap is 3).
 
@@ -160,12 +160,12 @@ single and an outer.
 
 ## Status rules
 
-| Sheet NZ | Sheet AU | Shopify |
-|---|---|---|
-| Active | Active | Active, in NZ Retail + NZ Trade + AU Trade |
-| Active | On hold | Active, in NZ Retail + NZ Trade |
-| On hold | On hold | Draft |
-| any | — but no image | Draft until image |
+| Sheet NZ | Sheet AU       | Shopify                                    |
+| -------- | -------------- | ------------------------------------------ |
+| Active   | Active         | Active, in NZ Retail + NZ Trade + AU Trade |
+| Active   | On hold        | Active, in NZ Retail + NZ Trade            |
+| On hold  | On hold        | Draft                                      |
+| any      | — but no image | Draft until image                          |
 
 Checked against the sheet: every one of the 103 existing variants is on the
 Shopify prices tab; only `magic-eraser` is On hold (NZ and AU). No SKU is On hold
