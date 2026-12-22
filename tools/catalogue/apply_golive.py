@@ -16,7 +16,8 @@ apply. Every phase refuses to run unless README.md "## Owner approvals" has date
 
 - prices: store prices from `diff.diff()`; NZ Trade fixed prices for every NZ-active variant, then
   the NZ Trade adjustment to 0%; AU Trade fixed AUD prices for every AU-active variant, and AU quantity
-  rules on each Single variant (minimum = increment = pack qty: AU trade buys full outers only).
+  rules on each Single variant (minimum = increment = the sheet's pack qty: AU trade buys full outers
+  only). Singles whose store outers differ from the sheet's pack qty are planned and listed as a warning.
 - stock: carries the stock of the retiring listings (`colorfill-tube-*`, `colorfill-box`,
   `magic-eraser`) at Maungaturoto Warehouse to their same-SKU twins on the new DRAFT products. A twin
   that is a bundle passes the stock to its component, times the component quantity.
@@ -325,7 +326,7 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
     # 5. AU quantity rules: each Single of an AU-active product sells in whole outers
     au = _price_list(store, AU_TRADE_CATALOG)
     pack_of: dict[str, int] = {}
-    no_au_price = []
+    no_au_price, outer_mismatch = [], []
     for spec in catalogue:
         if "au-trade" not in spec.markets:
             continue
@@ -336,12 +337,23 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
             if v.multipack_of:
                 outers.setdefault(v.multipack_of, []).append(v.units)
         for single, units in outers.items():
-            if len(units) != 1 or str(units[0]) not in sheet_packs:
+            # The rule is the sheet's pack qty (the IPS outer). A product made of several parts (ColorFill)
+            # lists one pack qty per part; its Single is matched to its part by its one outer.
+            if len(sheet_packs) == 1:
+                pack = sheet_packs[0]
+            elif len(units) == 1 and str(units[0]) in sheet_packs:
+                pack = str(units[0])
+            else:
+                pack = None
+            if pack is None or not pack.isdigit() or int(pack) <= 1:
                 plan.blockers.append(
-                    f"AU quantity rule for {single} ({spec.handle}) is ambiguous: the store sells it in outers of "
-                    f"{', '.join(map(str, units))}, the sheet's pack qty is {', '.join(sheet_packs) or 'missing'}")
+                    f"AU quantity rule for {single} ({spec.handle}): no usable sheet pack qty "
+                    f"({', '.join(sheet_packs) or 'missing'}; store outers {', '.join(map(str, units))})")
                 continue
-            pack_of[single] = units[0]
+            pack_of[single] = int(pack)
+            if units != [int(pack)]:
+                outer_mismatch.append(f"{spec.handle} {single}: store outers {', '.join(map(str, units))}; "
+                                      f"sheet pack qty {pack}")
             if single not in priced:
                 no_au_price.append(single)
     rules, plan.before["au_quantity_rules"] = [], {}
@@ -354,8 +366,12 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
         plan.steps.append(Step(f"{AU_TRADE_CATALOG}: {len(chunk)} quantity rule(s), batch {i}",
                                "quantityRulesAdd", QUANTITY_RULES_ADD,
                                {"priceListId": au.id, "quantityRules": chunk}))
-    plan.lines.append(f"{AU_TRADE_CATALOG} quantity rules to set (Single: minimum = increment = pack qty): "
+    plan.lines.append(f"{AU_TRADE_CATALOG} quantity rules to set (Single: minimum = increment = sheet pack qty): "
                       f"{len(rules)} of {len(pack_of)}")
+    if outer_mismatch:
+        plan.warnings.append("store outers differ from sheet pack qty — check before AU is switched on "
+                             f"({len(outer_mismatch)} Single(s); rule set to the sheet pack qty):\n    "
+                             + "\n    ".join(outer_mismatch))
     if no_au_price:
         plan.warnings.append(f"{len(no_au_price)} AU Single variant(s) with a quantity rule but no AU fixed price "
                              f"(priced by the 0% adjustment): {', '.join(sorted(no_au_price))}")

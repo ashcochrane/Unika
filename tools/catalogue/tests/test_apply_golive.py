@@ -202,17 +202,39 @@ def test_au_quantity_rule_equals_pack_qty():
     assert roots(p)[-1] == "quantityRulesAdd"
 
 
-def test_au_quantity_rule_ambiguous_outer_blocks():
+def rule_for(plan, variant_id):
+    return next((r for s in plan.steps if s.mutation == "quantityRulesAdd" for r in s.variables["quantityRules"]
+                 if r["variantId"] == variant_id), None)
+
+
+def test_au_quantity_rule_uses_sheet_pack_qty_and_warns_when_store_outers_differ():
     specs = catalogue()
     specs[2].variants.append(outer("TS-6", "150.00", "120.00", "119.40", 6, "TS-1"))  # 6 and 12 outers
     w = world()
     w.store.products[5].variants.append(LiveVariant(id=vid("topseal-black", "TS-6"), sku="TS-6", title="6",
                                                     options=("6",), price=D("150.00")))
     p = plan_prices(specs, w)
-    assert any("TS-1" in b and "ambiguous" in b for b in p.blockers)
+    assert not p.blockers
+    assert rule_for(p, vid("topseal-black", "TS-1")) == {"variantId": vid("topseal-black", "TS-1"),
+                                                         "minimum": 12, "increment": 12}
+    warning = next(x for x in p.warnings if "store outers differ from sheet pack qty" in x)
+    assert "topseal-black TS-1: store outers 12, 6; sheet pack qty 12" in warning
+
     specs = catalogue()
-    specs[2].metafields = {"pack_qty": "24"}  # store outer of 12 is not the sheet's pack qty
-    assert any("TS-1" in b for b in plan_prices(specs, world()).blockers)
+    specs[2].metafields = {"pack_qty": "24"}  # the store sells an outer of 12, the sheet says 24
+    p = plan_prices(specs, world())
+    assert not p.blockers
+    assert rule_for(p, vid("topseal-black", "TS-1"))["minimum"] == 24
+    assert any("topseal-black TS-1: store outers 12; sheet pack qty 24" in x for x in p.warnings)
+
+
+@pytest.mark.parametrize("pack_qty", [None, "1"])
+def test_au_quantity_rule_blocks_without_a_usable_sheet_pack_qty(pack_qty):
+    specs = catalogue()
+    specs[2].metafields = {} if pack_qty is None else {"pack_qty": pack_qty}
+    p = plan_prices(specs, world())
+    assert any("TS-1" in b and "no usable sheet pack qty" in b for b in p.blockers)
+    assert rule_for(p, vid("topseal-black", "TS-1")) is None
 
 
 def test_reconcile_report_counts_planned_and_already_on_twin():
