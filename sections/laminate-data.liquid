@@ -1,0 +1,41 @@
+{% comment %}
+  Every laminate as JSON for the colour search: GET /?section_id=laminate-data.
+
+  Keys: n name, r range, c code, f finish, cf ColorFill code, cfh ColorFill hex,
+  ts TopSeal code. Each value goes through the json filter on its own, so names
+  with quotes or & stay valid.
+
+  paginate by 300 exceeds the documented maximum of 250, but there are 299
+  laminates and a plain loop or `by 250` drops the last 49. Same reliance as
+  metaobject-datatable and colorfill-hex-map. data-count is the metaobject total,
+  so callers can check the array is complete.
+{% endcomment %}
+{% # theme-check-disable PaginationSize %}
+{%- paginate shop.metaobjects.laminates.values by 300 -%}
+  <div data-count="{{ shop.metaobjects.laminates.values_count }}" hidden>
+    <script type="application/json" id="LaminateData">
+      [
+      {%- for laminate in shop.metaobjects.laminates.values -%}
+        {%- assign match = laminate.reference.value -%}
+        {
+          "n": {{ laminate.name.value | strip | json }},
+          "r": {{ laminate.range.value | strip | json }},
+          "c": {{ laminate.code.value | strip | json }},
+          "f": {{ laminate.finish.value | strip | json }},
+          "cf": {{ match.colorfill_code.value | strip | json }},
+          "cfh": {{ match.colorfill_hex.value | strip | json }},
+          "ts": {{ match.topseal_code.value | strip | json }}
+        }{% unless forloop.last %},{% endunless %}
+      {%- endfor -%}
+      ]
+    </script>
+  </div>
+{%- endpaginate -%}
+{% # theme-check-enable PaginationSize %}
+
+{% schema %}
+{
+  "name": "Laminate data",
+  "settings": []
+}
+{% endschema %}

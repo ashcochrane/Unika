@@ -12,6 +12,8 @@
   --u-muted-2: #555b66;
   --u-red: #d6221a;
   --u-green: #17703a;
+  --u-ink-hover: #2e313a;
+  --u-red-hover: #b81d16;
 
   --u-radius-s: 6px;
   --u-radius-m: 8px;
@@ -55,8 +57,8 @@
 }
 
 .u-button:hover {
-  background: #2e313a;
-  border-color: #2e313a;
+  background: var(--u-ink-hover);
+  border-color: var(--u-ink-hover);
 }
 
 .u-button--outline,
@@ -79,8 +81,8 @@
 }
 
 .u-button--add:not(.button):hover {
-  background: #b81d16;
-  border-color: #b81d16;
+  background: var(--u-red-hover);
+  border-color: var(--u-red-hover);
 }
 
 .button.u-button--add {
@@ -172,7 +174,14 @@ html
   letter-spacing: 0;
 }
 
-/* Add-to-cart buttons carry u-button--add in markup. Sold out reads as Ink. */
+/* Add-to-cart buttons carry u-button--add in markup. Sold out reads as Ink,
+   on Dawn's .button and on a standalone .u-button--add alike. */
+.u-button--add:not(.button):disabled,
+.u-button--add:not(.button)[aria-disabled='true'] {
+  background: var(--u-ink);
+  border-color: var(--u-ink);
+}
+
 .button.u-button--add[disabled] {
   --color-button: 26, 28, 34;
 }
@@ -189,8 +198,13 @@ html body .colour-matcher-add {
 }
 
 html body .colour-matcher-add:hover:not(:disabled) {
-  border-color: #b81d16;
-  background: #b81d16;
+  border-color: var(--u-red-hover);
+  background: var(--u-red-hover);
+}
+
+html body .colour-matcher-add:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
 }
 
 html body .colour-matcher-add[data-state='success'] {
@@ -228,4 +242,34 @@ html body .colour-matcher-add[data-state='success'] {
    (snippets/price-tax-note.liquid) already fills that space. */
 .product .product__tax {
   margin-top: 0.4rem;
+}
+
+/* ---------- Colour chip ---------- */
+
+.u-chip {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 5px;
+  background: var(--chip, var(--u-surface));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.u-chip::before {
+  content: '';
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  width: 16%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--u-ground);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.u-chip--ring {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
 }

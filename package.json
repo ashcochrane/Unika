@@ -6,6 +6,7 @@
   "scripts": {
     "prepare": "husky install",
     "dev": "shopify theme dev",
+    "test:js": "node --test \"tests/js/**/*.test.mjs\"",
     "pull": "shopify theme pull",
     "push:dev": "shopify theme push -e development",
     "push:redesign": "shopify theme push -e redesign --nodelete",

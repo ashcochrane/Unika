@@ -1,0 +1,28 @@
+{% comment %}
+  A paint-chip swatch: a 3:4 card in the given hex with a punched hole at the top.
+  It fills the width of its container.
+
+  Accepts:
+  - hex: colour of the chip, e.g. '#D2D0C6'
+  - label: accessible name, e.g. 'Light Stone CF436'. Blank hides it from screen readers.
+  - ring: true draws an Ink ring around the chip (the selected colour)
+
+  Usage:
+  {% render 'colour-chip', hex: '#D2D0C6', label: 'Light Stone CF436', ring: false %}
+{% endcomment %}
+{%- liquid
+  assign chip_classes = 'u-chip'
+  if ring
+    assign chip_classes = 'u-chip u-chip--ring'
+  endif
+-%}
+<span
+  class="{{ chip_classes }}"
+  style="--chip: {{ hex | strip | escape }}"
+  {% if label != blank %}
+    role="img"
+    aria-label="{{ label | escape }}"
+  {% else %}
+    aria-hidden="true"
+  {% endif %}
+></span>
