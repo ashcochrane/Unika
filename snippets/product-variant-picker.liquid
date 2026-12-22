@@ -40,8 +40,17 @@
           %}
         </fieldset>
       {%- elsif picker_type == 'button' -%}
-        <fieldset class="js product-form__input product-form__input--card">
+        {%- comment -%}
+          An option with one value is not a choice: it shows as plain text. Its radio stays
+          (hidden and checked) so variant-selects still sends every option value.
+        {%- endcomment -%}
+        <fieldset
+          class="js product-form__input product-form__input--card{% if option.values.size == 1 %} u-option--single{% endif %}"
+        >
           <legend class="u-option-legend">{{ option.name }}</legend>
+          {%- if option.values.size == 1 -%}
+            <p class="u-option-single">{{ option.selected_value | escape }}</p>
+          {%- endif -%}
           {% render 'product-variant-options',
             product: product,
             option: option,

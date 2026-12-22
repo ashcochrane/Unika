@@ -102,6 +102,14 @@ div.dt-container .dt-length select.dt-input {
   overflow-x: auto;
 }
 
+/* While more columns sit off to the right (the Order column on a phone), the
+   right edge fades out so the table reads as scrollable. assets/colour-matcher-cart.js
+   sets data-u-more, and clears it once the table is scrolled to its end. */
+.colour-matcher-wrapper div.dt-container div.dt-layout-row.dt-layout-table div.dt-layout-cell[data-u-more] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
 @media screen and (max-width: 749px) {
   #colour-matcher-table {
     font-size: 1.5rem;

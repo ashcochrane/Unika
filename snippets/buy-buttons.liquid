@@ -107,6 +107,10 @@
                     {{ 'products.product.add_to_cart' | t }}
                   {%- endif -%}
                 </span>
+                {%- if show_total -%}
+                  {%- comment -%}The phone buy bar says "Add, $total"; screen readers keep "Add to cart".{%- endcomment -%}
+                  <span class="u-buy-bar__short" aria-hidden="true">Add</span>
+                {%- endif -%}
                 {%- if show_total and product.quantity_price_breaks_configured? != true -%}
                   {%- liquid
                     assign start_qty = product.selected_or_first_available_variant.quantity_rule.min | default: 1

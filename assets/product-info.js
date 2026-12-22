@@ -137,6 +137,26 @@ if (!customElements.get('product-info')) {
           });
       }
 
+      // Option cards hide a value that no variant offers with the values chosen
+      // before it (snippets/product-variant-options.liquid). Changing Format while
+      // "Outer of 9" is chosen can leave that hidden value checked: choose the
+      // offered value of the same kind ("Outer of 10"), else the first offered one,
+      // instead of showing Unavailable. Returns true when it chose a value.
+      reselectOfferedValue() {
+        const kind = (value) => value.trim().split(/\s+/)[0].toLowerCase();
+        for (const fieldset of this.variantSelectors?.querySelectorAll('fieldset') ?? []) {
+          const checked = fieldset.querySelector('input:checked');
+          if (!checked || !checked.hidden) continue;
+          const offered = Array.from(fieldset.querySelectorAll('input:not([hidden])'));
+          const pick = offered.find((input) => kind(input.value) === kind(checked.value)) || offered[0];
+          if (!pick) return false;
+          pick.checked = true;
+          pick.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }
+        return false;
+      }
+
       getSelectedVariant(productInfoNode) {
         const selectedVariant = productInfoNode.querySelector('variant-selects [data-selected-variant]')?.innerHTML;
         return !!selectedVariant ? JSON.parse(selectedVariant) : null;
@@ -171,6 +191,7 @@ if (!customElements.get('product-info')) {
           this.updateVariantInputs(variant?.id);
 
           if (!variant) {
+            if (this.reselectOfferedValue()) return;
             this.setUnavailable();
             return;
           }

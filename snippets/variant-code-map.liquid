@@ -13,6 +13,8 @@
     so it is not capped by all_products' 20-handle limit). Preferred.
   - product_handles: {String} comma-separated product handles. Fallback for when
     the collection has no products yet; capped at 20 handles by all_products; handles past the 20th are skipped so the JSON stays valid.
+  - compact: {Boolean} only id and available per code, no title or price. The home
+    page uses it: its Add buttons need no tooltip, and it keeps the page light (optional).
 
   Never render this inside another paginate tag.
 
@@ -35,7 +37,7 @@
     {% # theme-check-disable PaginationSize %}
     {%- paginate source.products by 250 -%}
       {%- for target in source.products -%}
-        {%- render 'variant-code-map-entries', target: target, prefer: prefer -%}
+        {%- render 'variant-code-map-entries', target: target, prefer: prefer, compact: compact -%}
       {%- endfor -%}
     {%- endpaginate -%}
     {% # theme-check-enable PaginationSize %}
@@ -43,7 +45,7 @@
     {%- assign handles = product_handles | split: ',' -%}
     {%- for handle in handles limit: 20 -%}
       {%- assign handle_key = handle | strip -%}
-      {%- render 'variant-code-map-entries', target: all_products[handle_key], prefer: prefer -%}
+      {%- render 'variant-code-map-entries', target: all_products[handle_key], prefer: prefer, compact: compact -%}
     {%- endfor -%}
   {%- endif -%}
 {%- endcapture -%}

@@ -152,8 +152,9 @@ body {
 
 /* Headings: Montserrat (type_header_font), sentence case. The html body
    prefix outranks the single-class rules in section stylesheets that load
-   after this file. text-transform is !important because several templates'
-   per-section custom CSS (#shopify-section-… h1, button) sets uppercase. */
+   after this file. text-transform is !important so per-section custom CSS
+   added in the theme editor (#shopify-section-… h1, button) cannot
+   uppercase headings or buttons. */
 html body :is(h1, h2, h3, h4, h5, h6, .h0, .h1, .h2, .h3, .h4, .h5) {
   font-family: var(--font-heading-family);
   text-transform: none !important;
@@ -324,8 +325,9 @@ product-info.u-product-section {
 .u-crumbs {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  padding: 0 0 24px;
+  padding: 0 0 14px;
   color: var(--u-muted-2);
   font-size: 1.5rem;
 }
@@ -522,6 +524,14 @@ html body .u-product-section .u-product__title {
   font-weight: 700;
 }
 
+.u-option--single .u-option-cards {
+  display: none;
+}
+
+.u-option-single {
+  margin: 0;
+}
+
 .u-option-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -702,6 +712,10 @@ html body .u-product-section .u-product__title {
   display: none;
 }
 
+.u-buy-bar__short {
+  display: none;
+}
+
 .u-buy-bar .product-form__error-message-wrapper:not([hidden]) {
   display: flex;
   margin-bottom: 10px;
@@ -741,6 +755,27 @@ html body .u-product-section .u-product__title {
   product-info.u-product-section:not([data-original-section]) .u-buy-bar__row {
     flex-wrap: nowrap;
     gap: 10px;
+  }
+
+  /* "Add, $26.76" on the phone bar (ColourPhone mock-up). The full label stays
+     for screen readers, and returns whenever the button says Sold out. */
+  product-info.u-product-section:not([data-original-section])
+    .product-form__submit:not([disabled], [aria-disabled='true'])
+    > span:first-child {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  product-info.u-product-section:not([data-original-section])
+    .product-form__submit:not([disabled], [aria-disabled='true'])
+    .u-buy-bar__short {
+    display: inline;
   }
 
   body:has(product-info.u-product-section:not([data-original-section]) .u-buy-bar) {
@@ -1299,6 +1334,17 @@ html body .cart-notification__links .button {
   min-height: 48px;
 }
 
+html body .cart-notification__links .link {
+  min-height: 44px;
+}
+
+/* The panel's right edge meets the page content's right edge (32px inset). */
+@media screen and (min-width: 750px) {
+  html body .cart-notification-wrapper.page-width > .cart-notification {
+    right: 32px;
+  }
+}
+
 /* ---------- Header (announcement-bar, header, header-drawer) ---------- */
 
 /* Utility bar: Slate. The shipping message (NZ only) left, the GST basis right. */
@@ -1351,7 +1397,8 @@ html body .cart-notification__links .button {
 
 .u-header__logo {
   flex: none;
-  display: block;
+  display: flex;
+  align-items: center;
   color: var(--u-ink);
 }
 
@@ -2309,4 +2356,73 @@ html body .u-footer__heading {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* ---------- Touch targets: every button and standalone link is at least 44px tall ---------- */
+
+/* :where() keeps this at zero specificity, so a rule that hides one of these
+   (the phone header's account link, the phone crumbs' Home) still wins. */
+:where(
+    .u-header__logo,
+    .u-header__account,
+    .u-link,
+    .u-crumbs a,
+    .u-details__doc-body li > a,
+    .trade-actions__quiet,
+    .order-pad__group-head th > a,
+    .title-wrapper-with-link .underlined-link,
+    .cart-item__name,
+    .pickup-availability-button,
+    .facets__reset,
+    .u-footer__legal .u-footer__link
+  ) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.u-header__logo,
+.u-header__account,
+.u-link,
+.u-crumbs a,
+.u-details__doc-body li > a,
+.trade-actions__quiet,
+.order-pad__group-head th > a,
+.title-wrapper-with-link .underlined-link,
+.cart-item__name,
+.pickup-availability-button,
+.facets__reset,
+.u-footer__legal .u-footer__link {
+  min-height: 44px;
+}
+
+.facets__summary,
+.mobile-facets__open-wrapper .mobile-facets__open {
+  min-height: 44px;
+}
+
+/* Footer menus: 44px rows at every width, not only on phones. */
+.u-footer__list {
+  gap: 0;
+}
+
+.u-footer__list .u-footer__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The colour matcher's DataTables paging buttons. */
+.colour-matcher-wrapper .dt-paging-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The variant table (quick order list) on a product page: stepper and remove. */
+.variant-item__quantity .quantity {
+  min-height: 48px;
+}
+
+html body quick-order-list-remove-button .button {
+  min-width: 44px;
+  min-height: 44px;
 }

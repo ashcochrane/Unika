@@ -37,6 +37,35 @@
 
   document.addEventListener('colour-matcher:added', refreshCartCount);
 
+  // Mark the table's scroll box while columns remain off to the right, for the
+  // fade edge in colour-matcher-cart.css. DataTables builds and redraws the
+  // table after load, so the mark is refreshed on any change inside it.
+  const SCROLL_BOX = '.colour-matcher-wrapper .dt-layout-table .dt-layout-cell';
+  function markMore(box) {
+    box.toggleAttribute('data-u-more', box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+  }
+  let markQueued = false;
+  function markAll() {
+    if (markQueued) return;
+    markQueued = true;
+    requestAnimationFrame(function () {
+      markQueued = false;
+      document.querySelectorAll(SCROLL_BOX).forEach(markMore);
+    });
+  }
+  document.addEventListener(
+    'scroll',
+    function (event) {
+      if (event.target instanceof Element && event.target.matches(SCROLL_BOX)) markMore(event.target);
+    },
+    true
+  );
+  window.addEventListener('resize', markAll);
+  document.querySelectorAll('.colour-matcher-wrapper').forEach(function (wrapper) {
+    new MutationObserver(markAll).observe(wrapper, { childList: true, subtree: true });
+  });
+  markAll();
+
   const mapEl = document.getElementById('ColourMatcherVariants');
   if (!mapEl) return;
 
@@ -128,7 +157,7 @@
       } else if (!variant.available) {
         button.disabled = true;
         setState(button, 'Out of stock', 'error');
-      } else {
+      } else if (variant.title) {
         button.title = 'Add ' + variant.title + ' — ' + variant.price;
       }
     });

@@ -11,6 +11,7 @@
   Accepts:
   - target: {Product}
   - prefer: {String} "Single" or "Outer"
+  - compact: {Boolean} emit only id and available, without title and price (optional)
 {% endcomment %}
 
 {%- assign seen = ';' -%}
@@ -40,9 +41,13 @@
           assign label = target.title | append: ' — ' | append: chosen.title
         endif
       -%}
-      |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ chosen.available }},"title":{{ label | json }},"price":
-      {{- chosen.price | money_with_currency | json -}}
-      }
+      {%- if compact -%}
+        |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ chosen.available }}}
+      {%- else -%}
+        |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ chosen.available }},"title":{{ label | json }},"price":
+        {{- chosen.price | money_with_currency | json -}}
+        }
+      {%- endif -%}
     {%- endunless -%}
   {%- endif -%}
 {%- endfor -%}

@@ -119,10 +119,6 @@
         "collapsible-row-2",
         "share"
       ],
-      "custom_css": [
-        "h1 {font-weight: bold; text-transform: uppercase;}",
-        "button {font-weight: bold; text-transform: uppercase;}"
-      ],
       "settings": {
         "enable_sticky_info": true,
         "color_scheme": "scheme-ecc84250-9cdb-4d5f-8cf0-d7f4c1e3ef5e",

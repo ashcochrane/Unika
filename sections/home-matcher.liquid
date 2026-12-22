@@ -32,9 +32,9 @@
 
 <script id="ColourMatcherVariants" type="application/json">
   {%- if has_colours -%}
-    {%- render 'variant-code-map', collection_handle: colorfill.handle -%}
+    {%- render 'variant-code-map', collection_handle: colorfill.handle, compact: true -%}
   {%- else -%}
-    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
+    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles, compact: true -%}
   {%- endif -%}
 </script>
 
