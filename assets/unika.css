@@ -1,0 +1,231 @@
+/* Unika redesign — design tokens, utilities and global overrides of Dawn.
+   Loaded directly after base.css. Colours, radii and type come from here;
+   Dawn's colour schemes in settings_data.json use the same values. */
+
+:root {
+  --u-ground: #ffffff;
+  --u-ink: #1a1c22;
+  --u-slate: #242833;
+  --u-surface: #f3f3f3;
+  --u-rule: #dcdddf;
+  --u-muted: #444955;
+  --u-muted-2: #555b66;
+  --u-red: #d6221a;
+  --u-green: #17703a;
+
+  --u-radius-s: 6px;
+  --u-radius-m: 8px;
+  --u-radius-l: 10px;
+}
+
+/* ---------- Utilities ---------- */
+
+.u-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+@media screen and (max-width: 749px) {
+  .u-wrap {
+    padding: 0 16px;
+  }
+}
+
+.u-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background: var(--u-ink);
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.u-button:hover {
+  background: #2e313a;
+  border-color: #2e313a;
+}
+
+.u-button--outline,
+.u-button--outline:hover {
+  background: transparent;
+  border-color: var(--u-ink);
+  color: var(--u-ink);
+}
+
+.u-button--outline:hover {
+  background: var(--u-surface);
+}
+
+/* The red Add look. On Dawn's .button it works through Dawn's own button
+   variables so the pseudo-element border stays consistent. */
+.u-button--add:not(.button) {
+  background: var(--u-red);
+  border-color: var(--u-red);
+  color: #ffffff;
+}
+
+.u-button--add:not(.button):hover {
+  background: #b81d16;
+  border-color: #b81d16;
+}
+
+.button.u-button--add {
+  --color-button: 214, 34, 26;
+  --color-button-text: 255, 255, 255;
+  --color-shadow: 214, 34, 26;
+  --alpha-button-background: 1;
+  font-weight: 700;
+}
+
+.u-button:disabled,
+.u-button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.u-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background: var(--u-ground);
+  color: var(--u-ink);
+  font: inherit;
+  font-size: 1.7rem;
+}
+
+.u-input::placeholder {
+  color: var(--u-muted-2);
+}
+
+.u-button:focus-visible,
+.u-input:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+/* ---------- Global overrides of Dawn ---------- */
+
+body {
+  font-size: 1.7rem;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+/* Headings: Montserrat (type_header_font), sentence case. The html body
+   prefix outranks the single-class rules in section stylesheets that load
+   after this file. text-transform is !important because several templates'
+   per-section custom CSS (#shopify-section-… h1, button) sets uppercase. */
+html body :is(h1, h2, h3, h4, h5, h6, .h0, .h1, .h2, .h3, .h4, .h5) {
+  font-family: var(--font-heading-family);
+  text-transform: none !important;
+  letter-spacing: -0.01em;
+}
+
+html body :is(button, .button) {
+  text-transform: none !important;
+}
+
+html
+  body
+  :is(
+    .uppercase,
+    .caption-with-letter-spacing,
+    th,
+    .unit-price,
+    .trade-bar__label,
+    .trade-lede__title,
+    .trade-terms__label,
+    .trade-desk__title,
+    .trade-desk__subtitle,
+    .trade-apply__title,
+    .order-pad__title,
+    .order-pad__lists-title
+  ) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Buttons: radius, 2px border and Ink fill come from settings and schemes. */
+.button,
+.shopify-challenge__button,
+.customer button {
+  min-height: 48px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Add-to-cart buttons carry u-button--add in markup. Sold out reads as Ink. */
+.button.u-button--add[disabled] {
+  --color-button: 26, 28, 34;
+}
+
+/* The Colour Matcher's Add buttons are built by script; give them the Add look. */
+html body .colour-matcher-add {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid var(--u-red);
+  border-radius: var(--u-radius-s);
+  background: var(--u-red);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+html body .colour-matcher-add:hover:not(:disabled) {
+  border-color: #b81d16;
+  background: #b81d16;
+}
+
+html body .colour-matcher-add[data-state='success'] {
+  border-color: var(--u-ink);
+  background: var(--u-ink);
+  box-shadow: none;
+}
+
+/* Inputs */
+.field__input,
+.select__select,
+.customer .field input,
+.customer select {
+  font-size: 1.7rem;
+  letter-spacing: 0;
+}
+
+/* Prices line up in columns. */
+.price,
+.price-item,
+.totals__total-value,
+.cart-item__price-wrapper {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u-button,
+  .u-input,
+  .colour-matcher-add {
+    transition: none;
+  }
+}
+
+/* Dawn pulls the tax line up under the price; the GST note under the price
+   (snippets/price-tax-note.liquid) already fills that space. */
+.product .product__tax {
+  margin-top: 0.4rem;
+}

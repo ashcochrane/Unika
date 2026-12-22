@@ -8,11 +8,13 @@
     "dev": "shopify theme dev",
     "pull": "shopify theme pull",
     "push:dev": "shopify theme push -e development",
+    "push:redesign": "shopify theme push -e redesign --nodelete",
     "check": "shopify theme check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "npm run check && npm run format:check",
-    "preview": "./scripts/preview.sh"
+    "preview": "./scripts/preview.sh",
+    "preview:redesign": "DEV_THEME_ID=159087296609 ./scripts/preview.sh"
   },
   "devDependencies": {
     "@shopify/prettier-plugin-liquid": "^1.11.0",

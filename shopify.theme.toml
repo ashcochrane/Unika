@@ -1,5 +1,6 @@
 # Shopify CLI theme environments.
 #   npm run push:dev   -> pushes to the unpublished dev theme, never live
+#   npm run push:redesign -> pushes to the unpublished site-redesign theme
 #   npm run pull       -> pulls the live theme (do this before starting work)
 
 [environments.development]
@@ -7,6 +8,11 @@ store = "unika-nz.myshopify.com"
 # Unpublished dev theme, confirmed 2026-09-08 as an old draft copy and safe to
 # overwrite. npm run push:dev targets this and never touches the live theme.
 theme = "130931064929"
+
+[environments.redesign]
+store = "unika-nz.myshopify.com"
+# Unpublished "Unika redesign" theme, created 2026-12-22 for the site redesign.
+theme = "159087296609"
 
 [environments.live]
 store = "unika-nz.myshopify.com"

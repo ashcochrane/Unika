@@ -8,7 +8,7 @@
   --dt-html-background: white;
 }
 :root.dark {
-  --dt-html-background: rgb(161, 167, 75);
+  --dt-html-background: rgb(36, 40, 51);
 }
 
 table.dataTable td.dt-control {
@@ -609,7 +609,7 @@ div.dt-container .dt-paging .dt-paging-button {
 div.dt-container .dt-paging .dt-paging-button.current, div.dt-container .dt-paging .dt-paging-button.current:hover {
   color: inherit !important;
   /* border: 1px solid rgba(0, 0, 0, 0.3); */
-  background-color: #f9f9ec;
+  background-color: #f3f3f3;
 }
 div.dt-container .dt-paging .dt-paging-button.disabled, div.dt-container .dt-paging .dt-paging-button.disabled:hover, div.dt-container .dt-paging .dt-paging-button.disabled:active {
   cursor: default;
@@ -620,8 +620,7 @@ div.dt-container .dt-paging .dt-paging-button.disabled, div.dt-container .dt-pag
 }
 div.dt-container .dt-paging .dt-paging-button:hover {
   color: white !important;
-  /* border: 1px solid #A1A74b; */
-  background-color: #A1A74b;
+  background-color: #1a1c22;
 }
 div.dt-container .dt-paging .dt-paging-button:active {
   outline: none;
