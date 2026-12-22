@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unika home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1a1c22}a:hover{color:#d6221a}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.chip{display:block;position:relative;aspect-ratio:3/4;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.chip::before{content:"";position:absolute;top:8%;left:50%;width:16%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:#fff;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #1a1c22;outline-offset:2px}
+@media(max-width:820px){.two{flex-direction:column}.g3{grid-template-columns:repeat(2,minmax(0,1fr))!important}.nav{overflow-x:auto}.hide-s{display:none!important}}
+</style>
+</helmet>
+<div style="font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 17px; line-height: 1.45; color: #1a1c22; background: #ffffff">
+
+<div style="background: #242833; color: #ffffff; font-size: 14px">
+<div class="wrap" style="display: flex; justify-content: space-between; gap: 16px; padding-top: 8px; padding-bottom: 8px">
+<span>Free shipping on NZ orders over $250</span>
+<span class="hide-s">All prices exclude GST</span>
+</div>
+</div>
+
+<header class="wrap" style="display: flex; align-items: center; gap: 32px; padding-top: 20px; padding-bottom: 20px; flex-wrap: wrap">
+<a href="Main.dc.html" aria-label="Unika Products home" style="flex: none"><img src="/_blob/5df3466c7966a1636ac21a6f17ea2652" alt="Unika Products" style="display: block; width: 216px; height: auto"></a>
+<label style="flex: 1 1 320px; display: flex; align-items: center; gap: 10px; border: 2px solid #1a1c22; border-radius: 6px; padding: 0 14px; height: 48px; box-sizing: border-box">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a1c22" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<input type="search" placeholder="Search a product, colour or code, like CF436" aria-label="Search" style="flex: 1; border: 0; outline: 0; font: inherit; background: transparent; min-width: 0">
+</label>
+<a href="#trade" style="font-weight: 600; text-decoration: none; flex: none">Trade log in</a>
+<a href="#" style="flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px; border-radius: 6px; background: #f3f3f3; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14l-1.2 11H6.2L5 8z"></path><path d="M9 8V6a3 3 0 016 0v2"></path></svg>
+Cart
+</a>
+</header>
+
+<nav aria-label="Products" style="border-top: 1px solid #dcdddf; border-bottom: 1px solid #dcdddf">
+<div class="wrap nav" style="display: flex; align-items: center; gap: 28px; height: 52px; font-weight: 600; white-space: nowrap">
+<a href="Range.dc.html" style="text-decoration: none">ColorFill</a>
+<a href="#" style="text-decoration: none">TopSeal</a>
+<a href="#" style="text-decoration: none">MitreBond</a>
+<a href="#" style="text-decoration: none">Bolts and rods</a>
+<a href="#" style="text-decoration: none">Jigs</a>
+<a href="#" style="text-decoration: none">Cleaners</a>
+<span style="flex: 1"></span>
+<a href="#match" style="text-decoration: none">Colour matcher</a>
+<a href="#" style="text-decoration: none; color: #d6221a">Quick order pad</a>
+<a href="#" style="text-decoration: none">Technical documents</a>
+</div>
+</nav>
+
+<section id="match" class="wrap two" style="display: flex; gap: 64px; padding-top: 56px; padding-bottom: 64px; align-items: flex-start">
+<div style="flex: 1 1 0; min-width: 0">
+<h1 style="margin: 0; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 46px; line-height: 1.08; letter-spacing: -0.01em">Find the ColorFill that matches your laminate</h1>
+<p style="margin: 20px 0 28px; font-size: 19px; color: #444955; max-width: 34em">299 laminates from Formica, Laminex, Prime, Duropal, Wilsonart and Egger, each matched to a ColorFill and TopSeal colour.</p>
+<label for="lam" style="display: block; font-weight: 600; margin-bottom: 8px">Laminate name or code</label>
+<input id="lam" type="text" value="{{ q }}" onChange="{{ onQ }}" placeholder="Try concrete, oak or F274" style="width: 100%; height: 56px; box-sizing: border-box; border: 2px solid #1a1c22; border-radius: 6px; padding: 0 16px; font: inherit; font-size: 19px">
+<div style="margin-top: 16px; border-top: 1px solid #dcdddf">
+<sc-for list="{{ results }}" as="r" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #dcdddf">
+<span class="chip" aria-hidden="true" style="width: 42px; flex: none; background: {{ r.hex }}"></span>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 700">{{ r.name }}</div>
+<div style="font-size: 15px; color: #555b66">{{ r.range }}, {{ r.code }}</div>
+</div>
+<div style="text-align: right; font-size: 15px; flex: none">
+<div><span style="color: #555b66">ColorFill</span> <strong>{{ r.cf }}</strong></div>
+<div><span style="color: #555b66">TopSeal</span> <strong>{{ r.ts }}</strong></div>
+</div>
+<sc-if value="{{ r.stocked }}" hint-placeholder-val="{{ true }}">
+<a href="Colour.dc.html" style="display: inline-block; flex: none; width: 92px; text-align: center; height: 44px; line-height: 44px; border-radius: 6px; background: #d6221a; color: #ffffff; font-weight: 700; text-decoration: none">Add</a>
+</sc-if>
+<sc-if value="{{ r.notStocked }}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-block; flex: none; width: 92px; text-align: center; font-size: 15px; color: #555b66">Not stocked</span>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ none }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 16px 0 0; color: #555b66">No laminate matches that. Check the spelling, or open the full matcher to browse by brand.</p>
+</sc-if>
+<p style="margin: 16px 0 0"><a href="#" style="font-weight: 600">Open the full colour matcher</a></p>
+</div>
+
+<div style="flex: 1 1 0; min-width: 0; background: #f3f3f3; border-radius: 10px; padding: 28px; box-sizing: border-box">
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px">
+<h2 style="margin: 0; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 20px">41 ColorFill colours in stock</h2>
+<a href="Range.dc.html" style="font-weight: 600">See all</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px 12px">
+<sc-for list="{{ colours }}" as="c" hint-placeholder-count="41">
+<a href="Colour.dc.html" aria-label="{{ c.label }}" style="text-decoration: none; text-align: center; font-size: 12.5px; line-height: 1.6; color: #444955">
+<span class="chip" style="background: {{ c.hex }}"></span>
+{{ c.code }}
+</a>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section style="border-top: 1px solid #dcdddf">
+<div class="wrap" style="padding-top: 56px; padding-bottom: 64px">
+<h2 style="margin: 0 0 28px; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 30px">Shop by product</h2>
+<div class="g3" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="6">
+<a href="{{ l.href }}" style="display: flex; gap: 20px; align-items: center; padding: 16px; border: 1px solid #dcdddf; border-radius: 10px; text-decoration: none">
+<img src="{{ l.img }}" alt="" style="width: 112px; height: 132px; object-fit: contain; flex: none; border-radius: 6px; background: #ffffff">
+<span style="min-width: 0">
+<span style="display: block; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 20px">{{ l.name }}</span>
+<span style="display: block; margin-top: 4px; color: #444955; font-size: 16px">{{ l.what }}</span>
+<span style="display: block; margin-top: 10px; font-weight: 700">From {{ l.from }} <span style="font-weight: 400; color: #555b66">ex GST</span></span>
+</span>
+</a>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="trade" style="background: #f3f3f3">
+<div class="wrap two" style="display: flex; gap: 64px; padding-top: 56px; padding-bottom: 60px">
+<div style="flex: 0 0 380px; min-width: 0">
+<h2 style="margin: 0; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 30px; line-height: 1.15">Trade accounts for benchtop fabricators</h2>
+<div style="width: 72px; height: 4px; background: #d6221a; margin: 20px 0"></div>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<a href="#" style="height: 48px; line-height: 48px; padding: 0 22px; border-radius: 6px; background: #1a1c22; color: #ffffff; font-weight: 700; text-decoration: none">Apply for an account</a>
+<a href="#" style="height: 44px; line-height: 44px; padding: 0 22px; border-radius: 6px; border: 2px solid #1a1c22; font-weight: 700; text-decoration: none">Log in</a>
+</div>
+</div>
+<div class="g3" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div><h3 style="margin: 0 0 8px; font-size: 19px; font-weight: 700">Your pricing, applied</h3><p style="margin: 0; color: #444955">Account pricing shows on every page once you are signed in. Larger orders earn more off automatically.</p></div>
+<div><h3 style="margin: 0 0 8px; font-size: 19px; font-weight: 700">One invoice a month</h3><p style="margin: 0; color: #444955">Order as often as you need and settle it in one payment. Add your purchase order number at checkout.</p></div>
+<div><h3 style="margin: 0 0 8px; font-size: 19px; font-weight: 700">Order by code</h3><p style="margin: 0; color: #444955">Type the codes you already know into the quick order pad and add a whole job to the cart in one go.</p></div>
+</div>
+</div>
+</section>
+
+<footer style="background: #242833; color: #ffffff">
+<div class="wrap g3" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; padding-top: 48px; padding-bottom: 28px; font-size: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px"><strong>Shop</strong><a href="#" style="color: #ffffff">ColorFill</a><a href="#" style="color: #ffffff">TopSeal</a><a href="#" style="color: #ffffff">MitreBond</a><a href="#" style="color: #ffffff">Jigs and bolts</a><a href="#" style="color: #ffffff">Cleaners</a></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><strong>Trade</strong><a href="#" style="color: #ffffff">Apply for an account</a><a href="#" style="color: #ffffff">Quick order pad</a><a href="#" style="color: #ffffff">Your orders and invoices</a></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><strong>Help</strong><a href="#" style="color: #ffffff">Colour matcher</a><a href="#" style="color: #ffffff">Technical documents</a><a href="#" style="color: #ffffff">Shipping and returns</a></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><strong>Contact</strong><span>[YOUR PHONE]</span><span>[YOUR EMAIL]@engageconnect.co.nz</span></div>
+</div>
+<div class="wrap" style="padding-top: 20px; padding-bottom: 28px; font-size: 14px; color: #c9ccd4; border-top: 1px solid #454a59">Unika products are distributed in New Zealand and Australia by Engage Connect Limited.</div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2340}}'>
+class Component extends DCLogic {
+  state = { q: '' };
+  renderVals() {
+    const C = [['B&Q Stardust','CF319','#575456'],['Barley Grain','CF007','#E3DACC'],['Black','CF402','#3D3D3D'],['Black Aurora','CF155','#5E5D5D'],['Brown','CF416','#987C6A'],['Cloudy Haze','CF025','#CFD0C9'],['Coffee Cream','CF026','#C1AA8F'],['Cool Palette','CF027','#DADDD7'],['Doeskin','CF031','#C8BDA8'],['Drift Blue','CF033','#D9D3C9'],['Glacier Nimbus','CF044','#DCDBD3'],['Grey Dust','CF047','#A3A29E'],['Grey Glint','CF048','#E5E3DA'],['Grey Oak','CF153','#837E79'],['Grey Slate Effect','CF391','#525252'],['Grey Vellum','CF050','#C1C1BA'],['Ivory Rhythm','CF052','#E7E3D7'],['Light Stone','CF436','#D2D0C6'],['Linear Oak Effect','CF140','#B09B85'],['Midnight','CF057','#60707C'],['Natural Aragon Oak','CF123','#AE9782'],['New Magnolia','CF061','#E3D7C8'],['Oak Woodmix','CF409','#B18E6C'],['Polar White','CF070','#F6F7F4'],['Riverwash Monserat','CF390','#6C6D6E'],['Royal Granite','CF259','#8D8D8A'],['Sandstone','CF075','#D6C5AE'],['Sarsen Grey','CF119','#D3CEBF'],['Sienna','CF078','#886D52'],['Silver Grey','CF115','#CCCFD0'],['Soft White','CF081','#F2EEE6'],['Stardust','CF086','#797B7C'],['Steel','CF087','#ACB1B4'],['Storm','CF089','#65686C'],['Tavira','CF256','#6D6A67'],['Titan','CF136','#96948E'],['Walnut','CF411','#63514A'],['Warm Haze','CF096','#BDA992'],['White','CF325','#D9DAD3'],['White Granite Gloss','CF412','#B3B1AC'],['White Grey Marble','CF124','#E5E9E2']];
+    const L = [['White Cement','Formica','1027','CF436','#D2D0C6','TS290114',1],['Dark Concrete','Egger','F279','CF256','#6D6A67','TS290017',1],['Natural Halifax Oak','Egger','H1180','CF140','#B09B85','TS290014',1],['Seasoned Oak','Formica','458','CF031','#C8BDA8','TS290013',1],['Light Concrete','Egger','F274','CF076','#99938E','TSEAL002',0],['Light Gray Chicago Concrete','Egger','F186','CF040','#A2A2A1','TS290110',0],['Lancelot Oak','Duropal','R20027','CF056','#A8805F','TS290014',0],['Terrazzo Grande','Arborite','P1014UL','CF042','#BDBCB9','TS290103',0],['White Ipanema','Duropal','R6265','CF436','#D2D0C6','TS290114',1],['Bliss Shitake','Formica','716','CF436','#D2D0C6','TS290114',1]];
+    const q = this.state.q.trim().toLowerCase();
+    const hit = L.filter((l) => !q || (l[0] + ' ' + l[1] + ' ' + l[2]).toLowerCase().includes(q)).slice(0, 3);
+    return {
+      q: this.state.q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      none: hit.length === 0,
+      results: hit.map((l) => ({ name: l[0], range: l[1], code: l[2], cf: l[3], hex: l[4], ts: l[5], stocked: !!l[6], notStocked: !l[6] })),
+      colours: C.map((c) => ({ label: 'ColorFill ' + c[0] + ' ' + c[1], code: c[1], hex: c[2] })),
+      lines: [
+        { name: 'ColorFill', what: 'Colour-matched joint sealant and laminate repair, 41 colours.', from: '$13.38', img: '/_blob/9f37a4154356f1fd432d22207dd1c0a5', href: 'Range.dc.html' },
+        { name: 'TopSeal', what: 'Colour-matched adhesive and sealant for upstands and splashbacks.', from: '$29.25', img: '/_blob/d94a0e295358869bb8286ac7f878fa22', href: '#' },
+        { name: 'MitreBond', what: 'Two-part rapid adhesive for mitres, bonds in seconds.', from: '$28.85', img: '/_blob/fb4fc7290db8cf48b456ed1cfb87708f', href: '#' },
+        { name: 'Bolts and rods', what: 'EasiBolt worktop connectors, compact bolts and hot rods.', from: '$10.25', img: '/_blob/47377edff377247a581dab608eeb6e86', href: '#' },
+        { name: 'Jigs', what: 'Worktop, drainer and butler sink jigs for accurate joints.', from: '$264.00', img: '/_blob/a4c01943cbff2d6b512e4a9be7d9aefe', href: '#' },
+        { name: 'Cleaners', what: 'Daily, gloss and super matte laminate cleaners.', from: '$11.70', img: '/_blob/52bbff5d9e4329cbde463a4c1bb219e8', href: '#' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
