@@ -1998,7 +1998,8 @@ html body .u-nav__link--pad {
 
 .u-footer__columns {
   display: grid;
-  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  /* Contact is never narrower than its email address. */
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr);
   gap: 32px;
   padding-top: 48px;
   padding-bottom: 32px;
