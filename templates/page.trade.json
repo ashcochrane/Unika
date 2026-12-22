@@ -16,7 +16,7 @@
           "type": "benefit",
           "settings": {
             "title": "Your pricing, applied",
-            "text": "<p>Account pricing shows on every page once you are signed in, and larger orders earn more off automatically. No codes to remember, no calling for a price.</p>"
+            "text": "<p>Account pricing shows on every page once you are signed in. No codes to remember, no calling for a price.</p>"
           }
         },
         "benefit-2": {

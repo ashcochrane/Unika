@@ -16,3 +16,6 @@ LICENSE.md
 
 node_modules/
 package-lock.json
+
+# Design mock-ups are reference exports; keep them byte-for-byte.
+docs/superpowers/specs/*-mockups/
