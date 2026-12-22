@@ -9,6 +9,15 @@
 {%- liquid
   assign contact_phone = section.settings.contact_phone | strip
   assign contact_email = section.settings.contact_email | strip
+
+  # tel: href keeps digits and a leading +, so "+64 9 431 8184" dials +6494318184.
+  assign contact_tel = ''
+  assign phone_chars = contact_phone | split: ''
+  for char in phone_chars
+    if '0123456789' contains char or char == '+' and contact_tel == blank
+      assign contact_tel = contact_tel | append: char
+    endif
+  endfor
 -%}
 
 <footer class="u-footer" data-u-footer>
@@ -20,7 +29,7 @@
         {%- when 'link_list' -%}
           {%- if block.settings.menu.links.size > 0 -%}
             <nav class="u-footer__column" aria-labelledby="FooterHeading-{{ block.id }}" {{ block.shopify_attributes }}>
-              <h2 class="u-footer__heading" id="FooterHeading-{{ block.id }}">{{ block.settings.heading | escape }}</h2>
+              <h2 class="u-footer__heading" id="FooterHeading-{{ block.id }}">{{ block.settings.heading }}</h2>
               <ul class="u-footer__list" role="list">
                 {%- for link in block.settings.menu.links -%}
                   <li>
@@ -42,12 +51,12 @@
     {%- endfor -%}
 
     {%- if contact_phone != blank or contact_email != blank -%}
-      <div class="u-footer__column">
+      <div class="u-footer__column u-footer__column--contact">
         <h2 class="u-footer__heading">{{ section.settings.contact_heading | escape }}</h2>
         <ul class="u-footer__list" role="list">
           {%- if contact_phone != blank -%}
             <li>
-              <a href="tel:{{ contact_phone | remove: ' ' | escape }}" class="u-footer__link">
+              <a href="tel:{{ contact_tel }}" class="u-footer__link">
                 {{- contact_phone | escape -}}
               </a>
             </li>
@@ -77,6 +86,24 @@
           {%- endfor -%}
         </ul>
       </div>
+    {%- endif -%}
+  </div>
+
+  <div class="u-wrap u-footer__legal">
+    <p class="u-footer__copyright">
+      &copy; {{ 'now' | date: '%Y' }}
+      {{ shop.name | escape }}
+    </p>
+    {%- if shop.policies.size > 0 -%}
+      <ul class="u-footer__policies" role="list">
+        {%- for policy in shop.policies -%}
+          {%- if policy != blank -%}
+            <li>
+              <a href="{{ policy.url }}" class="u-footer__link">{{ policy.title | escape }}</a>
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
     {%- endif -%}
   </div>
 </footer>
@@ -122,7 +149,8 @@
     {
       "type": "text",
       "id": "contact_phone",
-      "label": "Phone number"
+      "label": "Phone number",
+      "info": "Enter it in international form, e.g. +64 9 123 4567, so it dials from a phone."
     },
     {
       "type": "text",

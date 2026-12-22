@@ -213,12 +213,22 @@
       const searchToggle = this.querySelector('[data-u-search-toggle]');
       const search = this.querySelector('.u-search');
       if (searchToggle && search) {
-        searchToggle.addEventListener('click', () => {
-          const open = searchToggle.getAttribute('aria-expanded') !== 'true';
+        const setSearchOpen = (open) => {
           searchToggle.setAttribute('aria-expanded', String(open));
           this.classList.toggle('u-header-wrapper--search-open', open);
           this.setHeaderHeight();
+        };
+        searchToggle.addEventListener('click', () => {
+          const open = searchToggle.getAttribute('aria-expanded') !== 'true';
+          setSearchOpen(open);
           if (open) search.querySelector('input[type="search"]').focus();
+        });
+        // Phones: Escape closes the search row and returns focus to its button.
+        search.addEventListener('keyup', (event) => {
+          if (event.key !== 'Escape' || searchToggle.getAttribute('aria-expanded') !== 'true') return;
+          if (searchToggle.offsetParent === null) return;
+          setSearchOpen(false);
+          searchToggle.focus();
         });
       }
 

@@ -1743,6 +1743,10 @@ html body .u-footer__heading {
   text-underline-offset: 0.3rem;
 }
 
+.u-footer__link {
+  overflow-wrap: anywhere;
+}
+
 .u-footer__link:hover {
   text-decoration-color: currentColor;
 }
@@ -1754,7 +1758,7 @@ html body .u-footer__heading {
   justify-content: space-between;
   gap: 16px 32px;
   padding-top: 20px;
-  padding-bottom: 28px;
+  padding-bottom: 12px;
   border-top: 1px solid color-mix(in srgb, var(--u-ground) 18%, var(--u-slate));
   color: color-mix(in srgb, var(--u-ground) 82%, var(--u-slate));
   font-size: 1.4rem;
@@ -1762,6 +1766,35 @@ html body .u-footer__heading {
 
 .u-footer__distribution {
   margin: 0;
+}
+
+/* Quiet bottom row: copyright and the store's policies. */
+.u-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding-top: 0;
+  padding-bottom: 28px;
+  color: color-mix(in srgb, var(--u-ground) 82%, var(--u-slate));
+  font-size: 1.4rem;
+}
+
+.u-footer__copyright {
+  margin: 0;
+}
+
+.u-footer__policies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.u-footer__legal .u-footer__link {
+  color: inherit;
 }
 
 .u-footer__payment .list-payment {
@@ -1776,9 +1809,24 @@ html body .u-footer__heading {
     padding-top: 36px;
   }
 
-  .u-footer__list a {
-    display: inline-block;
-    padding: 4px 0;
+  /* Touch targets: every footer link is at least 44px tall on phones. */
+  .u-footer__list {
+    gap: 0;
+  }
+
+  .u-footer :is(.u-footer__list, .u-footer__policies) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .u-footer__policies {
+    gap: 0 20px;
+  }
+
+  /* A full email address needs the full width beside nothing. */
+  .u-footer__column--contact {
+    grid-column: 1 / -1;
   }
 }
 
