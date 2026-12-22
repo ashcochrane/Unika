@@ -370,7 +370,9 @@
                   role="status"
                   {{ block.shopify_attributes }}
                 >
-                  Code <strong>{{ product.selected_or_first_available_variant.sku | escape }}</strong>
+                  {%- # The code after the part number ("71101338-CF402" reads CF402); other SKUs as they are. -%}
+                  {%- assign u_sku = product.selected_or_first_available_variant.sku -%}
+                  Code <strong>{{ u_sku | split: '-' | slice: 1 | first | default: u_sku | escape }}</strong>
                 </p>
               {%- when 'custom_liquid' -%}
                 {{ block.settings.custom_liquid }}
@@ -637,7 +639,8 @@
                   product_form_id: product_form_id,
                   section_id: section.id,
                   show_pickup_availability: true,
-                  quantity: u_quantity
+                  quantity: u_quantity,
+                  show_total: true
                 -%}
                 {%- assign u_quantity = '' -%}
                 {%- assign u_buy_rendered = true -%}

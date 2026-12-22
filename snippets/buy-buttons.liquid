@@ -7,6 +7,9 @@
   - section_id: {String} id of section to which this snippet belongs.
   - show_pickup_availability: {Boolean} for the pickup availability. If true the pickup availability is rendered, false - not rendered (optional).
   - quantity: {String} quantity stepper markup, shown beside the Add button in the buy bar (optional).
+  - show_total: {Boolean} show the running total on the Add button; the page must load
+    product-buy-bar.js (main product only). No total when the product has volume price
+    breaks, because unit price × quantity would overstate what is charged (optional).
 
   The stepper and Add button sit in the buy bar (assets/product-buy-bar.js), which keeps
   the running total on the button and is fixed to the bottom of the screen on a phone.
@@ -61,6 +64,9 @@
           class="u-buy-bar"
           data-u-buy-bar
           data-money-sample="{{ 123456789 | money_with_currency | strip_html | escape }}"
+          {% if product.quantity_price_breaks_configured? %}
+            data-price-breaks
+          {% endif %}
         >
           <div class="product-form__error-message-wrapper" role="alert" hidden>
             <span class="svg-wrapper">
@@ -101,17 +107,19 @@
                     {{ 'products.product.add_to_cart' | t }}
                   {%- endif -%}
                 </span>
-                {%- liquid
-                  assign start_qty = product.selected_or_first_available_variant.quantity_rule.min | default: 1
-                  if quantity == blank
-                    assign start_qty = 1
-                  endif
-                -%}
-                <span class="u-buy-bar__total" data-u-buy-total>
-                  {%- if product.selected_or_first_available_variant.available -%}
-                    , {{ product.selected_or_first_available_variant.price | times: start_qty | money_with_currency }}
-                  {%- endif -%}
-                </span>
+                {%- if show_total and product.quantity_price_breaks_configured? != true -%}
+                  {%- liquid
+                    assign start_qty = product.selected_or_first_available_variant.quantity_rule.min | default: 1
+                    if quantity == blank
+                      assign start_qty = 1
+                    endif
+                  -%}
+                  <span class="u-buy-bar__total" data-u-buy-total>
+                    {%- if product.selected_or_first_available_variant.available -%}
+                      , {{ product.selected_or_first_available_variant.price | times: start_qty | money_with_currency }}
+                    {%- endif -%}
+                  </span>
+                {%- endif -%}
                 {%- render 'loading-spinner' -%}
               </button>
               {%- if show_dynamic_checkout -%}

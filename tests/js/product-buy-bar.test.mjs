@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // Theme script, run as a classic script (see unika-colour.test.mjs).
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/product-buy-bar.js', import.meta.url), 'utf8'), sandbox);
-const { moneyFormatter } = sandbox.module.exports;
+const { moneyFormatter, totalText } = sandbox.module.exports;
 
 // The sample is `123456789 | money_with_currency`, as Liquid renders it.
 test('formats like money_with_currency for NZD', () => {
@@ -30,4 +30,19 @@ test('returns null for a sample it cannot read, so no total is shown', () => {
   assert.equal(moneyFormatter(''), null);
   assert.equal(moneyFormatter('$12.00 NZD'), null);
   assert.equal(moneyFormatter(undefined), null);
+});
+
+const nzd = moneyFormatter('$1,234,567.89 NZD');
+const base = { format: nzd, cents: 1338, unitMoney: '$13.38 NZD', quantity: 2, soldOut: false, priceBreaks: false };
+
+test('total is unit price times quantity', () => {
+  assert.equal(totalText(base), ', $26.76 NZD');
+});
+
+test('no total with volume price breaks, sold out, or a unit price that does not match the page', () => {
+  assert.equal(totalText({ ...base, priceBreaks: true }), '');
+  assert.equal(totalText({ ...base, soldOut: true }), '');
+  assert.equal(totalText({ ...base, unitMoney: '$13.38' }), '');
+  assert.equal(totalText({ ...base, format: null }), '');
+  assert.equal(totalText({ ...base, quantity: 0 }), '');
 });

@@ -49,7 +49,17 @@
     };
   }
 
-  if (typeof module !== 'undefined') module.exports = { moneyFormatter };
+  // The text after "Add to cart": ", $26.76 NZD", or nothing. No total on a
+  // sold-out button; none when volume price breaks apply, since unit price ×
+  // quantity would overstate the charge; and never one that would not match
+  // the unit price shown on the page.
+  function totalText({ format, cents, unitMoney, quantity, soldOut, priceBreaks }) {
+    if (soldOut || priceBreaks || !format || !Number.isFinite(cents) || !(quantity > 0)) return '';
+    if (format(cents) !== unitMoney) return '';
+    return `, ${format(cents * quantity)}`;
+  }
+
+  if (typeof module !== 'undefined') module.exports = { moneyFormatter, totalText };
   if (typeof customElements === 'undefined' || customElements.get('product-buy-bar')) return;
 
   customElements.define(
@@ -91,17 +101,14 @@
         if (!total) return;
         const price = this.closest('product-info')?.querySelector('[data-u-unit-price]');
         const quantityInput = this.querySelector('input[name="quantity"]');
-        const cents = parseInt(price?.dataset.uUnitPrice, 10);
-        const quantity = quantityInput ? parseInt(quantityInput.value, 10) : 1;
-
-        // No total on a sold-out button, and never one that would not match
-        // the prices on the page.
-        const soldOut = this.querySelector('[type="submit"]')?.disabled;
-        if (soldOut || !this.format || !Number.isFinite(cents) || this.format(cents) !== price.dataset.uUnitMoney) {
-          total.textContent = '';
-          return;
-        }
-        total.textContent = quantity > 0 ? `, ${this.format(cents * quantity)}` : '';
+        total.textContent = totalText({
+          format: this.format,
+          cents: parseInt(price?.dataset.uUnitPrice, 10),
+          unitMoney: price?.dataset.uUnitMoney,
+          quantity: quantityInput ? parseInt(quantityInput.value, 10) : 1,
+          soldOut: Boolean(this.querySelector('[type="submit"]')?.disabled),
+          priceBreaks: this.hasAttribute('data-price-breaks'),
+        });
       }
     }
   );

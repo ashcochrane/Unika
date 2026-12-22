@@ -360,7 +360,7 @@ product-info.u-product-section {
 
 @media screen and (max-width: 749px) {
   .u-product-section .u-product .product__info-wrapper {
-    margin-top: 20px;
+    margin-top: 24px;
   }
 }
 
@@ -412,9 +412,13 @@ html body .u-product-section .u-product__title {
 /* Price block: one price with its GST basis beside it, stock line under it. */
 /* Direct children of the info column: two classes to outrank Dawn's
    .product__info-container > * + * margin (section CSS loads later). */
+/* The price block follows the title (and any caption or code), so this is
+   the room under the title. */
 .product__info-container > .u-price-block {
-  margin-top: 20px;
+  margin-top: 28px;
 }
+
+
 
 .u-price-block__row {
   display: flex;
@@ -464,7 +468,7 @@ html body .u-product-section .u-product__title {
 
 @media screen and (min-width: 750px) {
   .product__info-container > .u-price-block {
-    margin-top: 24px;
+    margin-top: 36px;
   }
 
   .u-price-block .price-item {
@@ -697,10 +701,11 @@ html body .u-product-section .u-product__title {
 }
 
 /* Phone: the stepper and Add are a bar fixed to the bottom of the screen.
-   The bar reports its height (product-buy-bar.js) so the page can make room
+   Main product section only: a featured product on another page keeps its
+   bar in the flow. The bar reports its height (product-buy-bar.js) so the page can make room
    for it and the footer is not covered. */
 @media screen and (max-width: 749px) {
-  product-info:not([data-original-section]) .u-buy-bar {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar {
     position: fixed;
     right: 0;
     bottom: 0;
@@ -713,12 +718,12 @@ html body .u-product-section .u-product__title {
     box-shadow: 0 -8px 18px -12px rgba(0, 0, 0, 0.3);
   }
 
-  product-info:not([data-original-section]) .u-buy-bar__row {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar__row {
     flex-wrap: nowrap;
     gap: 10px;
   }
 
-  body:has(product-info:not([data-original-section]) .u-buy-bar) {
+  body:has(product-info.u-product-section:not([data-original-section]) .u-buy-bar) {
     padding-bottom: var(--u-buy-bar-height, calc(84px + env(safe-area-inset-bottom)));
   }
 
@@ -1097,4 +1102,31 @@ product-recommendations.related-products:not(:has(*)) {
   flex: none;
   width: 20px;
   height: 20px;
+}
+
+/* Pickup availability in body type, like the rest of the page. */
+.u-product-section .product__pickup-availabilities,
+.u-product-section .product__pickup-availabilities * {
+  font-family: var(--font-body-family);
+  letter-spacing: 0;
+}
+
+.u-product-section .pickup-availability-info .caption-large,
+.u-product-section .pickup-availability-info .caption {
+  font-size: 1.5rem;
+  line-height: 1.45;
+}
+
+.u-product-section .pickup-availability-info .caption-large {
+  color: var(--u-ink);
+}
+
+.u-product-section .pickup-availability-info .caption {
+  color: var(--u-muted);
+}
+
+.u-product-section .pickup-availability-button {
+  color: var(--u-ink);
+  font-size: 1.5rem;
+  font-weight: 600;
 }
