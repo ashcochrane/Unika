@@ -105,8 +105,8 @@ def world(done=False, zero_stock="sold-out"):
                             requires_components=bool(components), components=tuple(components))
 
     stock = [
-        vs("colorfill-tube-black", "CF402", 18),
-        vs("colorfill-box", "CB402", 4),
+        vs("colorfill-tube-black", "CF402", 0 if done else 18),  # retire zeroes what the stock phase carried
+        vs("colorfill-box", "CB402", 0 if done else 4),
         vs("magic-eraser", "ME-1", 99),
         vs("colorfill-black", "CF402-1", 162 if done else 0),
         vs("colorfill-black", "CF402", None, components=[(vid("colorfill-black", "CF402-1"), "CF402-1", 9)]),
@@ -125,7 +125,25 @@ def world(done=False, zero_stock="sold-out"):
         redirects_csv=[Redirect("/products/colorfill-tube-black", "/products/colorfill-black"),
                        Redirect("/products/colorfill-box", "/collections/colorfill"),
                        Redirect("/products/magic-eraser", "/collections/cleaners")],
+        stock_snapshot=plan_stock(world()).before if done else None,
     )
+
+
+def before_retire():
+    """After prices, stock, publish and redirects: the retiring listings are still ACTIVE and hold the
+    stock that was carried; the stock snapshot exists."""
+    w = world(done=True)
+    for p in w.store.products:
+        if retiring_handle(p.handle):
+            p.status = "ACTIVE"
+    held = {"CF402": 18, "CB402": 4}
+    w.stock = [replace(v, product_status="ACTIVE", available=held.get(v.sku, v.available))
+               if retiring_handle(v.handle) else v for v in w.stock]
+    return w
+
+
+def retiring_handle(handle):
+    return handle in ("colorfill-tube-black", "colorfill-box", "magic-eraser")
 
 
 def roots(plan):
@@ -133,15 +151,18 @@ def roots(plan):
 
 
 class Recorder:
-    def __init__(self, fail_on=None):
-        self.events, self.fail_on = [], fail_on
+    def __init__(self, fail_on=None, responses=None):
+        self.events, self.fail_on, self.calls = [], fail_on, []
+        self.responses = responses or {}  # mutation root -> payload
 
     def gql(self, query, variables=None, *, mutation=False):
         assert mutation
-        self.events.append(("mutation", query.split("{", 2)[1].split("(")[0].strip()))
+        root = query.split("{", 2)[1].split("(")[0].strip()
+        self.events.append(("mutation", root))
+        self.calls.append((root, variables))
         if self.fail_on is not None and len(self.events) - 1 == self.fail_on:
             raise ShopifyError("boom")
-        return {}
+        return self.responses.get(root, {})
 
     def snapshot(self, name, payload):
         self.events.insert(len(self.events), ("snapshot", name))
@@ -199,7 +220,7 @@ def test_au_quantity_rule_equals_pack_qty():
         {"variantId": vid("colorfill-black", "CB402"), "minimum": 10, "increment": 10},
         {"variantId": vid("topseal-black", "TS-1"), "minimum": 12, "increment": 12},
     ], key=lambda r: r["variantId"])
-    assert roots(p)[-1] == "quantityRulesAdd"
+    assert roots(p).index("quantityRulesAdd") < roots(p).index("productVariantsBulkUpdate")
 
 
 def rule_for(plan, variant_id):
@@ -420,3 +441,102 @@ def test_rerun_after_success_plans_nothing(zero_stock):
                  plan_retire(w), plan_redirects(w)):
         assert plan.steps == [], (plan.phase, plan.steps)
         assert not plan.blockers, (plan.phase, plan.blockers)
+
+
+# --- fix round 1 ------------------------------------------------------------------------
+
+def test_fixed_prices_written_before_store_prices():
+    r = roots(plan_prices(catalogue(), world()))
+    first_store = r.index("productVariantsBulkUpdate")
+    assert all(i < first_store for i, x in enumerate(r)
+               if x in ("priceListFixedPricesAdd", "priceListUpdate", "quantityRulesAdd"))
+    assert r[-1] == "productVariantsBulkUpdate"
+
+
+def test_prices_wrong_handle_resolution_is_blocker():
+    w = world()
+    topseal = w.store.products[5]
+    topseal.handle = "topseal-black-old"  # the spec's handle is gone; pick_current falls back to this product
+    p = plan_prices(catalogue(), w)
+    assert any("TS-1" in b and "topseal-black-old" in b for b in p.blockers)
+    priced = {x["variantId"] for s in p.steps for x in s.variables.get("prices", s.variables.get("variants", []))
+              if isinstance(x, dict) and "variantId" in x}
+    assert vid("topseal-black", "TS-1") not in priced
+    with pytest.raises(GoLiveError):
+        run(p, Recorder().gql, Recorder().snapshot, apply=True)
+
+
+def zero_quantities(plan):
+    return {q["inventoryItemId"]: (q["quantity"], q["changeFromQuantity"])
+            for s in plan.steps if s.mutation == "inventorySetQuantities" for q in s.variables["input"]["quantities"]}
+
+
+def test_retire_zeroes_carried_sources():
+    p = plan_retire(before_retire())
+    assert not p.blockers and not p.warnings
+    assert zero_quantities(p) == {"item/colorfill-tube-black/CF402": (0, 18), "item/colorfill-box/CB402": (0, 4)}
+    assert roots(p) == ["inventorySetQuantities", "productUpdate", "productUpdate", "productUpdate"]
+    assert p.before["available"]["item/colorfill-tube-black/CF402"]["available"] == 18
+
+
+def test_retire_warns_when_source_qty_changed_since_carry():
+    w = before_retire()
+    w.stock = [replace(v, available=15) if v.handle == "colorfill-tube-black" else v for v in w.stock]
+    p = plan_retire(w)
+    assert not p.blockers
+    warning = next(x for x in p.warnings if "STOCK MOVED SINCE CARRY-OVER" in x)
+    assert "colorfill-tube-black CF402 carried 18, now 15" in warning
+    assert "colorfill-black CF402-1 (factor 9)" in warning
+    assert zero_quantities(p)["item/colorfill-tube-black/CF402"] == (0, 15)  # still zeroed
+
+
+def test_retire_blocked_without_stock_snapshot():
+    w = before_retire()
+    w.stock_snapshot = None
+    p = plan_retire(w)
+    assert any("no stock-phase snapshot" in b for b in p.blockers)
+    rec = Recorder()
+    with pytest.raises(GoLiveError):
+        run(p, rec.gql, rec.snapshot, apply=True)
+    assert rec.events == []
+
+
+def test_retire_leaves_untwinned_source_stock():
+    p = plan_retire(before_retire())
+    assert "item/magic-eraser/ME-1" not in zero_quantities(p)
+    assert {"id": pid("magic-eraser"), "status": "DRAFT"} in [s.variables.get("product") for s in p.steps]
+
+
+def test_retire_ignores_archived():
+    w = before_retire()
+    w.store.products[1].status = "ARCHIVED"  # colorfill-box
+    p = plan_retire(w)
+    assert pid("colorfill-box") not in [s.variables.get("product", {}).get("id") for s in p.steps]
+
+
+def test_retire_blocked_until_redirect_is_on_the_store():
+    w = before_retire()
+    w.store.redirects = [r for r in w.store.redirects if r.path != "/products/colorfill-box"]
+    assert any("colorfill-box" in b and "not on the store" in b for b in plan_retire(w).blockers)
+
+
+def test_stock_rerun_after_retire_plans_nothing():
+    w = world(done=True)  # sources retired (DRAFT, zeroed); targets ACTIVE and selling
+    w.stock = [replace(v, available=100) if v.sku == "CF402-1" and v.handle == "colorfill-black" else v
+               for v in w.stock]
+    p = plan_stock(w)
+    assert p.steps == [] and not p.blockers
+
+
+def test_publish_with_new_au_publication_runs_end_to_end():
+    p = plan_publish(catalogue(), world(), "sold-out", create_au_publication=True)
+    assert p.before["au_publication"] is None
+    new_id = "gid://shopify/Publication/new-au"
+    rec = Recorder(responses={"publicationCreate": {"publicationCreate": {"publication": {"id": new_id}}}})
+    run(p, rec.gql, rec.snapshot, apply=True)
+    assert rec.calls[0][0] == "publicationCreate"
+    au_published = {v["id"] for root, v in rec.calls if root == "publishablePublish"
+                    and {"publicationId": new_id} in v["input"]}
+    assert au_published == {pid("colorfill-black"), pid("topseal-black")}
+    assert all(isinstance(x["publicationId"], str) for root, v in rec.calls if root == "publishablePublish"
+               for x in v["input"])

@@ -3,11 +3,11 @@
     python -m tools.catalogue.apply_golive --phase prices              # dry run (default)
     python -m tools.catalogue.apply_golive --phase stock
     python -m tools.catalogue.apply_golive --phase publish --zero-stock sold-out|hold
-    python -m tools.catalogue.apply_golive --phase retire
     python -m tools.catalogue.apply_golive --phase redirects
+    python -m tools.catalogue.apply_golive --phase retire
     ... --apply                                                        # write to the store
 
-Run the phases in that order (the theme deploys between publish and retire). Each phase reads the
+Run the phases in that order (the theme deploys between publish and redirects). Each phase reads the
 live store, prints its plan (a dry run also saves it to `out/golive_<phase>.txt`), and with `--apply`
 saves a snapshot of the before-values of everything it changes, then runs its mutations in order,
 stopping at the first error. A rerun after success plans nothing. A phase with blockers refuses to
@@ -24,13 +24,16 @@ apply. Every phase refuses to run unless README.md "## Owner approvals" has date
 - publish: spec-ACTIVE products go ACTIVE, published to the Online Store and the market catalog
   publications matching their markets. `--zero-stock hold` keeps new products with no stock DRAFT.
   Never changes the AU market's status.
-- retire: retiring listings go DRAFT, only once each has a redirect row whose target is live.
 - redirects: creates `out/redirects.csv`'s redirects, only once every target is live.
+- retire: zeroes the stock the stock phase carried off the retiring listings (read from the latest stock
+  snapshot; a source whose stock moved since is warned about, with its target, and still zeroed), then sets
+  the listings DRAFT, only once each has its redirect on the store and a live target.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import re
 import sys
@@ -44,14 +47,14 @@ from tools.catalogue.apply_products import NZ_LOCATION
 from tools.catalogue.apply_redirects import OUT as REDIRECTS_CSV, URL_REDIRECT_CREATE, RedirectError, to_create
 from tools.catalogue.diff import AU_TRADE_CATALOG, NZ_TRADE_CATALOG, diff, pick_current, sku_index
 from tools.catalogue.model import ProductSpec, money
-from tools.catalogue.shopify import snapshot_name
+from tools.catalogue.shopify import SNAPSHOT_DIR, snapshot_name
 from tools.catalogue.store import LiveProduct, LiveVariant, Redirect, StoreState
 
 HERE = Path(__file__).parent
 README = HERE / "README.md"
 OUT = HERE / "out"
 PRICE_REPORT = OUT / "price_report.csv"
-PHASES = ("prices", "stock", "publish", "retire", "redirects")
+PHASES = ("prices", "stock", "publish", "redirects", "retire")
 APPROVALS = ("Prices approved", "Dev theme approved")
 AU_MARKET_HANDLE = "au-trade"
 FIXED_PRICES_PER_CALL = 250  # documented limit of priceListFixedPricesAdd
@@ -156,6 +159,7 @@ class Live:
     included: dict[str, set[str]] = field(default_factory=dict)  # publication id -> product ids
     collections: set[str] = field(default_factory=set)  # collection handles that exist
     redirects_csv: list[Redirect] = field(default_factory=list)
+    stock_snapshot: dict | None = None  # payload of the latest stock-phase snapshot, if any
 
     def location_id(self) -> str:
         for loc in self.store.locations:
@@ -198,10 +202,17 @@ def read_redirects_csv(path: Path = REDIRECTS_CSV) -> list[Redirect]:
         return [Redirect(r["path"], r["target"]) for r in csv.DictReader(f)]
 
 
+def latest_stock_snapshot(snapshot_dir: Path = SNAPSHOT_DIR) -> dict | None:
+    """The newest stock-phase snapshot (names sort by UTC timestamp), or None."""
+    found = sorted(snapshot_dir.glob("*-apply_golive_stock.json"))
+    return json.loads(found[-1].read_text()) if found else None
+
+
 def fetch_live(gql: Gql, *, redirects_csv: Path = REDIRECTS_CSV) -> Live:
     from tools.catalogue.store import fetch_store
 
-    live = Live(store=fetch_store(gql), redirects_csv=read_redirects_csv(redirects_csv))
+    live = Live(store=fetch_store(gql), redirects_csv=read_redirects_csv(redirects_csv),
+                stock_snapshot=latest_stock_snapshot())
     live.stock = [_variant_stock(n) for n in _nested_pages(
         gql, INVENTORY_QUERY, ("productVariants",), {"location": live.location_id()})]
     au = live.store.catalog(AU_TRADE_CATALOG)
@@ -264,41 +275,33 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
     index = sku_index(store)
     handle_of = {v.sku: spec.handle for spec in catalogue for v in spec.variants}
 
-    def variant(sku: str) -> tuple[LiveProduct, LiveVariant]:
+    def variant(sku: str) -> tuple[LiveProduct, LiveVariant] | None:
+        """The variant the diff priced; None (and a blocker) when it is not on the spec's own product,
+        i.e. pick_current fell back to a same-SKU variant on another product."""
         found = pick_current(index, sku, handle_of[sku])
         if found is None:
             raise GoLiveError(f"{sku} ({handle_of[sku]}) is not on the store: run apply_products first")
+        if found[0].handle != handle_of[sku]:
+            blocker = (f"{sku}: the spec puts it on {handle_of[sku]}, but the store variant found is on "
+                       f"{found[0].handle}: not pricing it")
+            if blocker not in plan.blockers:
+                plan.blockers.append(blocker)
+            return None
         return found
 
     changes = diff(catalogue, store).price_changes
     by_field = {f: [pc for pc in changes if pc.field == f] for f in ("store", "nz-trade", "au-trade")}
 
-    # 1. store prices, one bulk update per product
-    per_product: dict[str, list[dict]] = {}
-    plan.before["store_prices"] = {}
-    rows = []
-    for pc in by_field["store"]:
-        p, v = variant(pc.sku)
-        per_product.setdefault(p.id, []).append({"id": v.id, "price": str(pc.new)})
-        plan.before["store_prices"][v.id] = {"sku": pc.sku, "handle": p.handle, "price": str(v.price)}
-        rows.append((pc, p.handle))
-    handles = {p.id: p.handle for p in store.products}
-    for product_id, variants in per_product.items():
-        plan.steps.append(Step(f"store prices: {handles[product_id]} ({len(variants)} variant(s))",
-                               "productVariantsBulkUpdate", VARIANT_PRICES,
-                               {"productId": product_id, "variants": variants}))
-    plan.lines.append(f"store prices to change: {len(rows)}")
-    rows.sort(key=lambda r: _pct(r[0].old, r[0].new), reverse=True)
-    plan.lines.append("  five largest by percent:")
-    plan.lines += [f"    {pc.sku} ({h}): NZ${pc.old} -> NZ${pc.new} ({_pct(pc.old, pc.new):+.1f}%)"
-                   for pc, h in rows[:5]]
-
-    # 2. NZ Trade fixed prices, then 3. its adjustment to 0%; 4. AU Trade fixed prices
+    # Trade prices are written first (1. NZ Trade fixed prices, 2. its adjustment to 0%, 3. AU Trade fixed
+    # prices, 4. AU quantity rules) and 5. store prices last, so a trade buyer never sees a new retail
+    # price without their fixed price.
     def fixed(fld: str, title: str) -> None:
         pl = _price_list(store, title)
         prices, before = [], {}
         for pc in by_field[fld]:
-            _p, v = variant(pc.sku)
+            if (found := variant(pc.sku)) is None:
+                continue
+            v = found[1]
             prices.append({"variantId": v.id, "price": {"amount": str(pc.new), "currencyCode": pl.currency}})
             before[v.id] = None if pc.old is None else str(pc.old)
         plan.before[f"{fld}_fixed_prices"] = before
@@ -323,7 +326,7 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
         plan.lines.append(f"{NZ_TRADE_CATALOG} adjustment: already 0%")
     fixed("au-trade", AU_TRADE_CATALOG)
 
-    # 5. AU quantity rules: each Single of an AU-active product sells in whole outers
+    # 4. AU quantity rules: each Single of an AU-active product sells in whole outers
     au = _price_list(store, AU_TRADE_CATALOG)
     pack_of: dict[str, int] = {}
     no_au_price, outer_mismatch = [], []
@@ -358,7 +361,9 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
                 no_au_price.append(single)
     rules, plan.before["au_quantity_rules"] = [], {}
     for sku, pack in pack_of.items():
-        _p, v = variant(sku)
+        if (found := variant(sku)) is None:
+            continue
+        v = found[1]
         if live.au_rules.get(v.id) != (pack, None, pack):
             rules.append({"variantId": v.id, "minimum": pack, "increment": pack})
             plan.before["au_quantity_rules"][v.id] = live.au_rules.get(v.id)
@@ -375,6 +380,27 @@ def plan_prices(catalogue: Sequence[ProductSpec], live: Live) -> PhasePlan:
     if no_au_price:
         plan.warnings.append(f"{len(no_au_price)} AU Single variant(s) with a quantity rule but no AU fixed price "
                              f"(priced by the 0% adjustment): {', '.join(sorted(no_au_price))}")
+
+    # 5. store prices, one bulk update per product, last
+    per_product: dict[str, list[dict]] = {}
+    plan.before["store_prices"] = {}
+    rows = []
+    for pc in by_field["store"]:
+        if (found := variant(pc.sku)) is None:
+            continue
+        p, v = found
+        per_product.setdefault(p.id, []).append({"id": v.id, "price": str(pc.new)})
+        plan.before["store_prices"][v.id] = {"sku": pc.sku, "handle": p.handle, "price": str(v.price)}
+        rows.append((pc, p.handle))
+    handles = {p.id: p.handle for p in store.products}
+    for product_id, variants in per_product.items():
+        plan.steps.append(Step(f"store prices: {handles[product_id]} ({len(variants)} variant(s))",
+                               "productVariantsBulkUpdate", VARIANT_PRICES,
+                               {"productId": product_id, "variants": variants}))
+    rows.sort(key=lambda r: _pct(r[0].old, r[0].new), reverse=True)
+    plan.lines[:0] = [f"store prices to change: {len(rows)} (written after the trade prices)",
+                      "  five largest by percent:"] + [
+        f"    {pc.sku} ({h}): NZ${pc.old} -> NZ${pc.new} ({_pct(pc.old, pc.new):+.1f}%)" for pc, h in rows[:5]]
     return plan
 
 
@@ -425,7 +451,9 @@ def stock_moves(live: Live) -> tuple[list[StockMove], list[VariantStock], list[s
             twins.setdefault(v.sku, []).append(v)
     moves, skipped, blockers = [], [], []
     by_target: dict[str, VariantStock] = {}
-    for src in sorted((v for v in live.stock if retiring(v.handle)), key=lambda v: (v.handle, v.sku)):
+    # A retiring listing that is no longer ACTIVE has been retired: its stock was carried and zeroed.
+    sources = (v for v in live.stock if retiring(v.handle) and v.product_status == "ACTIVE")
+    for src in sorted(sources, key=lambda v: (v.handle, v.sku)):
         found = twins.get(src.sku, []) if src.sku else []
         if not found:
             skipped.append(src)
@@ -461,6 +489,12 @@ def plan_stock(live: Live) -> PhasePlan:
     moves, skipped, plan.blockers = stock_moves(live)
     quantities = []
     plan.before["available"] = {}
+    # What was carried, for the retire phase (it zeroes these sources and checks they did not move since).
+    plan.before["carried"] = [
+        {"source_variant_id": m.source.variant_id, "source_inventory_item_id": m.source.inventory_item_id,
+         "source_handle": m.source.handle, "source_sku": m.source.sku, "carried": max(m.source.available or 0, 0),
+         "target_handle": m.target.handle, "target_sku": m.target.sku, "factor": m.factor, "target_qty": m.qty}
+        for m in moves]
     for m in moves:
         t = m.target
         via = f" (twin {m.source.sku} is a bundle of {m.factor})" if m.factor != 1 else ""
@@ -480,6 +514,9 @@ def plan_stock(live: Live) -> PhasePlan:
         plan.before["available"][t.inventory_item_id] = {"sku": t.sku, "handle": t.handle, "available": t.available}
     for src in skipped:
         plan.lines.append(f"{src.handle} {src.sku} available {src.available}: no twin on a new product — skipped")
+    retired = sorted({v.handle for v in live.stock if retiring(v.handle) and v.product_status != "ACTIVE"})
+    if retired:
+        plan.lines.append(f"retiring listings no longer ACTIVE (already retired, not sources): {len(retired)}")
     for i, chunk in enumerate(_chunks(quantities, ROWS_PER_CALL), 1):
         plan.steps.append(Step(f"set available at {NZ_LOCATION}: {len(chunk)} item(s), batch {i}",
                                "inventorySetQuantities", SET_STOCK,
@@ -527,6 +564,7 @@ def plan_publish(catalogue: Sequence[ProductSpec], live: Live, zero_stock: str |
                                    "publicationCreate", PUBLICATION_CREATE,
                                    {"input": {"catalogId": au_cat.id, "defaultState": "EMPTY", "autoPublish": False}},
                                    result=("publicationCreate", "publication", "id"), yields="au-publication"))
+            plan.before["au_publication"] = None  # none before: this run creates it
             au_pub = Ref("au-publication")
         else:
             plan.warnings.append(f"catalog {AU_TRADE_CATALOG!r} has no publication, so it shows every Online Store "
@@ -611,18 +649,56 @@ def _target_problem(target: str, live: Live) -> str | None:
 
 
 def plan_retire(live: Live) -> PhasePlan:
+    """Zero the stock the stock phase carried off the retiring listings (so it is not counted or sold
+    twice), then set those listings DRAFT, once each has a live redirect."""
     plan = PhasePlan("retire")
     rows = {r.path: r.target for r in live.redirects_csv}
-    to_draft = [p for p in live.store.products if retiring(p.handle) and p.status != "DRAFT"]
+    on_store = {r.path: r.target for r in live.store.redirects}
+    to_draft = [p for p in live.store.products if retiring(p.handle) and p.status == "ACTIVE"]
     plan.before["status"] = {p.id: {"handle": p.handle, "status": p.status} for p in to_draft}
     for p in to_draft:
-        target = rows.get(f"/products/{p.handle}")
+        path = f"/products/{p.handle}"
+        target = rows.get(path)
         if target is None:
             plan.blockers.append(f"{p.handle}: no row in redirects.csv")
         elif problem := _target_problem(target, live):
             plan.blockers.append(f"{p.handle}: redirect target {target}: {problem}")
+        elif on_store.get(path) != target:
+            plan.blockers.append(f"{p.handle}: redirect {path} -> {target} is not on the store: run redirects first")
+
+    # zero the carried sources first, compare-and-swap on the current quantity
+    zeroes, plan.before["available"] = [], {}
+    if live.stock_snapshot is None:
+        plan.blockers.append("no stock-phase snapshot (snapshots/*-apply_golive_stock.json): cannot tell what was "
+                             "carried, so the retiring listings' stock is not zeroed")
+        carried = []
+    else:
+        carried = live.stock_snapshot.get("carried", [])
+    by_id = {v.variant_id: v for v in live.stock}
+    for c in carried:
+        src = by_id.get(c["source_variant_id"])
+        if src is None:
+            plan.blockers.append(f"{c['source_handle']} {c['source_sku']}: carried, but no longer on the store")
+            continue
+        current = src.available
+        if current != c["carried"] and not (current == 0 and src.product_status != "ACTIVE"):
+            plan.warnings.append(
+                f"STOCK MOVED SINCE CARRY-OVER: {src.handle} {src.sku} carried {c['carried']}, now {current}; "
+                f"target {c['target_handle']} {c['target_sku']} (factor {c['factor']}) may need correcting by hand")
+        if not current:
+            continue
+        zeroes.append({"inventoryItemId": src.inventory_item_id, "locationId": live.location_id(), "quantity": 0,
+                       "changeFromQuantity": current})
+        plan.before["available"][src.inventory_item_id] = {"sku": src.sku, "handle": src.handle, "available": current}
+    for i, chunk in enumerate(_chunks(zeroes, ROWS_PER_CALL), 1):
+        plan.steps.append(Step(f"zero carried stock on retiring listings at {NZ_LOCATION}: {len(chunk)} item(s), "
+                               f"batch {i}", "inventorySetQuantities", SET_STOCK,
+                               {"input": {"name": "available", "reason": "correction", "quantities": chunk}}))
+    for p in to_draft:
         plan.steps.append(Step(f"set {p.handle} DRAFT", "productUpdate", PRODUCT_STATUS,
                                {"product": {"id": p.id, "status": "DRAFT"}}))
+    plan.lines.append(f"carried sources to zero: {len(zeroes)} ({sum(z['changeFromQuantity'] for z in zeroes)} units); "
+                      f"sources in the stock snapshot: {len(carried)}")
     plan.lines.append(f"products to set DRAFT: {len(to_draft)} "
                       f"({sum(p.handle.startswith('colorfill-tube-') for p in to_draft)} colorfill-tube-*, "
                       f"{sum(p.handle == 'colorfill-box' for p in to_draft)} colorfill-box, "
