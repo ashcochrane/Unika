@@ -29,12 +29,14 @@
 
   /* What a cell shows in place of its button for the chosen format:
      {kind: 'add', variant, label, inCart}, or {kind: 'note', label} for a
-     sold-out variant ("Sold out") or a colour that does not come in the
-     chosen format ("Tube only", "Kit only"). formats: [{key, only}]. */
+     sold-out variant ("Sold out"), one the cart already holds all the stock of
+     ("No more in stock"), or a colour that does not come in the chosen format
+     ("Tube only", "Kit only"). formats: [{key, only}]. */
   function actionFor(colour, format, formats, quantities) {
     var variant = colour.variants[format];
     if (variant) {
       if (!variant.available) return { kind: 'note', label: 'Sold out' };
+      if (variant.maxed) return { kind: 'note', label: 'No more in stock' };
       var inCart = (quantities && quantities[variant.id]) || 0;
       return { kind: 'add', variant: variant, label: addLabel(inCart), inCart: inCart };
     }
@@ -46,18 +48,62 @@
     return { kind: 'note', label: 'Sold out' };
   }
 
+  /* Everything a cell shows: the visible label, an accessible name that starts
+     with that label (WCAG 2.5.3) and goes on to name the colour, whether the
+     button is outlined, and a message from a refused add. failure is the
+     cell's last addFailure() for this variant, or undefined. */
+  function cellView(colour, format, formats, quantities, failure) {
+    var action = actionFor(colour, format, formats, quantities);
+    var variant = colour.variants[format];
+    var who = (colour.name + ' ' + (variant ? variant.code : colour.code || '')).trim();
+    var message = failure && failure.kind !== 'retry' ? failure.message : '';
+    if (action.kind === 'note') {
+      return { kind: 'note', label: action.label, who: who, name: action.label + ', ' + who, message: message };
+    }
+    if (failure && failure.kind === 'retry') {
+      return { kind: 'add', label: 'Try again', name: 'Try again, add ' + who, outlined: false, message: '' };
+    }
+    return {
+      kind: 'add',
+      label: action.label,
+      name: action.label + ' ' + who,
+      outlined: action.inCart > 0,
+      message: message,
+    };
+  }
+
+  /* Why cart/add.js refused, from its status and JSON body. A 422 carries
+     Shopify's own sentence in description: "soldout" when the variant has
+     none left, "maxed" when the cart already holds all there is, "refused"
+     for anything else. Other statuses (network, 5xx) are "retry". */
+  function addFailure(status, body) {
+    if (status !== 422) {
+      return { kind: 'retry', message: 'The cart did not answer. Try again.' };
+    }
+    var message = (body && (body.description || body.message)) || 'This colour cannot be added right now.';
+    var text = String(message).toLowerCase();
+    var kind = 'refused';
+    if (text.indexOf('sold out') !== -1) {
+      kind = 'soldout';
+    } else if (/can(no|'|’)t add more|all \d+ .*in your cart|only \d+ .*(in stock|available)|you can only add/.test(text)) {
+      kind = 'maxed';
+    }
+    return { kind: kind, message: String(message) };
+  }
+
   /* The line above the grid: how many of the given colours can be added in
-     this format, and the price and pack of what Add adds. */
+     this format, and the price and pack of what Add adds. priced is false
+     when the line carries no price, so the tax note after it is hidden. */
   function summaryText(colours, format) {
-    if (!colours.length) return '';
+    if (!colours.length) return { text: '', priced: false };
     var addable = colours.filter(function (colour) {
       var variant = colour.variants[format];
-      return variant && variant.available;
+      return variant && variant.available && !variant.maxed;
     });
-    if (!addable.length) return 'None of these colours is in stock';
+    if (!addable.length) return { text: 'None of these colours is in stock', priced: false };
     var first = addable[0].variants[format];
     var count = addable.length === 1 ? '1 colour' : addable.length + ' colours';
-    return count + ', ' + first.price + ' ' + first.pack;
+    return { text: count + ', ' + first.price + ' ' + first.pack, priced: true };
   }
 
   /* [[variantId, quantity], …] from the cart's lines, summed per variant. */
@@ -73,6 +119,8 @@
     addLabel: addLabel,
     matchesFilter: matchesFilter,
     actionFor: actionFor,
+    cellView: cellView,
+    addFailure: addFailure,
     summaryText: summaryText,
     cartQuantities: cartQuantities,
   };
@@ -81,8 +129,6 @@
     return;
   }
   if (typeof customElements === 'undefined' || customElements.get('colour-range')) return;
-
-  var RESET_DELAY = 2400;
 
   function readJson(element, fallback) {
     if (!element) return fallback;
@@ -103,11 +149,16 @@
         this.format = this.dataset.format;
         this.family = 'all';
         this.query = '';
+        this.failures = {};
+        // Adds run one after another, so each response's cart includes every
+        // earlier add and an older cart can never overwrite a newer one.
+        this.queue = Promise.resolve();
         this.quantities = cartQuantities(readJson(this.querySelector('[data-u-range-cart]'), []));
         this.cells = Array.prototype.map.call(this.querySelectorAll('[data-u-colour]'), function (cell) {
           return {
             cell: cell,
             name: cell.dataset.name,
+            code: cell.dataset.code,
             // A colour with no known hex (no laminate data) shows under All only.
             family: family && cell.dataset.hex ? family(cell.dataset.hex) : 'none',
             variants: JSON.parse(cell.dataset.variants || '{}'),
@@ -136,7 +187,8 @@
           var form = event.target.closest('[data-u-colour-form]');
           if (!form) return;
           event.preventDefault();
-          this.add(form);
+          var colour = this.cells.find((entry) => entry.cell.contains(form));
+          if (colour) this.add(colour, form.querySelector('button'));
         });
 
         this.render();
@@ -159,9 +211,11 @@
 
         var summary = this.querySelector('[data-u-range-summary]');
         if (summary) {
-          var text = summaryText(shown, this.format);
-          summary.hidden = !text;
-          summary.querySelector('[data-u-range-summary-text]').textContent = text;
+          var line = summaryText(shown, this.format);
+          summary.hidden = !line.text;
+          summary.querySelector('[data-u-range-summary-text]').textContent = line.text;
+          var tax = summary.querySelector('.price__tax');
+          if (tax) tax.hidden = !line.priced;
         }
         var none = this.querySelector('[data-u-range-none]');
         if (none) none.hidden = shown.length > 0;
@@ -169,69 +223,104 @@
 
       renderCell(colour) {
         var cell = colour.cell;
-        var action = actionFor(colour, this.format, this.formats, this.quantities);
+        var variant = colour.variants[this.format];
+        var view = cellView(colour, this.format, this.formats, this.quantities, variant && this.failures[variant.id]);
         var form = cell.querySelector('[data-u-colour-form]');
         var note = cell.querySelector('[data-u-colour-note]');
         var code = cell.querySelector('[data-u-colour-code]');
-        var variant = colour.variants[this.format];
-        if (code) code.textContent = variant ? variant.code : cell.dataset.code;
+        var message = cell.querySelector('[data-u-colour-message]');
+        if (code) code.textContent = variant ? variant.code : colour.code;
+        if (message) {
+          message.textContent = view.message;
+          message.hidden = !view.message;
+        }
 
-        form.hidden = action.kind !== 'add';
-        note.hidden = action.kind === 'add';
-        if (action.kind !== 'add') {
-          note.textContent = action.label;
+        form.hidden = view.kind !== 'add';
+        note.hidden = view.kind === 'add';
+        if (view.kind !== 'add') {
+          var label = note.querySelector('[data-u-colour-note-label]');
+          var who = note.querySelector('[data-u-colour-note-who]');
+          label.textContent = view.label;
+          who.textContent = ', ' + view.who;
+          // Drop the markup's whitespace so the name reads "Sold out, Brown CF416".
+          note.replaceChildren(label, who);
           return;
         }
         var button = form.querySelector('button');
-        form.querySelector('input[name="id"]').value = action.variant.id;
-        button.setAttribute('aria-label', 'Add ' + colour.name + ' ' + action.variant.code + ' to cart');
-        if (button.dataset.state) return;
-        button.textContent = action.label;
-        button.classList.toggle('u-button--add', action.inCart === 0);
-        button.classList.toggle('u-button--outline', action.inCart > 0);
+        form.querySelector('input[name="id"]').value = variant.id;
+        if (button.dataset.state === 'busy') return;
+        button.textContent = view.label;
+        button.setAttribute('aria-label', view.name);
+        button.classList.toggle('u-button--add', !view.outlined);
+        button.classList.toggle('u-button--outline', view.outlined);
       }
 
-      add(form) {
-        var button = form.querySelector('button');
-        if (button.disabled) return;
-        var id = Number(form.querySelector('input[name="id"]').value);
+      announce(text) {
+        var status = this.querySelector('[data-u-range-status]');
+        if (!status) return;
+        // Clear first so the same sentence twice is still announced.
+        status.textContent = '';
+        window.setTimeout(() => {
+          status.textContent = text;
+        }, 50);
+      }
+
+      add(colour, button) {
+        if (button.dataset.state === 'busy') return;
+        var variant = colour.variants[this.format];
+        if (!variant) return;
+        var who = colour.name + ' ' + variant.code;
         var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
         var sectionId = this.dataset.sectionId;
 
-        button.disabled = true;
         button.dataset.state = 'busy';
+        button.setAttribute('aria-disabled', 'true');
         button.textContent = 'Adding';
+        button.setAttribute('aria-label', 'Adding ' + who);
 
-        fetch(root + 'cart/add.js', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            items: [{ id: id, quantity: 1 }],
-            sections: sectionId,
-            sections_url: window.location.pathname + window.location.search,
-          }),
-        })
-          .then(function (response) {
-            if (!response.ok) throw new Error('cart/add returned ' + response.status);
-            return response.json();
+        var finish = () => {
+          delete button.dataset.state;
+          button.removeAttribute('aria-disabled');
+          this.render();
+        };
+
+        this.queue = this.queue.then(() =>
+          fetch(root + 'cart/add.js', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              items: [{ id: variant.id, quantity: 1 }],
+              sections: sectionId,
+              sections_url: window.location.pathname + window.location.search,
+            }),
           })
-          .then((result) => {
-            this.applySection(result.sections && result.sections[sectionId], id);
-            delete button.dataset.state;
-            button.disabled = false;
-            this.render();
-            document.dispatchEvent(new CustomEvent('colour-matcher:added', { detail: { variantId: id } }));
-          })
-          .catch((error) => {
-            console.error('[colour-range] add to cart failed', error);
-            button.dataset.state = 'error';
-            button.textContent = 'Try again';
-            window.setTimeout(() => {
-              delete button.dataset.state;
-              button.disabled = false;
-              this.render();
-            }, RESET_DELAY);
-          });
+            .then((response) =>
+              response
+                .json()
+                .catch(() => null)
+                .then((body) => ({ status: response.status, ok: response.ok, body: body }))
+            )
+            .catch(() => ({ status: 0, ok: false, body: null }))
+            .then((result) => {
+              if (result.ok) {
+                delete this.failures[variant.id];
+                this.applySection(result.body && result.body.sections && result.body.sections[sectionId], variant.id);
+                finish();
+                this.announce('Added ' + who + '. ' + (this.quantities[variant.id] || 1) + ' in cart.');
+                document.dispatchEvent(
+                  new CustomEvent('colour-matcher:added', { detail: { variantId: variant.id } })
+                );
+                return;
+              }
+              var failure = addFailure(result.status, result.body);
+              console.error('[colour-range] add to cart refused', result.status, failure.message);
+              if (failure.kind === 'soldout') variant.available = false;
+              if (failure.kind === 'maxed') variant.maxed = true;
+              this.failures[variant.id] = failure;
+              finish();
+              this.announce(who + ': ' + failure.message);
+            })
+        );
       }
 
       // The re-rendered section carries the cart as it now stands: its line

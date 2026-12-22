@@ -2068,8 +2068,10 @@ html body .u-footer__heading {
   font-size: 1.5rem;
 }
 
+/* Buttons line up across a row because names keep a two-line height; a
+   refusal message then grows its own cell downwards without moving them. */
 .u-range__form {
-  margin-top: auto;
+  margin: 0;
 }
 
 .u-range__add {
@@ -2089,12 +2091,18 @@ html body .u-footer__heading {
   justify-content: center;
   box-sizing: border-box;
   min-height: 44px;
-  margin-top: auto;
   border-radius: var(--u-radius-s);
   background: var(--u-surface);
   color: var(--u-muted);
   font-size: 1.5rem;
   font-weight: 600;
+}
+
+.u-range__message {
+  margin: 8px 0 0;
+  color: var(--u-ink);
+  font-size: 1.4rem;
+  line-height: 1.35;
 }
 
 .u-range__none {

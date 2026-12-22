@@ -94,7 +94,11 @@
     </div>
   </div>
 
-  {%- if collection.products_count == 0 -%}
+  {%- comment -%}
+    all_products_count ignores storefront filters: the empty state is for a
+    collection with no colours at all, not for a URL filter that matches none.
+  {%- endcomment -%}
+  {%- if collection.all_products_count == 0 -%}
     <div class="u-wrap u-range__empty">
       <p>
         These colours are being added. Use the
@@ -141,7 +145,7 @@
         </label>
         <div class="u-range__families" role="group" aria-label="Colour family">
           <button type="button" class="u-range__pill" data-u-range-family="all" aria-pressed="true">
-            All {{ collection.products_count }}
+            All {{ collection.all_products_count }}
           </button>
           <button type="button" class="u-range__pill" data-u-range-family="white" aria-pressed="false">
             Whites and creams
@@ -304,7 +308,7 @@
                 <button
                   type="submit"
                   class="u-button u-button--add u-range__add"
-                  aria-label="Add {{ colour_name | escape }} {{ default_pick_code | escape }} to cart"
+                  aria-label="Add {{ colour_name | escape }} {{ default_pick_code | escape }}"
                 >
                   Add
                 </button>
@@ -317,12 +321,15 @@
                 {% endif %}
               >
                 {%- comment -%} Only ColorFill has a second format; Tube is its default. {%- endcomment -%}
-                {%- if default_variant == null -%}
-                  Kit only
-                {%- else -%}
-                  Sold out
-                {%- endif -%}
+                <span data-u-colour-note-label>
+                  {%- if default_variant == null -%}Kit only{%- else -%}Sold out{%- endif -%}
+                </span>
+                <span class="visually-hidden" data-u-colour-note-who
+                  >, {{ colour_name | escape }}
+                  {{ shown_code | escape -}}
+                </span>
               </span>
+              <p class="u-range__message" data-u-colour-message hidden></p>
             </li>
           {%- endfor -%}
         {%- endpaginate -%}
@@ -330,10 +337,12 @@
       </ul>
 
       <p class="u-range__none" data-u-range-none hidden>
-        No colour matches that. Clear the filter to see all {{ collection.products_count }}, or look your laminate up in
-        the <a href="{{ matcher_url }}" class="u-link">colour matcher</a>.
+        No colour matches that. Clear the filter to see all {{ collection.all_products_count }}, or look your laminate
+        up in the <a href="{{ matcher_url }}" class="u-link">colour matcher</a>.
       </p>
     </div>
+
+    <p class="visually-hidden" data-u-range-status role="status" aria-live="polite"></p>
 
     <script type="application/json" data-u-range-cart>
       [
