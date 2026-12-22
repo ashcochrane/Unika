@@ -22,7 +22,11 @@
 
 /* ---------- Utilities ---------- */
 
-.u-wrap {
+/* Dawn's .page-width (collections, cart, search, pages, policies, 404) shares
+   the redesign's one page width so every page lines up with the header. */
+.u-wrap,
+.page-width,
+.shopify-policy__container {
   box-sizing: border-box;
   width: 100%;
   max-width: 1240px;
@@ -31,9 +35,25 @@
 }
 
 @media screen and (max-width: 749px) {
-  .u-wrap {
+  .u-wrap,
+  .page-width,
+  .shopify-policy__container {
     padding: 0 16px;
   }
+}
+
+/* Text pages keep a readable measure but start at the same left edge. */
+.page-width--narrow > *,
+.shopify-policy__container > * {
+  max-width: 760px;
+}
+
+.shopify-policy__container {
+  padding-bottom: 64px;
+}
+
+.shopify-policy__container .shopify-policy__title {
+  text-align: left;
 }
 
 .u-button {
@@ -1603,11 +1623,34 @@ html body .u-nav__link--pad {
   }
 }
 
+/* Narrow desktops: the nav row has to fit inside 990px without scrolling. */
+@media screen and (min-width: 990px) and (max-width: 1199px) {
+  .u-nav__inner,
+  .u-nav__list {
+    gap: 16px;
+  }
+
+  .u-nav__link {
+    font-size: 1.5rem;
+  }
+}
+
 @media screen and (max-width: 989px) {
   .u-header__main {
     gap: 4px;
     padding: 10px 8px 10px 16px;
   }
+}
+
+/* Tablet: the logo keeps the 32px page inset that .u-wrap uses from 750px. */
+@media screen and (min-width: 750px) and (max-width: 989px) {
+  .u-header__main {
+    padding-left: 32px;
+    padding-right: 24px;
+  }
+}
+
+@media screen and (max-width: 989px) {
 
   .u-header__logo {
     flex: 1;
@@ -1759,7 +1802,13 @@ html body .u-footer__heading {
   gap: 16px 32px;
   padding-top: 20px;
   padding-bottom: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--u-ground) 18%, var(--u-slate));
+  /* The divider spans the content width, not the padding: 32px insets (16px on phones). */
+  --u-footer-inset: 32px;
+  background: linear-gradient(
+      color-mix(in srgb, var(--u-ground) 18%, var(--u-slate)),
+      color-mix(in srgb, var(--u-ground) 18%, var(--u-slate))
+    )
+    50% 0 / calc(100% - 2 * var(--u-footer-inset)) 1px no-repeat;
   color: color-mix(in srgb, var(--u-ground) 82%, var(--u-slate));
   font-size: 1.4rem;
 }
@@ -1824,9 +1873,18 @@ html body .u-footer__heading {
     gap: 0 20px;
   }
 
+  /* Shop runs down the left; Trade and Help stack on the right. */
+  .u-footer__column:first-child {
+    grid-row: span 2;
+  }
+
   /* A full email address needs the full width beside nothing. */
   .u-footer__column--contact {
     grid-column: 1 / -1;
+  }
+
+  .u-footer__bottom {
+    --u-footer-inset: 16px;
   }
 }
 
