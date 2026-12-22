@@ -84,10 +84,24 @@
           this.resizeObserver.observe(this);
         }
 
+        // The phone bar shows "Add, $x" whenever the button's label is "Add to cart",
+        // including while it is briefly disabled during a variant or cart request,
+        // so the label does not jump. Sold out and Unavailable show in full.
+        const submit = this.querySelector('[type="submit"]');
+        const label = submit?.querySelector('span');
+        if (label && typeof MutationObserver !== 'undefined') {
+          const addText = (window.variantStrings?.addToCart || '').trim();
+          const sync = () => submit.classList.toggle('u-buy-bar__submit--add', label.textContent.trim() === addText);
+          this.labelObserver = new MutationObserver(sync);
+          this.labelObserver.observe(label, { childList: true, characterData: true, subtree: true });
+          sync();
+        }
+
         this.update();
       }
 
       disconnectedCallback() {
+        this.labelObserver?.disconnect();
         this.unsubscribers.forEach((unsubscribe) => unsubscribe());
         this.resizeObserver?.disconnect();
         this.removeEventListener('change', this.update);

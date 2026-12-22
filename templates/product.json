@@ -60,7 +60,7 @@
           "type": "collapsible_tab",
           "disabled": true,
           "settings": {
-            "heading": "Technical Documents",
+            "heading": "Technical documents",
             "icon": "clipboard",
             "content": "",
             "page": ""
@@ -69,7 +69,7 @@
         "collapsible-row-1": {
           "type": "collapsible_tab",
           "settings": {
-            "heading": "Shipping & Returns",
+            "heading": "Shipping and returns",
             "icon": "truck",
             "content": "<p>Will be calculated upon checkout</p>",
             "page": ""

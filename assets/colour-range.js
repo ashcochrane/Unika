@@ -85,7 +85,9 @@
     var kind = 'refused';
     if (text.indexOf('sold out') !== -1) {
       kind = 'soldout';
-    } else if (/can(no|'|’)t add more|all \d+ .*in your cart|only \d+ .*(in stock|available)|you can only add/.test(text)) {
+    } else if (
+      /can(no|'|’)t add more|all \d+ .*in your cart|only \d+ .*(in stock|available)|you can only add/.test(text)
+    ) {
       kind = 'maxed';
     }
     return { kind: kind, message: String(message) };
@@ -115,7 +117,24 @@
     return out;
   }
 
+  /* Adds run one at a time. Each task is chained after the last and its own
+     failure is handed to recover, so a throw in one add (in its result handler
+     too) neither leaves its button on "Adding" nor stalls the adds after it.
+     The returned promise always resolves. */
+  function enqueue(queue, task, recover) {
+    return Promise.resolve(queue)
+      .then(task)
+      .catch(function (error) {
+        try {
+          recover(error);
+        } catch (ignored) {
+          // recover only resets a button; the queue must keep running regardless.
+        }
+      });
+  }
+
   var api = {
+    enqueue: enqueue,
     addLabel: addLabel,
     matchesFilter: matchesFilter,
     actionFor: actionFor,
@@ -284,42 +303,51 @@
           this.render();
         };
 
-        this.queue = this.queue.then(() =>
-          fetch(root + 'cart/add.js', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({
-              items: [{ id: variant.id, quantity: 1 }],
-              sections: sectionId,
-              sections_url: window.location.pathname + window.location.search,
-            }),
-          })
-            .then((response) =>
-              response
-                .json()
-                .catch(() => null)
-                .then((body) => ({ status: response.status, ok: response.ok, body: body }))
-            )
-            .catch(() => ({ status: 0, ok: false, body: null }))
-            .then((result) => {
-              if (result.ok) {
-                delete this.failures[variant.id];
-                this.applySection(result.body && result.body.sections && result.body.sections[sectionId], variant.id);
-                finish();
-                this.announce('Added ' + who + '. ' + (this.quantities[variant.id] || 1) + ' in cart.');
-                document.dispatchEvent(
-                  new CustomEvent('colour-matcher:added', { detail: { variantId: variant.id } })
-                );
-                return;
-              }
-              var failure = addFailure(result.status, result.body);
-              console.error('[colour-range] add to cart refused', result.status, failure.message);
-              if (failure.kind === 'soldout') variant.available = false;
-              if (failure.kind === 'maxed') variant.maxed = true;
-              this.failures[variant.id] = failure;
-              finish();
-              this.announce(who + ': ' + failure.message);
+        var recover = (error) => {
+          console.error('[colour-range] add to cart failed', error);
+          finish();
+          this.announce(who + ': could not be added. Try again.');
+        };
+
+        this.queue = enqueue(
+          this.queue,
+          () =>
+            fetch(root + 'cart/add.js', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({
+                items: [{ id: variant.id, quantity: 1 }],
+                sections: sectionId,
+                sections_url: window.location.pathname + window.location.search,
+              }),
             })
+              .then((response) =>
+                response
+                  .json()
+                  .catch(() => null)
+                  .then((body) => ({ status: response.status, ok: response.ok, body: body })),
+              )
+              .catch(() => ({ status: 0, ok: false, body: null }))
+              .then((result) => {
+                if (result.ok) {
+                  delete this.failures[variant.id];
+                  this.applySection(result.body && result.body.sections && result.body.sections[sectionId], variant.id);
+                  finish();
+                  this.announce('Added ' + who + '. ' + (this.quantities[variant.id] || 1) + ' in cart.');
+                  document.dispatchEvent(
+                    new CustomEvent('colour-matcher:added', { detail: { variantId: variant.id } }),
+                  );
+                  return;
+                }
+                var failure = addFailure(result.status, result.body);
+                console.error('[colour-range] add to cart refused', result.status, failure.message);
+                if (failure.kind === 'soldout') variant.available = false;
+                if (failure.kind === 'maxed') variant.maxed = true;
+                this.failures[variant.id] = failure;
+                finish();
+                this.announce(who + ': ' + failure.message);
+              }),
+          recover,
         );
       }
 
@@ -336,6 +364,6 @@
         var bar = this.querySelector('[data-u-range-cartbar]');
         if (freshBar && bar) bar.innerHTML = freshBar.innerHTML;
       }
-    }
+    },
   );
 })();

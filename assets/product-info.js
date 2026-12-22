@@ -1,4 +1,27 @@
-if (!customElements.get('product-info')) {
+/* Option cards hide a value that no variant offers with the values chosen
+   before it (snippets/product-variant-options.liquid). Changing Format while
+   "Outer of 9" is chosen can leave that hidden value checked. Given each
+   option's values, each flagged offered or not, and its selected value, this
+   returns the value to choose instead: the offered value of the same kind
+   ("Outer of 10"), else the first offered one. Returns null when every
+   selection is offered, or when nothing is offered to choose.
+   Pure, so tests/js/product-info.test.mjs runs it under node. */
+function unikaOfferedReplacement(options) {
+  const kind = (value) => String(value).trim().split(/\s+/)[0].toLowerCase();
+  for (let index = 0; index < options.length; index++) {
+    const { selected, values } = options[index];
+    const current = values.find((entry) => entry.value === selected);
+    if (!current || current.offered) continue;
+    const offered = values.filter((entry) => entry.offered);
+    const pick = offered.find((entry) => kind(entry.value) === kind(selected)) || offered[0];
+    return pick ? { index, value: pick.value } : null;
+  }
+  return null;
+}
+
+if (typeof module !== 'undefined') module.exports = { unikaOfferedReplacement };
+
+if (typeof customElements !== 'undefined' && !customElements.get('product-info')) {
   customElements.define(
     'product-info',
     class ProductInfo extends HTMLElement {
@@ -70,9 +93,14 @@ if (!customElements.get('product-info')) {
         const shouldSwapProduct = this.dataset.url !== productUrl;
         const shouldFetchFullPage = this.dataset.updateUrl === 'true' && shouldSwapProduct;
 
+        // After an automatic reselection, focus stays on the card the buyer chose.
+        const focusId = this.reselecting ? this.buyerTargetId : target.id;
+        if (!this.reselecting) this.buyerTargetId = target.id;
+        this.reselecting = false;
+
         this.renderProductInfo({
           requestUrl: this.buildRequestUrlWithParams(productUrl, selectedOptionValues, shouldFetchFullPage),
-          targetId: target.id,
+          targetId: focusId,
           callback: shouldSwapProduct
             ? this.handleSwapProduct(productUrl, shouldFetchFullPage)
             : this.handleUpdateProductInfo(productUrl),
@@ -137,24 +165,27 @@ if (!customElements.get('product-info')) {
           });
       }
 
-      // Option cards hide a value that no variant offers with the values chosen
-      // before it (snippets/product-variant-options.liquid). Changing Format while
-      // "Outer of 9" is chosen can leave that hidden value checked: choose the
-      // offered value of the same kind ("Outer of 10"), else the first offered one,
-      // instead of showing Unavailable. Returns true when it chose a value.
+      // Instead of showing Unavailable, choose the offered value
+      // unikaOfferedReplacement names. Returns true when it chose a value.
       reselectOfferedValue() {
-        const kind = (value) => value.trim().split(/\s+/)[0].toLowerCase();
-        for (const fieldset of this.variantSelectors?.querySelectorAll('fieldset') ?? []) {
-          const checked = fieldset.querySelector('input:checked');
-          if (!checked || !checked.hidden) continue;
-          const offered = Array.from(fieldset.querySelectorAll('input:not([hidden])'));
-          const pick = offered.find((input) => kind(input.value) === kind(checked.value)) || offered[0];
-          if (!pick) return false;
-          pick.checked = true;
-          pick.dispatchEvent(new Event('change', { bubbles: true }));
-          return true;
-        }
-        return false;
+        const fieldsets = Array.from(this.variantSelectors?.querySelectorAll('fieldset') ?? []);
+        const options = fieldsets.map((fieldset) => ({
+          selected: fieldset.querySelector('input:checked')?.value,
+          values: Array.from(fieldset.querySelectorAll('input')).map((input) => ({
+            value: input.value,
+            offered: !input.hidden,
+          })),
+        }));
+        const choice = unikaOfferedReplacement(options);
+        if (!choice) return false;
+        const pick = Array.from(fieldsets[choice.index].querySelectorAll('input')).find(
+          (input) => input.value === choice.value
+        );
+        if (!pick) return false;
+        pick.checked = true;
+        this.reselecting = true;
+        pick.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
       }
 
       getSelectedVariant(productInfoNode) {

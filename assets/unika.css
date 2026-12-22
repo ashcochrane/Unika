@@ -42,6 +42,31 @@
   }
 }
 
+/* Dawn narrows a rich-text wrapper by 4-8rem on phones on top of the page
+   padding; as a .page-width it already has the page inset. */
+.rich-text .rich-text__wrapper.page-width {
+  width: 100%;
+}
+
+/* Multicolumn (technical documents, resources, about ColorFill): below 990px
+   Dawn drops the section's page padding and pads the title and the list by
+   1.5rem or 5rem instead. Give them the page inset. */
+@media screen and (max-width: 989px) {
+  html body .multicolumn .title-wrapper-with-link,
+  html body .multicolumn .multicolumn-list:not(.slider) {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+@media screen and (max-width: 749px) {
+  html body .multicolumn .title-wrapper-with-link,
+  html body .multicolumn .multicolumn-list:not(.slider) {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
 /* Text pages keep a readable measure but start at the same left edge. */
 .page-width--narrow > *,
 .shopify-policy__container > * {
@@ -708,7 +733,7 @@ html body .u-product-section .u-product__title {
   font-variant-numeric: tabular-nums;
 }
 
-.product-form__submit[disabled] .u-buy-bar__total {
+.product-form__submit[disabled]:not(.u-buy-bar__submit--add) .u-buy-bar__total {
   display: none;
 }
 
@@ -758,10 +783,9 @@ html body .u-product-section .u-product__title {
   }
 
   /* "Add, $26.76" on the phone bar (ColourPhone mock-up). The full label stays
-     for screen readers, and returns whenever the button says Sold out. */
-  product-info.u-product-section:not([data-original-section])
-    .product-form__submit:not([disabled], [aria-disabled='true'])
-    > span:first-child {
+     for screen readers; Sold out and Unavailable show in full
+     (product-buy-bar.js sets u-buy-bar__submit--add). */
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar__submit--add > span:first-child {
     position: absolute;
     overflow: hidden;
     width: 1px;
@@ -772,9 +796,7 @@ html body .u-product-section .u-product__title {
     white-space: nowrap;
   }
 
-  product-info.u-product-section:not([data-original-section])
-    .product-form__submit:not([disabled], [aria-disabled='true'])
-    .u-buy-bar__short {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar__submit--add .u-buy-bar__short {
     display: inline;
   }
 
@@ -1090,6 +1112,11 @@ html body .u-product-section .u-product__title {
   font-weight: 700;
   font-size: 1.7rem;
   letter-spacing: 0;
+}
+
+/* Documents only: the section heading already says "Technical documents". */
+.u-details--docs-only .u-details__doc-heading[data-u-title='technical-documents'] {
+  display: none;
 }
 
 .u-details .u-details__doc-body ul {
@@ -2360,12 +2387,23 @@ html body .u-footer__heading {
 
 /* ---------- Touch targets: every button and standalone link is at least 44px tall ---------- */
 
+/* Standalone links only: a link inside a sentence (the range page's "colour
+   matcher", "Log in to see your pricing") stays inline text. */
+
+/* "See all" stays on one line beside its heading. */
+.u-board__head .u-link,
+.colorfill-siblings__top .u-link {
+  white-space: nowrap;
+}
+
 /* :where() keeps this at zero specificity, so a rule that hides one of these
    (the phone header's account link, the phone crumbs' Home) still wins. */
 :where(
     .u-header__logo,
     .u-header__account,
-    .u-link,
+    .u-hero__more .u-link,
+    .u-board__head .u-link,
+    .colorfill-siblings__top .u-link,
     .u-crumbs a,
     .u-details__doc-body li > a,
     .trade-actions__quiet,
@@ -2382,7 +2420,9 @@ html body .u-footer__heading {
 
 .u-header__logo,
 .u-header__account,
-.u-link,
+.u-hero__more .u-link,
+.u-board__head .u-link,
+.colorfill-siblings__top .u-link,
 .u-crumbs a,
 .u-details__doc-body li > a,
 .trade-actions__quiet,

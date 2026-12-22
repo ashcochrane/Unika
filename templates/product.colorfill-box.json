@@ -62,7 +62,7 @@
         "collapsible-row-3": {
           "type": "collapsible_tab",
           "settings": {
-            "heading": "Technical Documents",
+            "heading": "Technical documents",
             "icon": "clipboard",
             "content": "<ul><li><a href=\"https://cdn.shopify.com/s/files/1/0563/9346/5953/files/NZ_Unika_ColorFill_FS.pdf\" target=\"_blank\" title=\"ColorFill Tube Feature Sheet\">ColorFill Tube Feature Sheet</a></li><li><a href=\"https://cdn.shopify.com/s/files/1/0563/9346/5953/files/NZ_Unika_ColorFill_TechnicalSheet.pdf\" target=\"_blank\" title=\"ColorFill Tube Technical Sheet\">ColorFill Tube Technical Sheet</a></li></ul>",
             "page": ""
@@ -81,7 +81,7 @@
         "collapsible-row-1": {
           "type": "collapsible_tab",
           "settings": {
-            "heading": "Shipping & Returns",
+            "heading": "Shipping and returns",
             "icon": "truck",
             "content": "<p>Will be calculated upon checkout</p>",
             "page": ""

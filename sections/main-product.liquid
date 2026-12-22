@@ -203,6 +203,11 @@
             # The description, documents and colour row render below the two
             # columns; the quantity stepper renders inside the buy bar.
             assign u_details = ''
+            # How-to content is the product description. Without it the details
+            # are documents only: headed "Technical documents", and unika.css hides
+            # the "Technical documents" subheading that would repeat it.
+            assign u_details_title = 'Technical documents'
+            assign u_details_class = 'u-details--docs-only'
             assign u_colour_row = ''
             assign u_quantity = ''
             assign u_buy_rendered = false
@@ -356,6 +361,8 @@
                 </p>
               {%- when 'description' -%}
                 {%- if product.description != blank -%}
+                  {%- assign u_details_title = 'How to use and technical documents' -%}
+                  {%- assign u_details_class = '' -%}
                   {%- capture u_block -%}
                     <div class="u-details__description product__description rte" {{ block.shopify_attributes }}>
                       {{ product.description }}
@@ -377,10 +384,11 @@
               {%- when 'custom_liquid' -%}
                 {{ block.settings.custom_liquid }}
               {%- when 'collapsible_tab' -%}
+                {%- assign u_doc_title = block.settings.heading | default: block.settings.page.title | strip -%}
                 {%- capture u_block -%}
                   <div class="u-details__doc" {{ block.shopify_attributes }}>
-                    <h3 class="u-details__doc-heading">
-                      {{ block.settings.heading | default: block.settings.page.title | escape }}
+                    <h3 class="u-details__doc-heading" data-u-title="{{ u_doc_title | handleize }}">
+                      {{- u_doc_title | escape -}}
                     </h3>
                     <div class="u-details__doc-body rte">
                       {{ block.settings.content }}
@@ -859,8 +867,11 @@
     {%- endif -%}
 
     {%- if u_details != blank -%}
-      <section class="u-details quick-add-hidden" aria-labelledby="ProductDetails-{{ section.id }}">
-        <h2 class="u-details__heading" id="ProductDetails-{{ section.id }}">How to use and technical documents</h2>
+      <section
+        class="u-details {{ u_details_class }} quick-add-hidden"
+        aria-labelledby="ProductDetails-{{ section.id }}"
+      >
+        <h2 class="u-details__heading" id="ProductDetails-{{ section.id }}">{{ u_details_title }}</h2>
         <div class="u-details__columns">
           {{ u_details }}
         </div>

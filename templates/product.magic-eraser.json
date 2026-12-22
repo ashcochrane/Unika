@@ -59,7 +59,7 @@
         "collapsible-row-3": {
           "type": "collapsible_tab",
           "settings": {
-            "heading": "Technical Documents",
+            "heading": "Technical documents",
             "icon": "clipboard",
             "content": "<ul><li><a href=\"https://cdn.shopify.com/s/files/1/0563/9346/5953/files/EasiBolt-FeatureSheet.pdf\" target=\"_blank\" title=\"https://cdn.shopify.com/s/files/1/0563/9346/5953/files/EasiBolt-FeatureSheet.pdf\">EasiBolt Feature Sheet</a></li></ul>",
             "page": ""
@@ -68,7 +68,7 @@
         "collapsible-row-1": {
           "type": "collapsible_tab",
           "settings": {
-            "heading": "Shipping & Returns",
+            "heading": "Shipping and returns",
             "icon": "truck",
             "content": "<p>Will be calculated upon checkout</p>",
             "page": ""

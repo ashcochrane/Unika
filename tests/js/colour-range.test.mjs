@@ -181,3 +181,43 @@ test('cart quantities add up lines of the same variant', () => {
   );
   assert.deepEqual(plain(cartQuantities(null)), {});
 });
+
+test('enqueue: a throwing add is recovered and the next add still runs', async () => {
+  const { enqueue } = sandbox.module.exports;
+  const order = [];
+  let queue = Promise.resolve();
+  queue = enqueue(
+    queue,
+    () => {
+      order.push('first');
+      throw new Error('result handler broke');
+    },
+    (error) => order.push('recovered: ' + error.message),
+  );
+  queue = enqueue(
+    queue,
+    () => order.push('second'),
+    () => order.push('unexpected'),
+  );
+  await queue;
+  assert.deepEqual(order, ['first', 'recovered: result handler broke', 'second']);
+});
+
+test('enqueue: a throwing recover does not stall the queue', async () => {
+  const { enqueue } = sandbox.module.exports;
+  const order = [];
+  let queue = enqueue(
+    Promise.resolve(),
+    () => Promise.reject(new Error('network')),
+    () => {
+      throw new Error('render broke');
+    },
+  );
+  queue = enqueue(
+    queue,
+    () => order.push('next'),
+    () => {},
+  );
+  await queue;
+  assert.deepEqual(order, ['next']);
+});
