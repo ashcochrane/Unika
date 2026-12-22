@@ -1,0 +1,38 @@
+{% comment %}
+  A product card's pack sizes: the Pack or Quantity option's values, else the
+  last option's when it has several. "Packs of 1 or 6", "Single, Outer of 9 or
+  Outer of 10", "1 Set or 15 Sets". Nothing for a single-variant product.
+
+  Accepts:
+  - product: {Product}
+
+  Usage:
+  {% render 'card-pack-sizes', product: card_product %}
+{% endcomment %}
+
+{%- liquid
+  assign pack_option = null
+  assign pack_is_quantity = false
+  for option in product.options_with_values
+    assign option_name = option.name | downcase
+    if option_name == 'pack' or option_name == 'quantity'
+      assign pack_option = option
+      if option_name == 'quantity'
+        assign pack_is_quantity = true
+      endif
+    endif
+  endfor
+  if pack_option == null and product.has_only_default_variant == false
+    assign pack_option = product.options_with_values | last
+  endif
+-%}
+{%- if pack_option != null and pack_option.values.size > 1 -%}
+  {%- assign pack_names = pack_option.values | map: 'name' -%}
+  <p class="u-card__packs">
+    {%- if pack_is_quantity %}Packs of {% endif -%}
+    {%- for pack_name in pack_names -%}
+      {%- if forloop.last %} or {% elsif forloop.first == false %}, {% endif -%}
+      {{- pack_name | escape -}}
+    {%- endfor -%}
+  </p>
+{%- endif -%}

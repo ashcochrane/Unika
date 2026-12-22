@@ -1,0 +1,13 @@
+{
+  "sections": {
+    "main": {
+      "type": "colour-range",
+      "settings": {
+        "line": "colorfill",
+        "show_format_switch": true,
+        "description": "Colour-matched joint sealant and laminate repair, as a 25 g tube or a boxed kit with solvent and spatula."
+      }
+    }
+  },
+  "order": ["main"]
+}

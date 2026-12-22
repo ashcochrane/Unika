@@ -1,0 +1,13 @@
+{
+  "sections": {
+    "main": {
+      "type": "colour-range",
+      "settings": {
+        "line": "topseal",
+        "show_format_switch": false,
+        "description": "Colour-matched adhesive and sealant for worktops, upstands, splashbacks and wall panels, in 290 ml cartridges."
+      }
+    }
+  },
+  "order": ["main"]
+}

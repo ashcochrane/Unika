@@ -1,3 +1,8 @@
+{% comment %}
+  The collection's product tags as outlined pills (.u-pill in assets/unika.css).
+  Each links to the collection filtered by that tag; the active tag is filled Ink.
+{% endcomment %}
+
 {%- style -%}
   .section-{{ section.id }}-padding {
     padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
@@ -10,47 +15,38 @@
       padding-bottom: {{ section.settings.padding_bottom }}px;
     }
   }
-
-  .collection-tag-filter-wrapper {
-    display: flex;
-    justify-content: left;
-    align-items: center;
-    width: 100%;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .button {
-    font-weight: bold;
-    font-size: 14px; /* Adjust the font size here */
-    --border-offset: unset;
-    --border-opacity: unset;
-  }
-
-  .button:hover {
-    background-color: black;
-  }
 {%- endstyle -%}
 
-{%- assign unique_tags = '' | split: '' -%}
 {%- assign all_tags = '' | split: '' -%}
 {%- for product in collection.all_products -%}
   {%- assign all_tags = all_tags | concat: product.tags -%}
 {%- endfor %}
 {%- assign unique_tags = all_tags | uniq -%}
 
+{%- liquid
+  assign active_tags = '' | split: ''
+  for filter in collection.filters
+    if filter.param_name == 'filter.p.tag'
+      assign active_tags = filter.active_values | map: 'value'
+    endif
+  endfor
+-%}
+
 {%- if unique_tags.size > 1 -%}
-  <div class="section-{{ section.id }}-padding gradient color-{{ section.settings.color_scheme }}">
-    <div class="collection-tag-filter-wrapper page-width">
+  <div class="section-{{ section.id }}-padding u-tag-filter">
+    <nav class="page-width u-tag-filter__list" aria-label="Filter by tag">
       {% for tag in unique_tags %}
         <a
-          href="{{ collection.url }}?filter.p.tag={{ tag }}"
-          class="button button--primary"
+          href="{{ collection.url }}?filter.p.tag={{ tag | url_encode }}"
+          class="u-pill"
+          {% if active_tags contains tag %}
+            aria-current="true"
+          {% endif %}
         >
-          {{- tag | upcase -}}
+          {{- tag | escape -}}
         </a>
       {% endfor %}
-    </div>
+    </nav>
   </div>
 {%- endif -%}
 
