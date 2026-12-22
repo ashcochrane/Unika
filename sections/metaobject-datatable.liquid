@@ -82,7 +82,7 @@
             {% for metaobject in metaobjects %}
               <tr>
                 <td>
-                  {{ metaobject.range.value }}
+                  {{ metaobject.range.value | escape }}
                 </td>
                 {% comment %}
                   <td class="hide-on-mobile">
@@ -93,11 +93,11 @@
                   </td>
                 {% endcomment %}
                 <td>
-                  {{ metaobject.name.value }}
+                  {{ metaobject.name.value | escape }}
                 </td>
                 {% if metaobject.reference %}
                   {% assign referenced_metaobject = metaobject.reference.value %}
-                  <td>{{ referenced_metaobject.colorfill_code }}</td>
+                  <td>{{ referenced_metaobject.colorfill_code | escape }}</td>
                   <td class="colour-matcher-order-col">
                     {%- assign cf_code = referenced_metaobject.colorfill_code | strip | upcase -%}
                     {%- if cf_code != blank -%}
@@ -111,21 +111,30 @@
                       </button>
                     {%- endif -%}
                   </td>
-                  <td
-                    class="hide-on-mobile"
-                    data-hex="{{ referenced_metaobject.colorfill_hex | strip }}"
-                    style="background-color: {{ referenced_metaobject.colorfill_hex | strip }}"
-                  />
+                  {%- assign cf_hex = referenced_metaobject.colorfill_hex | strip -%}
+                  <td class="hide-on-mobile u-matcher-chip-cell" data-hex="{{ cf_hex | escape }}">
+                    {%- if cf_hex != blank -%}
+                      {%- assign cf_label = 'ColorFill ' | append: cf_code -%}
+                      <span class="u-matcher-chip">
+                        {%- render 'colour-chip', hex: cf_hex, label: cf_label, ring: false -%}
+                      </span>
+                    {%- endif -%}
+                  </td>
                   {% if referenced_metaobject.colorfill_in_stock %}
                     <td class="colour-matcher-tick">&#10004;</td>
                   {% else %}
                     <td />
                   {% endif %}
-                  <td>{{ referenced_metaobject.topseal_code }}</td>
-                  <td
-                    class="hide-on-mobile"
-                    style="background-color: {{ referenced_metaobject.topseal_hex | strip }}"
-                  />
+                  <td>{{ referenced_metaobject.topseal_code | escape }}</td>
+                  {%- assign ts_hex = referenced_metaobject.topseal_hex | strip -%}
+                  <td class="hide-on-mobile u-matcher-chip-cell">
+                    {%- if ts_hex != blank -%}
+                      {%- assign ts_label = 'TopSeal ' | append: referenced_metaobject.topseal_code -%}
+                      <span class="u-matcher-chip">
+                        {%- render 'colour-chip', hex: ts_hex, label: ts_label, ring: false -%}
+                      </span>
+                    {%- endif -%}
+                  </td>
                   {% if referenced_metaobject.topseal_in_stock %}
                     <td class="colour-matcher-tick">&#10004;</td>
                   {% else %}
@@ -142,7 +151,17 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', function () {
-      $('#colour-matcher-table').DataTable();
+      if (!document.getElementById('colour-matcher-table')) return;
+      // The home page's no-JS matcher form lands here as ?q=<laminate>; start from that search.
+      var query = new URLSearchParams(window.location.search).get('q') || '';
+      var table = $('#colour-matcher-table').DataTable({ search: { search: query.trim() } });
+      table
+        .table()
+        .container()
+        .querySelectorAll('.dt-search input')
+        .forEach(function (input) {
+          input.classList.add('u-input');
+        });
     });
   </script>
 {% endpaginate %}

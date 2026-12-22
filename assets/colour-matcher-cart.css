@@ -1,5 +1,6 @@
-/* Colour Matcher — order column.
-   Colours come from Dawn's scheme properties so the table stays recolourable. */
+/* Colour Matcher — order column, colour chips and the DataTables controls.
+   Colours come from the tokens in unika.css. The Add buttons' red look is in
+   unika.css because the home page matcher uses them too. */
 
 .colour-matcher-order-col {
   white-space: nowrap;
@@ -8,28 +9,13 @@
 
 .colour-matcher-add {
   font: inherit;
-  font-size: 1.3rem;
+  font-size: 1.5rem;
   line-height: 1;
-  padding: 0.6rem 1.4rem;
   cursor: pointer;
-  color: rgb(var(--color-foreground));
-  background-color: rgb(var(--color-background));
-  border: 0.1rem solid rgba(var(--color-foreground), 0.35);
-  transition: border-color 0.12s ease, background-color 0.12s ease;
-}
-
-.colour-matcher-add:hover:not(:disabled) {
-  border-color: rgb(var(--color-foreground));
 }
 
 .colour-matcher-add:disabled {
   cursor: default;
-}
-
-.colour-matcher-add[data-state='success'] {
-  border-color: #e1251b;
-  box-shadow: inset 0 -0.2rem 0 #e1251b;
-  font-weight: 600;
 }
 
 .colour-matcher-add[data-state='error'] {
@@ -40,14 +26,88 @@
   opacity: 0.7;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .colour-matcher-add {
-    transition: none;
-  }
-}
-
 .colour-matcher-add[data-state='unstocked'] {
   opacity: 0.45;
   border-style: dashed;
   cursor: default;
+}
+
+/* Hex cells show the shared laminate chip. */
+.u-matcher-chip-cell {
+  vertical-align: middle;
+}
+
+.u-matcher-chip {
+  display: block;
+  width: 30px;
+}
+
+/* Search field: the shared input. DataTables' own rule is more specific, so
+   repeat the u-input values here. */
+div.dt-container .dt-search input.u-input {
+  width: min(320px, 100%);
+  min-height: 48px;
+  margin-left: 0;
+  padding: 0 14px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background: var(--u-ground);
+  color: var(--u-ink);
+  font-size: 1.7rem;
+}
+
+div.dt-container .dt-search input.u-input:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+div.dt-container .dt-length select.dt-input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background: var(--u-ground);
+  color: var(--u-ink);
+}
+
+#colour-matcher-table {
+  font-variant-numeric: tabular-nums;
+}
+
+#colour-matcher-table thead th {
+  border-bottom: 2px solid var(--u-ink);
+  font-weight: 700;
+  text-align: left;
+}
+
+#colour-matcher-table tbody td {
+  border-top: 1px solid var(--u-rule);
+}
+
+.colour-matcher-tick {
+  color: var(--u-green);
+}
+
+/* Phone: the table keeps its columns and scrolls sideways inside the page,
+   instead of widening the whole page. */
+.colour-matcher-wrapper .dt-container {
+  min-width: 0;
+  width: 100%;
+}
+
+.colour-matcher-wrapper div.dt-container div.dt-layout-row.dt-layout-table div.dt-layout-cell {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@media screen and (max-width: 749px) {
+  #colour-matcher-table {
+    font-size: 1.5rem;
+  }
+
+  html body #colour-matcher-table .colour-matcher-add {
+    padding: 0 10px;
+  }
 }

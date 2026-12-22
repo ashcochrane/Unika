@@ -158,23 +158,4 @@
     // With the laminates loaded the results are already on the page.
     if (rows) event.preventDefault();
   });
-
-  // Keep the header's cart count in step after an Add.
-  document.addEventListener('colour-matcher:added', function () {
-    var bubble = document.getElementById('cart-icon-bubble');
-    if (!bubble) return;
-    var base = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-    fetch(base + '?sections=cart-icon-bubble')
-      .then(function (response) {
-        return response.json();
-      })
-      .then(function (sections) {
-        var html = sections && sections['cart-icon-bubble'];
-        if (!html) return;
-        var doc = new DOMParser().parseFromString(html, 'text/html');
-        var fresh = doc.querySelector('.shopify-section');
-        if (fresh) bubble.innerHTML = fresh.innerHTML;
-      })
-      .catch(function () {});
-  });
 })();

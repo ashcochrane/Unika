@@ -12,7 +12,7 @@
     "main": {
       "type": "main-search",
       "custom_css": [
-        ".center {text-transform: uppercase; font-weight: bold;}"
+        ".center {font-weight: bold;}"
       ],
       "settings": {
         "columns_desktop": 4,

@@ -7,7 +7,6 @@
    --------------------------------------------------------------- */
 
 .trade-bar {
-  --trade-red: #e1251b;
   border-bottom: 0.1rem solid rgba(var(--color-foreground), 0.12);
   background-color: rgba(var(--color-foreground), 0.03);
   font-size: 1.3rem;
@@ -35,11 +34,9 @@
 
 .trade-bar__label {
   padding-right: 0.8rem;
-  border-right: 0.2rem solid var(--trade-red);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  border-right: 0.2rem solid var(--u-red);
   font-size: 1.1rem;
-  color: rgba(var(--color-foreground), 0.6);
+  color: var(--u-muted-2);
 }
 
 .trade-bar__company {
@@ -48,11 +45,11 @@
 }
 
 .trade-bar__location {
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
 }
 
 .trade-bar__links a {
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
   text-decoration: none;
 }
 
@@ -73,7 +70,7 @@
   list-style: none;
   padding: 0.2rem 0.8rem;
   border: 0.1rem solid rgba(var(--color-foreground), 0.25);
-  color: rgba(var(--color-foreground), 0.85);
+  color: var(--u-muted-2);
 }
 
 .trade-bar__summary::-webkit-details-marker {
@@ -132,8 +129,7 @@
    --------------------------------------------------------------- */
 
 .trade {
-  --trade-rule: rgba(var(--color-foreground), 0.14);
-  --trade-red: #e1251b;
+  --trade-rule: var(--u-rule);
 }
 
 /* Swatch band ---------------------------------------------------- */
@@ -172,7 +168,6 @@
 
 .trade-lede__title {
   margin: 0;
-  text-transform: uppercase;
   letter-spacing: -0.01em;
   line-height: 1.02;
   font-size: clamp(3.4rem, 7vw, 6.8rem);
@@ -184,7 +179,7 @@
   max-width: 46ch;
   font-size: 1.7rem;
   line-height: 1.55;
-  color: rgba(var(--color-foreground), 0.82);
+  color: var(--u-muted-2);
 }
 
 .trade-lede__intro > :first-child {
@@ -196,11 +191,11 @@
 .trade-facts {
   margin: 4.8rem 0 0;
   padding-top: 1.6rem;
-  border-top: 0.2rem solid var(--trade-red);
+  border-top: 0.2rem solid var(--u-red);
   max-width: 62ch;
   font-size: 1.5rem;
   line-height: 1.5;
-  color: rgba(var(--color-foreground), 0.72);
+  color: var(--u-muted-2);
 }
 
 /* Trading terms — the numbers a fabricator decides on, set as a
@@ -246,9 +241,7 @@
 .trade-terms__label {
   margin: 0 0 0.4rem;
   font-size: 1.2rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(var(--color-foreground), 0.55);
+  color: var(--u-muted-2);
 }
 
 .trade-terms__value {
@@ -290,7 +283,7 @@
 .trade-spec__detail {
   margin: 0;
   max-width: 60ch;
-  color: rgba(var(--color-foreground), 0.78);
+  color: var(--u-muted-2);
   line-height: 1.55;
 }
 
@@ -312,7 +305,7 @@
 }
 
 .trade-actions__quiet {
-  color: rgba(var(--color-foreground), 0.75);
+  color: var(--u-muted-2);
   text-underline-offset: 0.3rem;
 }
 
@@ -334,12 +327,11 @@
   justify-content: space-between;
   gap: 2rem;
   padding-bottom: 2.4rem;
-  border-bottom: 0.2rem solid var(--trade-red);
+  border-bottom: 0.2rem solid var(--u-red);
 }
 
 .trade-desk__title {
   margin: 0 0 0.6rem;
-  text-transform: uppercase;
   letter-spacing: -0.01em;
   line-height: 1.05;
   font-size: clamp(2.6rem, 4vw, 4rem);
@@ -348,7 +340,7 @@
 .trade-desk__meta {
   margin: 0;
   font-size: 1.4rem;
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
 }
 
 .trade-desk__actions {
@@ -360,7 +352,7 @@
 .trade-desk__flag {
   margin: 2.4rem 0 0;
   padding: 1.4rem 1.8rem;
-  border-left: 0.3rem solid var(--trade-red);
+  border-left: 0.3rem solid var(--u-red);
   background-color: rgba(var(--color-foreground), 0.04);
   font-size: 1.5rem;
 }
@@ -372,7 +364,7 @@
 .trade-desk__again {
   margin: 2.4rem 0 0;
   font-size: 1.5rem;
-  color: rgba(var(--color-foreground), 0.75);
+  color: var(--u-muted-2);
 }
 
 .trade-desk__again a {
@@ -398,15 +390,13 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(var(--color-foreground), 0.65);
+  color: var(--u-muted-2);
 }
 
 .trade-desk__empty {
   margin-top: 3.2rem;
   max-width: 52ch;
-  color: rgba(var(--color-foreground), 0.75);
+  color: var(--u-muted-2);
 }
 
 /* Recent orders table */
@@ -422,9 +412,7 @@
   text-align: left;
   font-size: 1.2rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(var(--color-foreground), 0.55);
+  color: var(--u-muted-2);
   border-bottom: 0.1rem solid var(--trade-rule);
 }
 
@@ -439,13 +427,13 @@
 
 .trade-orders__due {
   font-weight: 600;
-  color: var(--trade-red);
+  color: var(--u-red);
 }
 
 /* Cancelled is a closed matter, not something to chase. */
 
 .trade-orders__void {
-  color: rgba(var(--color-foreground), 0.5);
+  color: var(--u-muted-2);
 }
 
 @media screen and (max-width: 749px) {
@@ -481,7 +469,7 @@
 
   .trade-orders td::before {
     content: attr(data-label) ': ';
-    color: rgba(var(--color-foreground), 0.55);
+    color: var(--u-muted-2);
   }
 
   .trade-orders td[data-label='Order']::before,
@@ -507,7 +495,6 @@
 
 .trade-apply__title {
   margin: 0 0 1.6rem;
-  text-transform: uppercase;
   letter-spacing: -0.01em;
   line-height: 1.05;
   font-size: clamp(3rem, 5.5vw, 5.2rem);
@@ -519,7 +506,7 @@
   max-width: 54ch;
   font-size: 1.7rem;
   line-height: 1.55;
-  color: rgba(var(--color-foreground), 0.82);
+  color: var(--u-muted-2);
 }
 
 .trade-apply__intro > :first-child {
@@ -535,7 +522,7 @@
   margin: 0 0 1.6rem;
   font-size: 1.5rem;
   font-weight: 600;
-  color: rgba(var(--color-foreground), 0.66);
+  color: var(--u-muted-2);
 }
 
 .trade-apply__fields {
@@ -559,7 +546,7 @@
 
 .trade-apply__field-stacked .form__label {
   font-size: 1.4rem;
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
 }
 
 /* The form already opens on a red rule; the first group does not need a second. */
@@ -575,25 +562,25 @@
   align-items: center;
   gap: 1.2rem 2rem;
   padding-top: 2.8rem;
-  border-top: 0.2rem solid var(--trade-red);
+  border-top: 0.2rem solid var(--u-red);
 }
 
 .trade-apply__reassurance {
   margin: 0;
   font-size: 1.4rem;
-  color: rgba(var(--color-foreground), 0.68);
+  color: var(--u-muted-2);
 }
 
 .trade-apply__errors {
   margin-bottom: 2.4rem;
   padding: 1.4rem 1.8rem;
-  border-left: 0.3rem solid var(--trade-red);
+  border-left: 0.3rem solid var(--u-red);
   background-color: rgba(var(--color-foreground), 0.04);
 }
 
 .trade-apply__result {
   padding: 3.2rem 0;
-  border-top: 0.2rem solid var(--trade-red);
+  border-top: 0.2rem solid var(--u-red);
 }
 
 .trade-apply__result-title {
@@ -605,13 +592,13 @@
 
 .trade-apply__form {
   padding-top: 2.8rem;
-  border-top: 0.2rem solid var(--trade-red);
+  border-top: 0.2rem solid var(--u-red);
 }
 
 .trade-apply__empty {
   padding: 2.4rem;
   border: 0.1rem dashed rgba(var(--color-foreground), 0.35);
-  color: rgba(var(--color-foreground), 0.75);
+  color: var(--u-muted-2);
   max-width: 60ch;
 }
 

@@ -24,7 +24,7 @@
         "heading_43fxjn": {
           "type": "heading",
           "settings": {
-            "heading": "<strong>ABOUT COLORFILL</strong>",
+            "heading": "<strong>About ColorFill</strong>",
             "heading_size": "h1"
           }
         }
@@ -47,7 +47,7 @@
         "heading_TLXD6h": {
           "type": "heading",
           "settings": {
-            "heading": "<strong>THE ORIGINAL LAMINATE WORKTOP JOINT SEALANT AND REPAIRER</strong>",
+            "heading": "<strong>The original laminate worktop joint sealant and repairer</strong>",
             "heading_size": "h2"
           }
         },
@@ -85,7 +85,7 @@
         "heading_BMKzBD": {
           "type": "heading",
           "settings": {
-            "heading": "<strong>WATERPROOF WORKTOP JOIN SEALANT</strong>",
+            "heading": "<strong>Waterproof worktop join sealant</strong>",
             "heading_size": "h2"
           }
         },
@@ -116,7 +116,7 @@
           "type": "column",
           "settings": {
             "video_id": "",
-            "title": "<strong>NO MORE BLOWN JOINTS</strong>",
+            "title": "<strong>No more blown joints</strong>",
             "text": "<p>Water-based Worktop Sealants, when dried out and immersed in water, pick up moisture. This causes the swelling of the cured polymer structure. These sealants will allow moisture to migrate into the worktop joint and diffuse into the chipboard core resulting in the opening of the joint and potential swelling of the core.</p>",
             "link_label": "",
             "link": ""
@@ -126,7 +126,7 @@
           "type": "column",
           "settings": {
             "video_id": "",
-            "title": "<strong>LARGE COLOUR RANGE</strong>",
+            "title": "<strong>Large colour range</strong>",
             "text": "<p>ColorFill has the widest colour range of all Worktop Joint Sealants – 449 Colours to be exact and this number is increasing all the time as new laminate decors hit the market.</p><p></p><p>You can view the ColorFill range available in New Zealand and the Laminates they match in our <a href=\"/pages/colour-matcher\" target=\"_blank\" title=\"Colour Matcher\">Colour-Matcher</a></p>",
             "link_label": "",
             "link": ""
@@ -136,7 +136,7 @@
           "type": "column",
           "settings": {
             "video_id": "",
-            "title": "<strong>COLORFILL GAURANTEE</strong>",
+            "title": "<strong>ColorFill guarantee</strong>",
             "text": "<p>ColorFill can guarantee that when used correctly there will be no joint ingress this means there will be no snagging for the fitter and 100% customer satisfaction.</p><p>With such high performance, a wide colour range and a 100% customer satisfaction guarantee, why choose anything else?</p>",
             "link_label": "",
             "link": ""
@@ -169,7 +169,7 @@
       "type": "video",
       "disabled": true,
       "settings": {
-        "heading": "<strong>INSTRUCTIONAL VIDEO</strong>",
+        "heading": "<strong>Instructional video</strong>",
         "heading_size": "h2",
         "enable_video_looping": false,
         "video_url": "https://player.vimeo.com/video/251807556?dnt=1&app_id=122963",
@@ -186,7 +186,7 @@
         "heading_6XKqGq": {
           "type": "heading",
           "settings": {
-            "heading": "<strong>DIRECTIONS FOR USE: WORKTOP JOINTS</strong>",
+            "heading": "<strong>Directions for use: worktop joints</strong>",
             "heading_size": "h2"
           }
         },
@@ -219,7 +219,7 @@
           "settings": {
             "image": "shopify://shop_images/worktop-colorfill-step-one.jpg",
             "video_id": "",
-            "title": "<strong>STEP 1</strong>",
+            "title": "<strong>Step 1</strong>",
             "text": "<p>Use 1 tube of ColorFill per joint. Apply a thick bead of ColorFill <br/>around the leading edge of the joint to both the bottom and top of the <br/>exposed core taking care to ensure adequate sealant around the front and<br/> back edges and bolt slots.</p>",
             "link_label": "",
             "link": ""
@@ -230,7 +230,7 @@
           "settings": {
             "image": "shopify://shop_images/worktop-colorfill-step-2.jpg",
             "video_id": "",
-            "title": "<strong>STEP 2</strong>",
+            "title": "<strong>Step 2</strong>",
             "text": "<p>Quickly close the joint and allow excess sealant to squeeze out of the <br/>joint, align the two sides and tighten the bolts fully. Do not <br/>overstress joints. It is important that the joint is closed quickly as <br/>the sealant will start to set immediately.</p>",
             "link_label": "",
             "link": ""
@@ -241,7 +241,7 @@
           "settings": {
             "image": "shopify://shop_images/worktop-colorfill-step-3.jpg",
             "video_id": "",
-            "title": "<strong>STEP 3</strong>",
+            "title": "<strong>Step 3</strong>",
             "text": "<p>The excess sealant should be removed with a spatula which should be <br/>drawn towards the front edge from the back of the worktop applying <br/>pressure down and into the joint thus ensuring there are no air holes <br/>along the top of the joint.</p>",
             "link_label": "",
             "link": ""
@@ -275,7 +275,7 @@
       "type": "video",
       "name": "t:sections.video.presets.name",
       "settings": {
-        "heading": "<strong>INSTRUCTIONAL VIDEO</strong>",
+        "heading": "<strong>Instructional video</strong>",
         "heading_size": "h2",
         "enable_video_looping": false,
         "video_url": "https://player.vimeo.com/video/251807556?dnt=1&app_id=122963",
@@ -293,7 +293,7 @@
         "heading_AFdtpq": {
           "type": "heading",
           "settings": {
-            "heading": "<strong>DIRECTIONS FOR USE: LAMINATE REPAIR</strong>",
+            "heading": "<strong>Directions for use: laminate repair</strong>",
             "heading_size": "h2"
           }
         },
@@ -322,7 +322,7 @@
       "type": "video",
       "name": "t:sections.video.presets.name",
       "settings": {
-        "heading": "<strong>INSTRUCTIONAL VIDEO</strong>",
+        "heading": "<strong>Instructional video</strong>",
         "heading_size": "h2",
         "enable_video_looping": false,
         "video_url": "https://player.vimeo.com/video/53317994?autoplay=1&amp;dnt=1&app_id=122963",

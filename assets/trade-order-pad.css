@@ -7,11 +7,11 @@
 
    The one chromatic element is the colour chip, taken from the same
    laminate metaobjects as the Colour Matcher — a real ColorFill colour
-   beside its code. Everything else is hairlines and the trade red.
+   beside its code. Everything else is hairlines and the Unika red.
    --------------------------------------------------------------- */
 
 .order-pad {
-  --pad-rule: rgba(var(--color-foreground), 0.14);
+  --pad-rule: var(--u-rule);
 }
 
 /* Head ----------------------------------------------------------- */
@@ -21,7 +21,7 @@
   gap: 2.4rem;
   align-items: end;
   padding-bottom: 2.4rem;
-  border-bottom: 0.2rem solid var(--trade-red);
+  border-bottom: 0.2rem solid var(--u-red);
 }
 
 @media screen and (min-width: 990px) {
@@ -33,7 +33,6 @@
 
 .order-pad__title {
   margin: 0;
-  text-transform: uppercase;
   letter-spacing: -0.01em;
   line-height: 1.05;
   font-size: clamp(2.8rem, 5vw, 4.4rem);
@@ -44,7 +43,7 @@
   max-width: 54ch;
   font-size: 1.6rem;
   line-height: 1.5;
-  color: rgba(var(--color-foreground), 0.78);
+  color: var(--u-muted-2);
 }
 
 .order-pad__intro > :first-child {
@@ -59,25 +58,26 @@
   display: block;
   margin-bottom: 0.6rem;
   font-size: 1.3rem;
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
 }
 
 .order-pad__find-input {
   width: 100%;
-  padding: 1rem 1.2rem;
-  border: 0.1rem solid rgba(var(--color-foreground), 0.3);
-  border-radius: var(--inputs-radius);
-  background-color: rgb(var(--color-background));
-  color: rgb(var(--color-foreground));
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background-color: var(--u-ground);
+  color: var(--u-ink);
   font-family: var(--font-body-family);
-  font-size: 1.6rem;
+  font-size: 1.7rem;
 }
 
 .order-pad__count {
   margin: 0.6rem 0 0;
   min-height: 1.8rem;
   font-size: 1.3rem;
-  color: rgba(var(--color-foreground), 0.6);
+  color: var(--u-muted-2);
 }
 
 /* Saved lists ---------------------------------------------------- */
@@ -90,9 +90,7 @@
   margin: 0 0 1rem;
   font-size: 1.2rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(var(--color-foreground), 0.6);
+  color: var(--u-muted-2);
 }
 
 .order-pad__list-chips {
@@ -128,11 +126,11 @@
 .order-pad__chip-drop {
   padding-inline: 0.8rem;
   border-left: 0.1rem solid rgba(var(--color-foreground), 0.18);
-  color: rgba(var(--color-foreground), 0.55);
+  color: var(--u-muted-2);
 }
 
 .order-pad__chip-drop:hover {
-  color: var(--trade-red);
+  color: var(--u-ink);
 }
 
 /* Table ---------------------------------------------------------- */
@@ -152,18 +150,14 @@
 .order-pad__table thead th {
   padding: 0 1.6rem 1rem 0;
   font-size: 1.2rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(var(--color-foreground), 0.55);
+  color: var(--u-muted-2);
   border-bottom: 0.1rem solid var(--pad-rule);
 }
 
 .order-pad__group-head th {
   padding: 2.4rem 0 0.8rem;
   font-size: 1.3rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
 }
 
 .order-pad__group-head a {
@@ -183,7 +177,7 @@
 }
 
 .order-pad__row--out td {
-  color: rgba(var(--color-foreground), 0.45);
+  color: var(--u-muted-2);
 }
 
 .order-pad__col-item {
@@ -203,7 +197,7 @@
 
 .order-pad__col-code {
   font-size: 1.3rem;
-  color: rgba(var(--color-foreground), 0.65);
+  color: var(--u-muted-2);
   white-space: nowrap;
 }
 
@@ -224,25 +218,32 @@
 .order-pad__rule {
   display: block;
   font-size: 1.2rem;
-  color: rgba(var(--color-foreground), 0.55);
+  color: var(--u-muted-2);
 }
 
 .order-pad__qty {
   width: 7rem;
+  min-height: 44px;
   padding: 0.6rem 0.8rem;
-  border: 0.1rem solid rgba(var(--color-foreground), 0.3);
-  border-radius: var(--inputs-radius);
-  background-color: rgb(var(--color-background));
-  color: rgb(var(--color-foreground));
+  border: 2px solid var(--u-rule);
+  border-radius: var(--u-radius-s);
+  background-color: var(--u-ground);
+  color: var(--u-ink);
   font-family: var(--font-body-family);
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .order-pad__qty.is-set {
-  border-color: rgb(var(--color-foreground));
-  border-width: 0.2rem;
+  border-color: var(--u-ink);
+}
+
+.order-pad__find-input:focus-visible,
+.order-pad__qty:focus-visible,
+.order-pad__save-input:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
 }
 
 .order-pad__unavailable {
@@ -254,7 +255,7 @@
 .order-pad__error {
   margin: 2.4rem 0 0;
   padding: 1.4rem 1.8rem;
-  border-left: 0.3rem solid var(--trade-red);
+  border-left: 0.3rem solid var(--u-red);
   background-color: rgba(var(--color-foreground), 0.04);
   max-width: 60ch;
 }
@@ -272,7 +273,7 @@
   gap: 1.2rem 2rem;
   margin-top: 2.4rem;
   padding: 1.6rem 0;
-  border-top: 0.2rem solid var(--trade-red);
+  border-top: 0.2rem solid var(--u-red);
   background-color: rgb(var(--color-background));
 }
 
@@ -285,7 +286,7 @@
 
 .order-pad__tally-lines {
   font-size: 1.4rem;
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
 }
 
 .order-pad__tally-total {
@@ -305,13 +306,14 @@
 
 .order-pad__save-input {
   width: 18rem;
-  padding: 0.6rem 1rem;
-  border: 0.1rem solid rgba(var(--color-foreground), 0.3);
-  border-radius: var(--inputs-radius);
-  background-color: rgb(var(--color-background));
-  color: rgb(var(--color-foreground));
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background-color: var(--u-ground);
+  color: var(--u-ink);
   font-family: var(--font-body-family);
-  font-size: 1.4rem;
+  font-size: 1.6rem;
 }
 
 .order-pad__actions {
@@ -324,7 +326,7 @@
   border: 0;
   background: none;
   padding: 0;
-  color: rgba(var(--color-foreground), 0.7);
+  color: var(--u-muted-2);
   font-family: inherit;
   font-size: 1.4rem;
   text-decoration: underline;
@@ -415,7 +417,7 @@
   .order-pad__col-code::before,
   .order-pad__col-total::before {
     content: attr(data-label) ': ';
-    color: rgba(var(--color-foreground), 0.55);
+    color: var(--u-muted-2);
   }
 
   .order-pad__save-input {

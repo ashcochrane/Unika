@@ -110,6 +110,30 @@
 
   markUnstocked();
 
+  // Keep the header's cart count in step after an Add, on any page with Add buttons.
+  function refreshCartCount() {
+    const bubble = document.getElementById('cart-icon-bubble');
+    if (!bubble) return;
+    const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    fetch(root + '?sections=cart-icon-bubble')
+      .then(function (response) {
+        if (!response.ok) throw new Error('cart-icon-bubble section returned ' + response.status);
+        return response.json();
+      })
+      .then(function (sections) {
+        const html = sections && sections['cart-icon-bubble'];
+        if (!html) return;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const fresh = doc.querySelector('.shopify-section');
+        if (fresh) bubble.innerHTML = fresh.innerHTML;
+      })
+      .catch(function (error) {
+        console.error('[colour-matcher] cart count refresh failed', error);
+      });
+  }
+
+  document.addEventListener('colour-matcher:added', refreshCartCount);
+
   // DataTables rebuilds rows on paging, search and sort, so re-mark after each draw.
   document.addEventListener('draw.dt', function () {
     markUnstocked();

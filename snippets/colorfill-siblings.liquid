@@ -62,14 +62,14 @@
             <a
               href="{{ sibling.url }}"
               class="colorfill-siblings__link"
-              aria-label="{{ sibling.title | escape }}{% if chip_code != blank %} {{ chip_code }}{% endif %}"
+              aria-label="{{ sibling.title | escape }}{% if chip_code != blank %} {{ chip_code | escape }}{% endif %}"
               {% if is_current %}
                 aria-current="true"
               {% endif %}
               data-colorfill-sibling
             >
               {% render 'colour-chip', hex: chip, label: '', ring: is_current %}
-              <span class="colorfill-siblings__code" aria-hidden="true">{{ chip_code }}</span>
+              <span class="colorfill-siblings__code" aria-hidden="true">{{ chip_code | escape }}</span>
             </a>
           </li>
         {%- endfor -%}

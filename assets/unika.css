@@ -144,22 +144,10 @@ html body :is(button, .button) {
   text-transform: none !important;
 }
 
-html
-  body
-  :is(
-    .uppercase,
-    .caption-with-letter-spacing,
-    th,
-    .unit-price,
-    .trade-bar__label,
-    .trade-lede__title,
-    .trade-terms__label,
-    .trade-desk__title,
-    .trade-desk__subtitle,
-    .trade-apply__title,
-    .order-pad__title,
-    .order-pad__lists-title
-  ) {
+/* Dawn's own table rules (.cart-items thead th and the like) outrank a bare th. */
+html body :is(.uppercase, .caption-with-letter-spacing, th, .unit-price),
+html body :is(.cart-items, .quick-order-list__table, .customer) thead th,
+html body .customer td::before {
   text-transform: none;
   letter-spacing: 0;
 }
@@ -211,6 +199,14 @@ html body .colour-matcher-add[data-state='success'] {
   border-color: var(--u-ink);
   background: var(--u-ink);
   box-shadow: none;
+}
+
+/* Red is for an Add that will work. Out of stock and Enquire read as plain outlines. */
+html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='success']) {
+  border-color: var(--u-rule);
+  background: var(--u-ground);
+  color: var(--u-muted);
+  opacity: 1;
 }
 
 /* Inputs */
@@ -727,20 +723,20 @@ html body .u-product-section .u-product__title {
     padding-bottom: var(--u-buy-bar-height, calc(84px + env(safe-area-inset-bottom)));
   }
 
-  .u-buy-bar .quantity {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar .quantity {
     height: 52px;
   }
 
-  .u-buy-bar .quantity__button {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar .quantity__button {
     width: 44px;
   }
 
-  .u-buy-bar .quantity__input {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar .quantity__input {
     width: 28px;
     font-size: 1.7rem;
   }
 
-  .u-buy-bar .product-form__buttons {
+  product-info.u-product-section:not([data-original-section]) .u-buy-bar .product-form__buttons {
     flex: 1 1 auto;
     min-width: 0;
   }
@@ -1129,4 +1125,152 @@ product-recommendations.related-products:not(:has(*)) {
   color: var(--u-ink);
   font-size: 1.5rem;
   font-weight: 600;
+}
+
+/* ---------- Cart (main-cart-items, main-cart-footer, cart-notification) ---------- */
+
+/* Line items read as a table: an Ink rule under the headings, hairlines between rows.
+   html body outranks component-cart-items.css, which loads after this file. */
+html body .cart-items thead th {
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--u-ink);
+  color: var(--u-muted);
+  font-size: 1.4rem;
+  font-weight: 700;
+  opacity: 1;
+}
+
+/* Rows carry their own hairlines; drop Dawn's second rule under the list. */
+html body .cart__items {
+  border-bottom: 0;
+}
+
+html body .cart-item__name {
+  color: var(--u-ink);
+  font-family: var(--font-heading-family);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+html body .cart-item__details > .caption-with-letter-spacing {
+  color: var(--u-muted-2);
+  font-size: 1.4rem;
+}
+
+html body .cart-item__image {
+  border-radius: var(--u-radius-m);
+  background: var(--u-surface);
+}
+
+html body .cart-item .price,
+html body .cart-item__price-wrapper,
+html body .cart-item__totals .price {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html body .cart-item .quantity {
+  min-height: 48px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+}
+
+html body .cart-item .quantity::before,
+html body .cart-item .quantity::after {
+  display: none;
+}
+
+html body .cart-item .quantity__button {
+  width: 44px;
+  color: var(--u-ink);
+}
+
+html body .cart-item .quantity__input {
+  font-weight: 700;
+  opacity: 1;
+}
+
+html body .cart-item cart-remove-button .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media screen and (min-width: 750px) {
+  html body .cart-items td {
+    padding-top: 24px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--u-rule);
+  }
+}
+
+@media screen and (max-width: 749px) {
+  html body .cart-items thead tr {
+    margin-bottom: 24px;
+    border-bottom: 2px solid var(--u-ink);
+  }
+
+  html body .cart-items thead th {
+    border-bottom: 0;
+  }
+
+  html body .cart-item {
+    margin-bottom: 0;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--u-rule);
+  }
+}
+
+/* Total, with its GST basis from price-tax-note, then the red checkout. */
+#main-cart-footer .totals__total {
+  font-weight: 700;
+}
+
+#main-cart-footer .totals__total-value {
+  font-size: 2.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.u-cart-tax-basis {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.u-cart-tax-basis .price__tax {
+  color: var(--u-muted);
+  font-size: 1.5rem;
+  letter-spacing: 0;
+}
+
+#main-cart-footer .tax-note {
+  color: var(--u-muted-2);
+  font-size: 1.4rem;
+}
+
+.cart__checkout-button {
+  min-height: 52px;
+  font-size: 1.7rem;
+}
+
+@media screen and (min-width: 750px) {
+  .u-cart-tax-basis {
+    text-align: right;
+  }
+}
+
+/* Added-to-cart notification: a panel with the shared radius and rule. */
+html body .cart-notification {
+  border-color: var(--u-rule);
+  border-radius: 0 0 var(--u-radius-l) var(--u-radius-l);
+}
+
+html body .cart-notification__heading {
+  color: var(--u-ink);
+  font-weight: 700;
+}
+
+html body .cart-notification__links .button {
+  min-height: 48px;
 }
