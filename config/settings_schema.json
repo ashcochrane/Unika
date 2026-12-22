@@ -1465,5 +1465,32 @@
         "default": "scheme-1"
       }
     ]
+  },
+  {
+    "name": "Unika store facts",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "Facts shown in several places. A blank fact shows nothing."
+      },
+      {
+        "type": "text",
+        "id": "u_dispatch_promise",
+        "label": "Dispatch promise",
+        "info": "Shown in the trust strip and beside \"In stock\"."
+      },
+      {
+        "type": "text",
+        "id": "u_dispatch_detail",
+        "label": "Dispatch detail",
+        "info": "One line under the dispatch promise in the trust strip."
+      },
+      {
+        "type": "text",
+        "id": "u_phone_hours",
+        "label": "Weekday phone hours",
+        "info": "For example: 8 am to 4.30 pm. The word weekdays is added for you."
+      }
+    ]
   }
 ]

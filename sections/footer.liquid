@@ -1,14 +1,15 @@
 {% comment %}
-  Site footer (Main.dc.html): Slate, a column per menu block (Shop, Trade,
-  Help), then a Contact column that renders only once the owner has filled in a
-  phone number or an email, the distribution line and the payment icons.
+  Site footer on Ground: a brand column (logo and who distributes Unika), a
+  column per menu block (Shop, Trade, Help), then a Contact column that renders
+  only once the owner has filled in a phone number or an email. Its hours line
+  comes from the "Unika store facts" theme settings. Last row: copyright and the
+  store's policies.
 {% endcomment %}
-
-{{ 'component-list-payment.css' | asset_url | stylesheet_tag }}
 
 {%- liquid
   assign contact_phone = section.settings.contact_phone | strip
   assign contact_email = section.settings.contact_email | strip
+  assign phone_hours = settings.u_phone_hours | strip
 
   # tel: href keeps digits and a leading +, so "+64 9 431 8184" dials +6494318184.
   assign contact_tel = ''
@@ -22,6 +23,21 @@
 
 <footer class="u-footer" data-u-footer>
   <div class="u-wrap u-footer__columns">
+    <div class="u-footer__brand">
+      <a href="{{ routes.root_url }}" class="u-footer__logo">
+        <img
+          src="{{ 'unika-logo.png' | asset_url }}"
+          alt="Unika Products"
+          width="216"
+          height="20"
+          loading="lazy"
+        >
+      </a>
+      {%- if section.settings.brand_text != blank -%}
+        <p class="u-footer__about">{{ section.settings.brand_text | escape }}</p>
+      {%- endif -%}
+    </div>
+
     {%- for block in section.blocks -%}
       {%- case block.type -%}
         {%- when '@app' -%}
@@ -66,45 +82,32 @@
               <a href="mailto:{{ contact_email | escape }}" class="u-footer__link">{{ contact_email | escape }}</a>
             </li>
           {%- endif -%}
+          {%- if phone_hours != blank -%}
+            <li class="u-footer__hours">Weekdays, {{ phone_hours | escape }}</li>
+          {%- endif -%}
         </ul>
       </div>
     {%- endif -%}
   </div>
 
-  <div class="u-wrap u-footer__bottom">
-    <p class="u-footer__distribution">
-      Unika products are distributed in New Zealand and Australia by Engage Connect Limited.
-    </p>
-    {%- if section.settings.payment_enable and shop.enabled_payment_types.size > 0 -%}
-      <div class="u-footer__payment">
-        <span class="visually-hidden">{{ 'sections.footer.payment' | t }}</span>
-        <ul class="list list-payment" role="list">
-          {%- for type in shop.enabled_payment_types -%}
-            <li class="list-payment__item">
-              {{ type | payment_type_svg_tag: class: 'icon icon--full-color' }}
-            </li>
+  <div class="u-wrap">
+    <div class="u-footer__bottom">
+      <p class="u-footer__copyright">
+        &copy; {{ 'now' | date: '%Y' }}
+        {{ shop.name | escape }}
+      </p>
+      {%- if shop.policies.size > 0 -%}
+        <ul class="u-footer__policies" role="list">
+          {%- for policy in shop.policies -%}
+            {%- if policy != blank -%}
+              <li>
+                <a href="{{ policy.url }}" class="u-footer__link">{{ policy.title | escape }}</a>
+              </li>
+            {%- endif -%}
           {%- endfor -%}
         </ul>
-      </div>
-    {%- endif -%}
-  </div>
-
-  <div class="u-wrap u-footer__legal">
-    <p class="u-footer__copyright">
-      &copy; {{ 'now' | date: '%Y' }}
-      {{ shop.name | escape }}
-    </p>
-    {%- if shop.policies.size > 0 -%}
-      <ul class="u-footer__policies" role="list">
-        {%- for policy in shop.policies -%}
-          {%- if policy != blank -%}
-            <li>
-              <a href="{{ policy.url }}" class="u-footer__link">{{ policy.title | escape }}</a>
-            </li>
-          {%- endif -%}
-        {%- endfor -%}
-      </ul>
-    {%- endif -%}
+      {%- endif -%}
+    </div>
   </div>
 </footer>
 
@@ -136,6 +139,11 @@
   ],
   "settings": [
     {
+      "type": "textarea",
+      "id": "brand_text",
+      "label": "Text under the logo"
+    },
+    {
       "type": "header",
       "content": "Contact column",
       "info": "The column shows once a phone number or an email is filled in."
@@ -156,16 +164,6 @@
       "type": "text",
       "id": "contact_email",
       "label": "Email"
-    },
-    {
-      "type": "header",
-      "content": "t:sections.footer.settings.header__7.content"
-    },
-    {
-      "type": "checkbox",
-      "id": "payment_enable",
-      "default": true,
-      "label": "t:sections.footer.settings.payment_enable.label"
     }
   ],
   "default": {

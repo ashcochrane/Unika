@@ -1,0 +1,153 @@
+{% comment %}
+  Trust strip: up to four short facts in a row, each a line icon, a bold title
+  and a line or two of text. An item without a title does not show, and the strip
+  does not show without items. Styles: "Trust strip" in assets/unika.css.
+
+  Two items also read the "Unika store facts" theme settings:
+  - truck: a blank title or text falls back to the dispatch promise or detail
+  - phone: the phone hours follow the text, as ", weekdays 8 am to 4.30 pm"
+{% endcomment %}
+
+{%- capture items -%}
+  {%- for block in section.blocks -%}
+    {%- liquid
+      assign title = block.settings.title | strip
+      assign text = block.settings.text | strip
+      case block.settings.icon
+        when 'truck'
+          if title == blank
+            assign title = settings.u_dispatch_promise | strip
+          endif
+          if text == blank
+            assign text = settings.u_dispatch_detail | strip
+          endif
+        when 'phone'
+          assign phone_hours = settings.u_phone_hours | strip
+          if text != blank and phone_hours != blank
+            assign text = text | append: ', weekdays ' | append: phone_hours
+          endif
+      endcase
+    -%}
+    {%- if title != blank -%}
+      <li class="u-trust__item" {{ block.shopify_attributes }}>
+        <svg
+          class="u-trust__icon"
+          aria-hidden="true"
+          focusable="false"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          {%- case block.settings.icon -%}
+            {%- when 'truck' -%}
+              <path d="M2 5h12v12H2zM14 9h4l4 4v4h-8z"/><circle cx="7" cy="18" r="2" fill="var(--u-ground)"/><circle cx="17.5" cy="18" r="2" fill="var(--u-ground)"/>
+            {%- when 'shield' -%}
+              <path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>
+            {%- when 'phone' -%}
+              <path d="M21 16.5v3a2 2 0 0 1-2.2 2A18 18 0 0 1 2.5 5.2 2 2 0 0 1 4.5 3h3a1.5 1.5 0 0 1 1.5 1.3c.1 1 .4 1.9.7 2.8a1.5 1.5 0 0 1-.3 1.6L8.2 9.9a14 14 0 0 0 5.9 5.9l1.2-1.2a1.5 1.5 0 0 1 1.6-.3c.9.3 1.8.6 2.8.7a1.5 1.5 0 0 1 1.3 1.5z"/>
+            {%- when 'card' -%}
+              <rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2 9.5h20M6 15h4"/>
+          {%- endcase -%}
+        </svg>
+        <div class="u-trust__body">
+          <p class="u-trust__title">{{ title | escape }}</p>
+          {%- if text != blank -%}
+            <p class="u-trust__text">{{ text | escape }}</p>
+          {%- endif -%}
+        </div>
+      </li>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+
+{%- if items != blank -%}
+  <div class="u-trust">
+    <ul class="u-wrap u-trust__list" role="list">
+      {{ items }}
+    </ul>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Trust strip",
+  "tag": "section",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 4,
+  "settings": [],
+  "blocks": [
+    {
+      "type": "item",
+      "name": "Item",
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon",
+          "label": "Icon",
+          "options": [
+            { "value": "truck", "label": "Truck" },
+            { "value": "shield", "label": "Shield" },
+            { "value": "phone", "label": "Phone" },
+            { "value": "card", "label": "Card" }
+          ],
+          "default": "shield"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title",
+          "info": "An item without a title does not show. A truck item left blank uses the dispatch promise in Theme settings, Unika store facts."
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text",
+          "info": "A truck item left blank uses the dispatch detail in Theme settings. A phone item adds the phone hours set there."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Trust strip",
+      "blocks": [
+        {
+          "type": "item",
+          "settings": { "icon": "truck" }
+        },
+        {
+          "type": "item",
+          "settings": {
+            "icon": "shield",
+            "title": "The New Zealand distributor",
+            "text": "Genuine Unika stock, held and supported in NZ"
+          }
+        },
+        {
+          "type": "item",
+          "settings": {
+            "icon": "phone",
+            "title": "Talk to a person",
+            "text": "+64 9 431 8184"
+          }
+        },
+        {
+          "type": "item",
+          "settings": {
+            "icon": "card",
+            "title": "Free NZ shipping over $250",
+            "text": "Courier rate calculated at checkout below that"
+          }
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

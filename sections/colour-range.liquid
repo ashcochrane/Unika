@@ -371,7 +371,7 @@
           </strong>
           in your cart,
           <strong class="u-range__money">{{ cart.total_price | money_with_currency }}</strong>
-          {% render 'price-tax-note', class: 'u-range__cartbar-tax' %}
+          {% render 'price-tax-note', form: 'short' %}
         </p>
         <a href="{{ routes.cart_url }}" class="u-button u-range__view-cart">View cart</a>
       </div>

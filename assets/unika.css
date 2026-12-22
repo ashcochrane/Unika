@@ -8,6 +8,7 @@
   --u-slate: #242833;
   --u-surface: #f3f3f3;
   --u-rule: #dcdddf;
+  --u-line-strong: #8a8d95;
   --u-muted: #444955;
   --u-muted-2: #555b66;
   --u-red: #d6221a;
@@ -18,6 +19,9 @@
   --u-radius-s: 6px;
   --u-radius-m: 8px;
   --u-radius-l: 10px;
+
+  /* The light across a colour sample: brighter top left, darker bottom right. */
+  --u-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 50%, rgba(0, 0, 0, 0.08));
 }
 
 /* ---------- Utilities ---------- */
@@ -307,7 +311,7 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   width: 100%;
   aspect-ratio: 3 / 4;
   border-radius: 5px;
-  background: var(--chip, var(--u-surface));
+  background: var(--u-sheen), var(--chip, var(--u-surface));
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
 }
 
@@ -327,6 +331,159 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
 .u-chip--ring {
   outline: 3px solid var(--u-ink);
   outline-offset: 2px;
+}
+
+/* ---------- Swatch card (snippets/swatch-card.liquid) ----------
+   --swatch is the colour, --swatch-w the width (set it on the card or any
+   ancestor), --swatch-behind what shows through the hole. */
+
+.u-swatch {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  width: var(--swatch-w, 100%);
+  aspect-ratio: 3 / 4;
+  container-type: inline-size;
+  border-radius: var(--u-radius-m);
+  background: var(--u-sheen), var(--swatch, var(--u-surface));
+  box-shadow:
+    inset 0 0 0 1px rgba(26, 28, 34, 0.08),
+    0 2px 5px rgba(26, 28, 34, 0.18);
+}
+
+.u-swatch--lg {
+  width: var(--swatch-w, 250px);
+  box-shadow:
+    inset 0 0 0 1px rgba(26, 28, 34, 0.08),
+    0 12px 24px -8px rgba(0, 0, 0, 0.4);
+}
+
+.u-swatch--sm {
+  width: var(--swatch-w, 42px);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(26, 28, 34, 0.08),
+    0 1px 2px rgba(26, 28, 34, 0.18);
+}
+
+.u-swatch--on-ground {
+  --swatch-behind: var(--u-ground);
+}
+
+.u-swatch--on-slate {
+  --swatch-behind: var(--u-slate);
+}
+
+.u-swatch--on-surface {
+  --swatch-behind: var(--u-surface);
+}
+
+/* Centred 14% down the card. */
+.u-swatch__hole {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  width: 12%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--swatch-behind, var(--u-ground));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Type scales with the card: about 22px on a 250px card. */
+.u-swatch__label {
+  position: absolute;
+  right: 6%;
+  bottom: 6%;
+  left: 8%;
+  color: var(--u-ink);
+  font-family: var(--font-heading-family);
+  font-size: 9cqw;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.u-swatch__label > span {
+  display: block;
+}
+
+.u-swatch--label-white .u-swatch__label {
+  color: #ffffff;
+}
+
+/* ---------- Trust strip (sections/trust-strip.liquid) ---------- */
+
+/* The bottom hairline overlaps the next section's top one, so two never stack. */
+.u-trust {
+  position: relative;
+  margin-bottom: -1px;
+  border-top: 1px solid var(--u-rule);
+  border-bottom: 1px solid var(--u-rule);
+  background: var(--u-ground);
+}
+
+.u-trust__list {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 24px 32px;
+  padding-top: 28px;
+  padding-bottom: 28px;
+  list-style: none;
+}
+
+.u-trust__item {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.u-trust__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--u-ink);
+}
+
+.u-trust__body {
+  min-width: 0;
+  font-size: 1.5rem;
+  line-height: 1.55;
+}
+
+.u-trust__title,
+.u-trust__text {
+  margin: 0;
+}
+
+.u-trust__title {
+  color: var(--u-ink);
+  font-weight: 700;
+}
+
+.u-trust__text {
+  color: var(--u-muted);
+}
+
+@media screen and (max-width: 989px) {
+  .u-trust__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+}
+
+@media screen and (max-width: 749px) {
+  .u-trust__list {
+    gap: 20px 16px;
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+
+  .u-trust__item {
+    gap: 10px;
+  }
 }
 
 /* ---------- Text link ---------- */
@@ -1460,7 +1617,7 @@ html body .cart-notification__links .link {
   box-sizing: border-box;
   height: 48px;
   padding: 0 4px 0 2px;
-  border: 2px solid var(--u-ink);
+  border: 1px solid var(--u-line-strong);
   border-radius: var(--u-radius-s);
   background: var(--u-ground);
 }
@@ -1833,84 +1990,89 @@ html body .u-nav__link--pad {
 /* ---------- Footer (sections/footer.liquid) ---------- */
 
 .u-footer {
-  background: var(--u-slate);
-  color: #ffffff;
-  font-size: 1.6rem;
+  border-top: 1px solid var(--u-rule);
+  background: var(--u-ground);
+  color: var(--u-ink);
+  font-size: 1.5rem;
 }
 
 .u-footer__columns {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
   gap: 32px;
   padding-top: 48px;
-  padding-bottom: 28px;
+  padding-bottom: 32px;
+}
+
+.u-footer__logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  /* The logo lines up with the column headings; the target stays 44px. */
+  margin: -12px 0 2px;
+}
+
+.u-footer__logo img {
+  display: block;
+  width: 168px;
+  height: auto;
+}
+
+.u-footer__about {
+  margin: 0;
+  color: var(--u-muted);
+  line-height: 1.55;
 }
 
 html body .u-footer__heading {
-  margin: 0 0 8px;
-  color: #ffffff;
-  font-size: 1.6rem;
+  margin: 0;
+  color: var(--u-ink);
+  font-family: var(--font-body-family);
+  font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0;
 }
 
 .u-footer__list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.u-footer__link {
-  color: #ffffff;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--u-ground) 45%, var(--u-slate));
-  text-underline-offset: 0.3rem;
+/* Rows are 44px tall at every width, for touch. */
+.u-footer__link,
+.u-footer__hours {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .u-footer__link {
+  color: var(--u-ink);
+  text-decoration: none;
+  text-underline-offset: 0.3rem;
   overflow-wrap: anywhere;
 }
 
 .u-footer__link:hover {
-  text-decoration-color: currentColor;
+  text-decoration: underline;
 }
 
+.u-footer__hours {
+  color: var(--u-muted);
+}
+
+/* Copyright left, policies right, under a hairline as wide as the columns. */
 .u-footer__bottom {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px 32px;
-  padding-top: 20px;
-  padding-bottom: 12px;
-  /* The divider spans the content width, not the padding: 32px insets (16px on phones). */
-  --u-footer-inset: 32px;
-  background: linear-gradient(
-      color-mix(in srgb, var(--u-ground) 18%, var(--u-slate)),
-      color-mix(in srgb, var(--u-ground) 18%, var(--u-slate))
-    )
-    50% 0 / calc(100% - 2 * var(--u-footer-inset)) 1px no-repeat;
-  color: color-mix(in srgb, var(--u-ground) 82%, var(--u-slate));
-  font-size: 1.4rem;
-}
-
-.u-footer__distribution {
-  margin: 0;
-}
-
-/* Quiet bottom row: copyright and the store's policies. */
-.u-footer__legal {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding-top: 0;
-  padding-bottom: 28px;
-  color: color-mix(in srgb, var(--u-ground) 82%, var(--u-slate));
+  gap: 0 32px;
+  padding: 12px 0 20px;
+  border-top: 1px solid var(--u-rule);
+  color: var(--u-muted);
   font-size: 1.4rem;
 }
 
@@ -1921,55 +2083,35 @@ html body .u-footer__heading {
 .u-footer__policies {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 0 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.u-footer__legal .u-footer__link {
+.u-footer__policies .u-footer__link {
   color: inherit;
 }
 
-.u-footer__payment .list-payment {
-  justify-content: flex-start;
-  margin: 0;
-  padding: 0;
-}
-
-@media screen and (max-width: 749px) {
+/* Brand across the top, then two columns: Shop runs down the left, Trade and
+   Help stack on the right, and Contact gets the full width for its email. */
+@media screen and (max-width: 989px) {
   .u-footer__columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-top: 36px;
   }
 
-  /* Touch targets: every footer link is at least 44px tall on phones. */
-  .u-footer__list {
-    gap: 0;
-  }
-
-  .u-footer :is(.u-footer__list, .u-footer__policies) a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
-  .u-footer__policies {
-    gap: 0 20px;
-  }
-
-  /* Shop runs down the left; Trade and Help stack on the right. */
-  .u-footer__column:first-child {
-    grid-row: span 2;
-  }
-
-  /* A full email address needs the full width beside nothing. */
+  .u-footer__brand,
   .u-footer__column--contact {
     grid-column: 1 / -1;
   }
 
-  .u-footer__bottom {
-    --u-footer-inset: 16px;
+  .u-footer__brand + .u-footer__column {
+    grid-row: span 2;
+  }
+
+  .u-footer__about {
+    max-width: 60ch;
   }
 }
 
@@ -2282,13 +2424,6 @@ html body .u-footer__heading {
   font-variant-numeric: tabular-nums;
 }
 
-.u-range__cartbar .price__tax {
-  color: inherit;
-  font-size: inherit;
-  letter-spacing: 0;
-  opacity: 1;
-}
-
 .u-range .u-range__view-cart,
 .u-range .u-range__view-cart:hover {
   border-color: #ffffff;
@@ -2366,6 +2501,8 @@ html body .u-footer__heading {
 }
 
 .u-card .card-information .price__tax {
+  display: block;
+  line-height: 1.4;
   color: var(--u-muted-2);
   letter-spacing: 0;
 }
@@ -2427,8 +2564,7 @@ html body .u-footer__heading {
     .title-wrapper-with-link .underlined-link,
     .cart-item__name,
     .pickup-availability-button,
-    .facets__reset,
-    .u-footer__legal .u-footer__link
+    .facets__reset
   ) {
   display: inline-flex;
   align-items: center;
@@ -2446,24 +2582,12 @@ html body .u-footer__heading {
 .title-wrapper-with-link .underlined-link,
 .cart-item__name,
 .pickup-availability-button,
-.facets__reset,
-.u-footer__legal .u-footer__link {
+.facets__reset {
   min-height: 44px;
 }
 
 .facets__summary,
 .mobile-facets__open-wrapper .mobile-facets__open {
-  min-height: 44px;
-}
-
-/* Footer menus: 44px rows at every width, not only on phones. */
-.u-footer__list {
-  gap: 0;
-}
-
-.u-footer__list .u-footer__link {
-  display: inline-flex;
-  align-items: center;
   min-height: 44px;
 }
 

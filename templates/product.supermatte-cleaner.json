@@ -136,10 +136,55 @@
         "padding_top": 36,
         "padding_bottom": 28
       }
+    },
+    "trust": {
+      "type": "trust-strip",
+      "blocks": {
+        "dispatch": {
+          "type": "item",
+          "settings": {
+            "icon": "truck",
+            "title": "",
+            "text": ""
+          }
+        },
+        "distributor": {
+          "type": "item",
+          "settings": {
+            "icon": "shield",
+            "title": "The New Zealand distributor",
+            "text": "Genuine Unika stock, held and supported in NZ"
+          }
+        },
+        "phone": {
+          "type": "item",
+          "settings": {
+            "icon": "phone",
+            "title": "Talk to a person",
+            "text": "+64 9 431 8184"
+          }
+        },
+        "shipping": {
+          "type": "item",
+          "settings": {
+            "icon": "card",
+            "title": "Free NZ shipping over $250",
+            "text": "Courier rate calculated at checkout below that"
+          }
+        }
+      },
+      "block_order": [
+        "dispatch",
+        "distributor",
+        "phone",
+        "shipping"
+      ],
+      "settings": {}
     }
   },
   "order": [
     "main",
-    "related-products"
+    "related-products",
+    "trust"
   ]
 }

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 // a CommonJS-style `module` instead.
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), sandbox);
-const { colourFamily, escapeText } = sandbox.module.exports;
+const { colourFamily, escapeText, labelTone } = sandbox.module.exports;
 // Arrays made inside the sandbox have another realm's prototype; copy them out.
 const matchLaminates = (...args) => Array.from(sandbox.module.exports.matchLaminates(...args));
 
@@ -56,4 +56,20 @@ test('blank query returns stocked rows only, up to the limit', () => {
 });
 test('escapes text for HTML', () => {
   assert.equal(escapeText(`B&Q <"'>`), 'B&amp;Q &lt;&quot;&#39;&gt;');
+});
+
+test('label tone: white on dark swatches, ink on light ones', () => {
+  assert.equal(labelTone('#3d3d3d'), 'white'); // Black
+  assert.equal(labelTone('#63514A'), 'white'); // Walnut
+  assert.equal(labelTone('#e8e4da'), 'ink'); // Soft White
+  assert.equal(labelTone('#A3A29E'), 'ink'); // Grey Dust
+});
+test('label tone turns at a brightness of 125', () => {
+  assert.equal(labelTone('#7c7c7c'), 'white');
+  assert.equal(labelTone('#7d7d7d'), 'ink');
+});
+test('label tone is ink for a blank or malformed hex', () => {
+  for (const hex of ['', undefined, null, '#000', '3d3d3d', '#zzzzzz', '#3d3d3d00']) {
+    assert.equal(labelTone(hex), 'ink', String(hex));
+  }
 });

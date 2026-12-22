@@ -7,6 +7,45 @@
         "lede": "Laminates from Formica, Laminex, Prime, Wilsonart, Duropal, Egger, Fenix, Arborite and Motivi, matched to their ColorFill and TopSeal colours."
       }
     },
+    "trust": {
+      "type": "trust-strip",
+      "blocks": {
+        "dispatch": {
+          "type": "item",
+          "settings": {
+            "icon": "truck",
+            "title": "",
+            "text": ""
+          }
+        },
+        "distributor": {
+          "type": "item",
+          "settings": {
+            "icon": "shield",
+            "title": "The New Zealand distributor",
+            "text": "Genuine Unika stock, held and supported in NZ"
+          }
+        },
+        "phone": {
+          "type": "item",
+          "settings": {
+            "icon": "phone",
+            "title": "Talk to a person",
+            "text": "+64 9 431 8184"
+          }
+        },
+        "shipping": {
+          "type": "item",
+          "settings": {
+            "icon": "card",
+            "title": "Free NZ shipping over $250",
+            "text": "Courier rate calculated at checkout below that"
+          }
+        }
+      },
+      "block_order": ["dispatch", "distributor", "phone", "shipping"],
+      "settings": {}
+    },
     "lines": {
       "type": "home-product-lines",
       "blocks": {
@@ -89,5 +128,5 @@
       }
     }
   },
-  "order": ["matcher", "lines", "trade"]
+  "order": ["matcher", "trust", "lines", "trade"]
 }

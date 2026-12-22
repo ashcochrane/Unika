@@ -15,6 +15,20 @@
     return r - b > 22 ? 'oak' : 'grey';
   }
 
+  /* Colour of the label printed on a swatch: 'ink' or 'white'. Same brightness
+     formula and turning point as snippets/swatch-card.liquid (Shopify's
+     color_brightness filter), so server and JS cards agree. At 125 a neutral
+     grey contrasts equally with Ink and with white. Anything but #rrggbb shows
+     the pale fallback, so its label is ink. */
+  function labelTone(hex) {
+    var match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex).trim());
+    if (!match) return 'ink';
+    var r = parseInt(match[1], 16);
+    var g = parseInt(match[2], 16);
+    var b = parseInt(match[3], 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 < 125 ? 'white' : 'ink';
+  }
+
   /* Rows are {n: name, r: range, c: code, stocked: boolean}. A blank query
      lists the stocked rows; otherwise any row whose name, range or code
      contains the query. */
@@ -63,6 +77,7 @@
 
   var api = {
     colourFamily: colourFamily,
+    labelTone: labelTone,
     matchLaminates: matchLaminates,
     escapeText: escapeText,
     addFailure: addFailure,
