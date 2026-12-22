@@ -13,3 +13,12 @@ Store auth: `shopify store auth --store unika-nz.myshopify.com --scopes <see pla
 Scopes rejected during auth: none noted yet.
 
 `snapshots/` and `out/` are git-ignored. `tools/*` is in `.shopifyignore` so none of this uploads to the theme.
+
+## Owner approvals
+
+Go-live (`apply_golive.py`) refuses to run unless both lines below carry a date.
+
+- Prices approved: 2026-12-22
+- Dev theme approved: 2026-12-22
+
+Also decided by the owner on 2026-12-22: keep the spreadsheet shipping weights on live products.
