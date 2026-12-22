@@ -12,7 +12,7 @@
   - collection_handle: {String} read every product in this collection (paginated,
     so it is not capped by all_products' 20-handle limit). Preferred.
   - product_handles: {String} comma-separated product handles. Fallback for when
-    the collection has no products yet; capped at 20 handles by all_products.
+    the collection has no products yet; capped at 20 handles by all_products; handles past the 20th are skipped so the JSON stays valid.
 
   Never render this inside another paginate tag.
 
@@ -41,7 +41,7 @@
     {% # theme-check-enable PaginationSize %}
   {%- else -%}
     {%- assign handles = product_handles | split: ',' -%}
-    {%- for handle in handles -%}
+    {%- for handle in handles limit: 20 -%}
       {%- assign handle_key = handle | strip -%}
       {%- render 'variant-code-map-entries', target: all_products[handle_key], prefer: prefer -%}
     {%- endfor -%}
