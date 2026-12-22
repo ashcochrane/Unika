@@ -144,9 +144,13 @@ html body :is(button, .button) {
   text-transform: none !important;
 }
 
-/* Dawn's own table rules (.cart-items thead th and the like) outrank a bare th. */
+/* Sentence case wherever Dawn uppercases. Dawn's compound selectors
+   (.cart-items thead th, .product__text.caption-with-letter-spacing,
+   .order .unit-price …) outrank the first line, so each is named again. */
 html body :is(.uppercase, .caption-with-letter-spacing, th, .unit-price),
 html body :is(.cart-items, .quick-order-list__table, .customer) thead th,
+html body .product__text.caption-with-letter-spacing,
+html body .order .unit-price,
 html body .customer td::before {
   text-transform: none;
   letter-spacing: 0;

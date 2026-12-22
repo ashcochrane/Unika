@@ -34,7 +34,7 @@
 
 .trade-bar__label {
   padding-right: 0.8rem;
-  border-right: 0.2rem solid var(--u-red);
+  border-right: 0.2rem solid var(--u-rule);
   font-size: 1.1rem;
   color: var(--u-muted-2);
 }
@@ -117,15 +117,16 @@
 }
 
 /* Trade surfaces: location picker, trade hub, application form.
-   Colours come from Dawn's custom properties so every colour scheme works. */
+   Text, muted text, rules and red come from the tokens in unika.css; only
+   faint tints still use Dawn's --color-foreground. */
 
 /* ---------------------------------------------------------------
    Trade hub
 
    The one bold element is the swatch band: real ColorFill colours
-   read from the laminate metaobjects. Everything else stays quiet.
-   All neutrals come from Dawn's colour-scheme custom properties so
-   merchants keep control of the palette.
+   read from the laminate metaobjects. Everything else stays quiet:
+   Ink, muted text and Rule hairlines from unika.css, with one short red
+   rule (.trade-facts). Red otherwise marks status only.
    --------------------------------------------------------------- */
 
 .trade {
@@ -327,7 +328,7 @@
   justify-content: space-between;
   gap: 2rem;
   padding-bottom: 2.4rem;
-  border-bottom: 0.2rem solid var(--u-red);
+  border-bottom: 0.2rem solid var(--u-ink);
 }
 
 .trade-desk__title {
@@ -549,7 +550,7 @@
   color: var(--u-muted-2);
 }
 
-/* The form already opens on a red rule; the first group does not need a second. */
+/* The form already opens on an Ink rule; the first group does not need a second. */
 
 .trade-apply__form > .trade-apply__group:first-of-type {
   padding-top: 0;
@@ -562,7 +563,7 @@
   align-items: center;
   gap: 1.2rem 2rem;
   padding-top: 2.8rem;
-  border-top: 0.2rem solid var(--u-red);
+  border-top: 0.1rem solid var(--u-rule);
 }
 
 .trade-apply__reassurance {
@@ -580,7 +581,7 @@
 
 .trade-apply__result {
   padding: 3.2rem 0;
-  border-top: 0.2rem solid var(--u-red);
+  border-top: 0.2rem solid var(--u-ink);
 }
 
 .trade-apply__result-title {
@@ -592,7 +593,7 @@
 
 .trade-apply__form {
   padding-top: 2.8rem;
-  border-top: 0.2rem solid var(--u-red);
+  border-top: 0.2rem solid var(--u-ink);
 }
 
 .trade-apply__empty {
