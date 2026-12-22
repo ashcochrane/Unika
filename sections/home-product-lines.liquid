@@ -1,0 +1,306 @@
+{% comment %}
+  Home "Shop by product": one tile per product line, linking to its collection.
+  A tile shows the block's image (else the collection's first product image),
+  the collection title, a one-line description and "From" the lowest price in
+  the collection with the tax note. A block whose collection is missing or has
+  no products is skipped; with none left the section renders nothing.
+{% endcomment %}
+
+{%- liquid
+  assign shown = 0
+  for block in section.blocks
+    assign line = block.settings.collection
+    if line != blank and line.products_count > 0
+      assign shown = shown | plus: 1
+    endif
+  endfor
+-%}
+
+{%- if shown > 0 -%}
+  {% style %}
+    {{ settings.type_header_font | font_modify: 'weight', '800' | font_face: font_display: 'swap' }}
+  {% endstyle %}
+
+  <div class="u-lines">
+    <div class="u-wrap u-lines__inner">
+      <h2 class="u-lines__title">{{ section.settings.heading | escape }}</h2>
+      <ul class="u-lines__grid" role="list">
+        {%- for block in section.blocks -%}
+          {%- assign line = block.settings.collection -%}
+          {%- if line == blank or line.products_count == 0 -%}
+            {%- continue -%}
+          {%- endif -%}
+          {%- liquid
+            assign image = block.settings.image
+            if image == blank
+              assign image = line.products.first.featured_image
+            endif
+
+            assign lowest = line.products.first.price_min
+            for product in line.products
+              if product.price_min < lowest
+                assign lowest = product.price_min
+              endif
+            endfor
+          -%}
+          <li {{ block.shopify_attributes }}>
+            <a class="u-line" href="{{ line.url }}">
+              <span class="u-line__image">
+                {%- if image != blank -%}
+                  {{
+                    image
+                    | image_url: width: 300
+                    | image_tag: alt: '', loading: 'lazy', width: 112, height: 132, sizes: '112px'
+                  }}
+                {%- endif -%}
+              </span>
+              <span class="u-line__text">
+                <span class="u-line__name">{{ line.title | escape }}</span>
+                {%- if block.settings.description != blank -%}
+                  <span class="u-line__what">{{ block.settings.description | escape }}</span>
+                {%- endif -%}
+                <span class="u-line__from">
+                  From <span class="u-line__price">{{ lowest | money_with_currency }}</span>
+                  {% render 'price-tax-note', class: 'u-line__tax' %}
+                </span>
+              </span>
+            </a>
+          </li>
+        {%- endfor -%}
+      </ul>
+    </div>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .u-lines {
+    border-top: 1px solid var(--u-rule);
+  }
+
+  .u-wrap.u-lines__inner {
+    padding-top: 56px;
+    padding-bottom: 64px;
+  }
+
+  .u-lines__title {
+    margin: 0 0 28px;
+    font-weight: 800;
+    font-size: 3rem;
+  }
+
+  .u-lines__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .u-line {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 16px;
+    border: 1px solid var(--u-rule);
+    border-radius: var(--u-radius-l);
+    color: var(--u-ink);
+    text-decoration: none;
+  }
+
+  .u-line:hover {
+    border-color: var(--u-ink);
+  }
+
+  .u-line:hover .u-line__name {
+    text-decoration: underline;
+  }
+
+  .u-line:focus-visible {
+    outline: 3px solid var(--u-ink);
+    outline-offset: 2px;
+  }
+
+  .u-line__image {
+    flex: none;
+    width: 112px;
+    height: 132px;
+    border-radius: var(--u-radius-s);
+    background: var(--u-ground);
+  }
+
+  .u-line__image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .u-line__text {
+    min-width: 0;
+  }
+
+  .u-line__name,
+  .u-line__what,
+  .u-line__from {
+    display: block;
+  }
+
+  .u-line__name {
+    font-family: var(--font-heading-family);
+    font-weight: 700;
+    font-size: 2rem;
+    line-height: 1.25;
+  }
+
+  .u-line__what {
+    margin-top: 4px;
+    color: var(--u-muted);
+    font-size: 1.6rem;
+  }
+
+  .u-line__from {
+    margin-top: 10px;
+    font-weight: 700;
+  }
+
+  .u-line__price {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .u-line .u-line__tax {
+    display: inline;
+    color: var(--u-muted-2);
+    font-size: inherit;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  @media screen and (max-width: 989px) {
+    .u-lines__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .u-wrap.u-lines__inner {
+      padding-top: 40px;
+      padding-bottom: 48px;
+    }
+
+    .u-lines__title {
+      margin-bottom: 20px;
+      font-size: 2.6rem;
+    }
+
+    .u-lines__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .u-line {
+      gap: 16px;
+      padding: 12px;
+    }
+
+    .u-line__image {
+      width: 88px;
+      height: 104px;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Home product lines",
+  "tag": "section",
+  "class": "u-home-lines",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 9,
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Shop by product"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "line",
+      "name": "Product line",
+      "settings": [
+        {
+          "type": "collection",
+          "id": "collection",
+          "label": "Collection"
+        },
+        {
+          "type": "text",
+          "id": "description",
+          "label": "One-line description"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image",
+          "info": "Optional. Uses the collection's first product image when empty."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Home product lines",
+      "blocks": [
+        {
+          "type": "line",
+          "settings": {
+            "collection": "colorfill",
+            "description": "Colour-matched joint sealant and laminate repair, 41 colours."
+          }
+        },
+        {
+          "type": "line",
+          "settings": {
+            "collection": "topseal",
+            "description": "Colour-matched adhesive and sealant for upstands and splashbacks."
+          }
+        },
+        {
+          "type": "line",
+          "settings": {
+            "collection": "mitrebond",
+            "description": "Two-part rapid adhesive for mitres, bonds in seconds."
+          }
+        },
+        {
+          "type": "line",
+          "settings": {
+            "collection": "bolts-and-rods",
+            "description": "EasiBolt worktop connectors, compact bolts and hot rods."
+          }
+        },
+        {
+          "type": "line",
+          "settings": {
+            "collection": "jigs",
+            "description": "Worktop, drainer and butler sink jigs for accurate joints."
+          }
+        },
+        {
+          "type": "line",
+          "settings": {
+            "collection": "cleaners",
+            "description": "Daily, gloss and super matte laminate cleaners."
+          }
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

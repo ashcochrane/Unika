@@ -1,0 +1,206 @@
+{% comment %}
+  Home trade band on Surface: heading, a short red rule, two actions and three
+  short benefits. Guests get "Apply for an account" and "Log in"; signed-in B2B
+  buyers get "Quick order pad" and "Your orders and invoices".
+{% endcomment %}
+
+{%- liquid
+  if customer.b2b?
+    assign primary_label = 'Quick order pad'
+    assign primary_url = '/pages/order-pad'
+    if pages['order-pad'] != blank
+      assign primary_url = pages['order-pad'].url
+    endif
+    assign secondary_label = 'Your orders and invoices'
+    assign secondary_url = routes.account_url
+  else
+    assign primary_label = 'Apply for an account'
+    assign primary_url = '/pages/trade-application'
+    if pages['trade-application'] != blank
+      assign primary_url = pages['trade-application'].url
+    endif
+    assign secondary_label = 'Log in'
+    assign secondary_url = routes.account_login_url
+  endif
+-%}
+
+{% style %}
+  {{ settings.type_header_font | font_modify: 'weight', '800' | font_face: font_display: 'swap' }}
+{% endstyle %}
+
+<div id="trade" class="u-trade-band">
+  <div class="u-wrap u-trade-band__inner">
+    <div class="u-trade-band__lead">
+      <h2 class="u-trade-band__title">{{ section.settings.heading | escape }}</h2>
+      <span class="u-trade-band__rule" aria-hidden="true"></span>
+      <div class="u-trade-band__actions">
+        <a class="u-button" href="{{ primary_url }}">{{ primary_label }}</a>
+        <a class="u-button u-button--outline" href="{{ secondary_url }}">{{ secondary_label }}</a>
+      </div>
+    </div>
+    {%- if section.blocks.size > 0 -%}
+      <ul class="u-trade-band__benefits" role="list">
+        {%- for block in section.blocks -%}
+          <li {{ block.shopify_attributes }}>
+            <h3 class="u-trade-band__benefit">{{ block.settings.title | escape }}</h3>
+            <p>{{ block.settings.text | escape }}</p>
+          </li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .u-trade-band {
+    background: var(--u-surface);
+  }
+
+  .u-wrap.u-trade-band__inner {
+    display: flex;
+    gap: 64px;
+    padding-top: 56px;
+    padding-bottom: 60px;
+  }
+
+  .u-trade-band__lead {
+    flex: 0 0 380px;
+    min-width: 0;
+  }
+
+  .u-trade-band__title {
+    margin: 0;
+    font-weight: 800;
+    font-size: 3rem;
+    line-height: 1.15;
+  }
+
+  /* A span, because Dawn hides empty divs. */
+  .u-trade-band__rule {
+    display: block;
+    width: 72px;
+    height: 4px;
+    margin: 20px 0;
+    background: var(--u-red);
+  }
+
+  .u-trade-band__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .u-trade-band__benefits {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .u-trade-band__benefit {
+    margin: 0 0 8px;
+    font-weight: 700;
+    font-size: 1.9rem;
+  }
+
+  .u-trade-band__benefits p {
+    margin: 0;
+    color: var(--u-muted);
+  }
+
+  @media screen and (max-width: 989px) {
+    .u-wrap.u-trade-band__inner {
+      flex-direction: column;
+      gap: 40px;
+    }
+
+    .u-trade-band__lead {
+      flex-basis: auto;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .u-wrap.u-trade-band__inner {
+      padding-top: 40px;
+      padding-bottom: 44px;
+    }
+
+    .u-trade-band__title {
+      font-size: 2.6rem;
+    }
+
+    .u-trade-band__benefits {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Home trade band",
+  "tag": "section",
+  "class": "u-home-trade",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 3,
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Trade accounts for benchtop fabricators"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "benefit",
+      "name": "Benefit",
+      "settings": [
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Home trade band",
+      "blocks": [
+        {
+          "type": "benefit",
+          "settings": {
+            "title": "Your pricing, applied",
+            "text": "Account pricing shows on every page once you are signed in. Larger orders earn more off automatically."
+          }
+        },
+        {
+          "type": "benefit",
+          "settings": {
+            "title": "One invoice a month",
+            "text": "Order as often as you need and settle it in one payment. Add your purchase order number at checkout."
+          }
+        },
+        {
+          "type": "benefit",
+          "settings": {
+            "title": "Order by code",
+            "text": "Type the codes you already know into the quick order pad and add a whole job to the cart in one go."
+          }
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,369 @@
+{% comment %}
+  Home hero: search every laminate and add the matching ColorFill, beside a board
+  of every ColorFill colour in the colorfill collection.
+
+  The laminate data is not rendered here: assets/home-matcher.js fetches
+  /?section_id=laminate-data the first time the field gets focus. Until then, or
+  if that request fails or scripts are off, the form submits to the colour
+  matcher page.
+
+  Add buttons carry the class colour-matcher-add, so assets/colour-matcher-cart.js
+  adds them to the cart from the #ColourMatcherVariants map below. The map reads
+  the colorfill collection; while it has no products it falls back to the handle
+  list setting, as the colour matcher page does.
+
+  When the colorfill collection has no visible products the board is omitted
+  and the search column takes the full width.
+{% endcomment %}
+
+{%- liquid
+  assign colorfill = collections.colorfill
+  assign show_board = false
+  if colorfill != blank and colorfill.products_count > 0
+    assign show_board = true
+  endif
+
+  assign matcher_url = '/pages/colour-matcher'
+  if pages['colour-matcher'] != blank
+    assign matcher_url = pages['colour-matcher'].url
+  endif
+-%}
+
+{% style %}
+  {{ settings.type_header_font | font_modify: 'weight', '800' | font_face: font_display: 'swap' }}
+{% endstyle %}
+
+<script id="ColourMatcherVariants" type="application/json">
+  {%- if show_board -%}
+    {%- render 'variant-code-map', collection_handle: colorfill.handle -%}
+  {%- else -%}
+    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
+  {%- endif -%}
+</script>
+
+{%- if show_board -%}
+  {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+  {%- assign hex_map = hex_map | strip -%}
+{%- endif -%}
+
+<div id="match" class="u-wrap u-hero{% unless show_board %} u-hero--solo{% endunless %}">
+  <div class="u-hero__search" data-u-matcher data-src="{{ routes.root_url | append: '?section_id=laminate-data' }}">
+    <h1 class="u-hero__title">{{ section.settings.heading | escape }}</h1>
+    {%- if section.settings.lede != blank -%}
+      <p class="u-hero__lede">{{ section.settings.lede | escape }}</p>
+    {%- endif -%}
+
+    <form action="{{ matcher_url }}" method="get" role="search" data-u-match-form>
+      <label class="u-hero__label" for="HomeMatcherInput-{{ section.id }}">Laminate name or code</label>
+      <input
+        id="HomeMatcherInput-{{ section.id }}"
+        class="u-input u-hero__input"
+        type="text"
+        name="q"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Try concrete, oak or F274"
+        aria-describedby="HomeMatcherStatus-{{ section.id }}"
+        data-u-match-input
+      >
+    </form>
+
+    <ul class="u-matches" role="list" data-u-match-results></ul>
+    <p class="u-matches__none" hidden data-u-match-none>
+      No laminate matches that. Check the spelling, or open the full matcher to browse by brand.
+    </p>
+    <p id="HomeMatcherStatus-{{ section.id }}" class="visually-hidden" aria-live="polite" data-u-match-status></p>
+
+    <p class="u-hero__more"><a class="u-link" href="{{ matcher_url }}">Open the full colour matcher</a></p>
+  </div>
+
+  {%- if show_board -%}
+    <div class="u-board">
+      <div class="u-board__head">
+        <h2 class="u-board__title">{{ colorfill.products_count }} ColorFill colours in stock</h2>
+        <a class="u-link" href="{{ colorfill.url }}">See all</a>
+      </div>
+      <ul class="u-board__grid" role="list">
+        {% # theme-check-disable PaginationSize %}
+        {%- paginate colorfill.products by 250 -%}
+          {%- for product in colorfill.products -%}
+            {%- liquid
+              assign code = ''
+              assign hex = ''
+              for variant in product.variants
+                assign sku_parts = variant.sku | split: '-'
+                if sku_parts.size > 1
+                  assign code = sku_parts[1] | strip | upcase
+                  break
+                endif
+              endfor
+              if code != blank
+                assign hex_key = ';' | append: code | append: '='
+                assign hex_tail = hex_map | split: hex_key
+                if hex_tail.size > 1
+                  assign hex = hex_tail[1] | split: ';' | first
+                endif
+              endif
+            -%}
+            <li>
+              <a class="u-board__colour" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
+                {%- render 'colour-chip', hex: hex, label: '', ring: false -%}
+                <span aria-hidden="true">{{ code | default: product.title | escape }}</span>
+              </a>
+            </li>
+          {%- endfor -%}
+        {%- endpaginate -%}
+        {% # theme-check-enable PaginationSize %}
+      </ul>
+    </div>
+  {%- endif -%}
+</div>
+
+<script src="{{ 'unika-colour.js' | asset_url }}" defer="defer"></script>
+<script src="{{ 'colour-matcher-cart.js' | asset_url }}" defer="defer"></script>
+<script src="{{ 'home-matcher.js' | asset_url }}" defer="defer"></script>
+
+{% stylesheet %}
+  .u-wrap.u-hero {
+    display: flex;
+    align-items: flex-start;
+    gap: 64px;
+    padding-top: 56px;
+    padding-bottom: 64px;
+  }
+
+  .u-hero__search,
+  .u-board {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .u-hero__title {
+    margin: 0;
+    font-weight: 800;
+    font-size: 4.6rem;
+    line-height: 1.08;
+  }
+
+  .u-hero__lede {
+    max-width: 34em;
+    margin: 20px 0 28px;
+    color: var(--u-muted);
+    font-size: 1.9rem;
+  }
+
+  .u-hero__label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+
+  .u-hero__input.u-input {
+    min-height: 56px;
+    padding: 0 16px;
+    font-size: 1.9rem;
+  }
+
+  .u-hero--solo .u-hero__input.u-input,
+  .u-hero--solo .u-matches {
+    max-width: 760px;
+  }
+
+  .u-matches {
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .u-matches:not(:empty) {
+    border-top: 1px solid var(--u-rule);
+  }
+
+  .u-match {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto 92px;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--u-rule);
+  }
+
+  .u-match__name {
+    font-weight: 700;
+  }
+
+  .u-match__range,
+  .u-match__key,
+  .u-match__none-stocked {
+    color: var(--u-muted-2);
+  }
+
+  .u-match__range,
+  .u-match__codes,
+  .u-match__none-stocked {
+    font-size: 1.5rem;
+  }
+
+  .u-match__codes {
+    text-align: right;
+  }
+
+  html body .u-match .colour-matcher-add {
+    width: 92px;
+    padding: 0;
+  }
+
+  .u-match__none-stocked {
+    text-align: center;
+  }
+
+  .u-matches__none,
+  .u-hero__more {
+    margin: 16px 0 0;
+  }
+
+  .u-matches__none {
+    color: var(--u-muted-2);
+  }
+
+  .u-board {
+    box-sizing: border-box;
+    padding: 28px;
+    border-radius: var(--u-radius-l);
+    background: var(--u-surface);
+  }
+
+  .u-board__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .u-board__title {
+    margin: 0;
+    font-weight: 700;
+    font-size: 2rem;
+  }
+
+  .u-board__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 14px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .u-board__colour {
+    display: block;
+    color: var(--u-muted);
+    font-size: 1.25rem;
+    line-height: 1.6;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .u-board__colour:hover {
+    color: var(--u-ink);
+    text-decoration: underline;
+  }
+
+  .u-board__colour:focus-visible {
+    outline: 3px solid var(--u-ink);
+    outline-offset: 2px;
+  }
+
+  @media screen and (max-width: 820px) {
+    .u-wrap.u-hero {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 40px;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .u-wrap.u-hero {
+      padding-top: 32px;
+      padding-bottom: 40px;
+    }
+
+    .u-hero__title {
+      font-size: 3.4rem;
+    }
+
+    .u-hero__lede {
+      font-size: 1.7rem;
+    }
+
+    .u-board {
+      padding: 20px 16px;
+    }
+
+    .u-board__grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    /* The codes move under the name so the name keeps room on a phone. */
+    .u-match {
+      grid-template-columns: 42px minmax(0, 1fr) 92px;
+      gap: 4px 12px;
+    }
+
+    .u-match .u-chip {
+      grid-row: span 2;
+    }
+
+    .u-match__codes {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      text-align: left;
+    }
+
+    .u-match > :last-child {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Home colour matcher",
+  "tag": "section",
+  "class": "u-home-matcher",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Find the ColorFill that matches your laminate"
+    },
+    {
+      "type": "textarea",
+      "id": "lede",
+      "label": "Supporting line",
+      "default": "299 laminates from Formica, Laminex, Prime, Duropal, Wilsonart and Egger, each matched to a ColorFill and TopSeal colour."
+    },
+    {
+      "type": "textarea",
+      "id": "orderable_handles",
+      "label": "Orderable product handles (fallback)",
+      "info": "Used only while the colorfill collection has no products. Comma-separated, at most 20. The Add button matches a laminate's ColorFill code against the code segment of each variant SKU (e.g. 71101338-CF402 -> CF402).",
+      "default": "colorfill-box,colorfill-tube-black,colorfill-tube-black-aurora,colorfill-tube-brown,colorfill-tube-coffee-cream,colorfill-tube-cool-palette,colorfill-tube-doeskin,colorfill-tube-glacier-nimbus,colorfill-tube-grey-dust,colorfill-tube-grey-glint,colorfill-tube-grey-oak,colorfill-tube-grey-slate-effect,colorfill-tube-grey-vellum,colorfill-tube-grey-vellum-copy,colorfill-tube-linear-oak-effect,colorfill-tube-oak-woodmix,colorfill-tube-polar-white,colorfill-tube-riverwash-monserat,colorfill-tube-sarsen-grey,colorfill-tube-soft-white,colorfill-tube-tavira,colorfill-tube-white-granite-gloss,colorfill-tube-white-grey-marble-copy"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Home colour matcher"
+    }
+  ]
+}
+{% endschema %}

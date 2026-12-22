@@ -273,3 +273,21 @@ html body .colour-matcher-add[data-state='success'] {
   outline: 3px solid var(--u-ink);
   outline-offset: 2px;
 }
+
+/* ---------- Text link ---------- */
+
+.u-link {
+  color: var(--u-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.u-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.u-link:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}

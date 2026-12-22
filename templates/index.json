@@ -1,228 +1,93 @@
-/*
- * ------------------------------------------------------------
- * IMPORTANT: The contents of this file are auto-generated.
- *
- * This file may be updated by the Shopify admin theme editor
- * or related systems. Please exercise caution as any changes
- * made to this file may be overwritten.
- * ------------------------------------------------------------
- */
 {
   "sections": {
-    "image_banner": {
-      "type": "image-banner",
+    "matcher": {
+      "type": "home-matcher",
+      "settings": {
+        "heading": "Find the ColorFill that matches your laminate",
+        "lede": "299 laminates from Formica, Laminex, Prime, Duropal, Wilsonart and Egger, each matched to a ColorFill and TopSeal colour."
+      }
+    },
+    "lines": {
+      "type": "home-product-lines",
       "blocks": {
-        "heading": {
-          "type": "heading",
+        "colorfill": {
+          "type": "line",
           "settings": {
-            "heading": "<strong>HIGH QUALITY, CUSTOM MADE INSTALLATION AND CARE SOLUTIONS FOR BENCHTOPS</strong>",
-            "heading_size": "h1"
+            "collection": "colorfill",
+            "description": "Colour-matched joint sealant and laminate repair, 41 colours."
           }
         },
-        "text": {
-          "type": "text",
+        "topseal": {
+          "type": "line",
           "settings": {
-            "text": "Our stocked Unika brand of products offer a full range of colour matched Adhesives, Sealants and speciality cleaners, for the fabrication, installation and aftercare of Laminate benchtop surfaces.",
-            "text_style": "body"
+            "collection": "topseal",
+            "description": "Colour-matched adhesive and sealant for upstands and splashbacks."
           }
         },
-        "button": {
-          "type": "buttons",
+        "mitrebond": {
+          "type": "line",
           "settings": {
-            "button_label_1": "SHOP ALL",
-            "button_link_1": "shopify://collections/all",
-            "button_style_secondary_1": false,
-            "button_label_2": "",
-            "button_link_2": "",
-            "button_style_secondary_2": false
+            "collection": "mitrebond",
+            "description": "Two-part rapid adhesive for mitres, bonds in seconds."
+          }
+        },
+        "bolts_and_rods": {
+          "type": "line",
+          "settings": {
+            "collection": "bolts-and-rods",
+            "description": "EasiBolt worktop connectors, compact bolts and hot rods."
+          }
+        },
+        "jigs": {
+          "type": "line",
+          "settings": {
+            "collection": "jigs",
+            "description": "Worktop, drainer and butler sink jigs for accurate joints."
+          }
+        },
+        "cleaners": {
+          "type": "line",
+          "settings": {
+            "collection": "cleaners",
+            "description": "Daily, gloss and super matte laminate cleaners."
           }
         }
       },
-      "block_order": [
-        "heading",
-        "text",
-        "button"
-      ],
-      "custom_css": [
-        ".button {font-weight: bold; --border-offset: unset; --buttons-border-opacity: unset;}",
-        ".button:hover {background-color: black; color: white;}",
-        ".banner__buttons {padding-top: 20px;}"
-      ],
+      "block_order": ["colorfill", "topseal", "mitrebond", "bolts_and_rods", "jigs", "cleaners"],
       "settings": {
-        "image": "shopify://shop_images/hero-new-white.svg",
-        "image_overlay": "shopify://shop_images/unika-hero-image.png",
-        "image_overlay_opacity": 0,
-        "image_height": "medium",
-        "desktop_content_position": "bottom-center",
-        "show_text_box": false,
-        "desktop_content_alignment": "left",
-        "color_scheme": "scheme-1",
-        "image_behavior": "none",
-        "mobile_content_alignment": "left",
-        "stack_images_on_mobile": false,
-        "show_text_below": false
+        "heading": "Shop by product"
       }
     },
-    "collection_list_A9kwyr": {
-      "type": "collection-list-custom",
+    "trade": {
+      "type": "home-trade-band",
       "blocks": {
-        "featured_collection_8zn49J": {
-          "type": "featured_collection",
+        "pricing": {
+          "type": "benefit",
           "settings": {
-            "collection": "rapid-adhesives",
-            "style_type": "primary"
+            "title": "Your pricing, applied",
+            "text": "Account pricing shows on every page once you are signed in. Larger orders earn more off automatically."
           }
         },
-        "featured_collection_Wem7Hr": {
-          "type": "featured_collection",
+        "invoice": {
+          "type": "benefit",
           "settings": {
-            "collection": "benchtop-installation",
-            "style_type": "primary"
+            "title": "One invoice a month",
+            "text": "Order as often as you need and settle it in one payment. Add your purchase order number at checkout."
           }
         },
-        "featured_collection_7xtzKp": {
-          "type": "featured_collection",
+        "codes": {
+          "type": "benefit",
           "settings": {
-            "collection": "benchtop-care",
-            "style_type": "secondary"
+            "title": "Order by code",
+            "text": "Type the codes you already know into the quick order pad and add a whole job to the cart in one go."
           }
         }
       },
-      "block_order": [
-        "featured_collection_8zn49J",
-        "featured_collection_Wem7Hr",
-        "featured_collection_7xtzKp"
-      ],
+      "block_order": ["pricing", "invoice", "codes"],
       "settings": {
-        "title": "Shop our categories",
-        "heading_size": "h2",
-        "color_scheme": "scheme-1",
-        "padding_top": 36,
-        "padding_bottom": 88
-      }
-    },
-    "featured_collection": {
-      "type": "featured-collection",
-      "custom_css": [],
-      "settings": {
-        "title": "<strong>POPULAR PRODUCTS</strong>",
-        "heading_size": "h2",
-        "description": "",
-        "show_description": true,
-        "description_style": "body",
-        "collection": "popular-products",
-        "products_to_show": 5,
-        "columns_desktop": 5,
-        "full_width": false,
-        "show_view_all": false,
-        "view_all_style": "solid",
-        "enable_desktop_slider": false,
-        "color_scheme": "scheme-ecc84250-9cdb-4d5f-8cf0-d7f4c1e3ef5e",
-        "image_ratio": "square",
-        "image_shape": "default",
-        "show_secondary_image": true,
-        "show_vendor": false,
-        "show_rating": true,
-        "quick_add": "none",
-        "columns_mobile": "2",
-        "swipe_on_mobile": false,
-        "padding_top": 48,
-        "padding_bottom": 36
-      }
-    },
-    "rich_text_ELCDbi": {
-      "type": "rich-text",
-      "blocks": {
-        "text_67XbLL": {
-          "type": "text",
-          "settings": {
-            "text": "<p><strong>WATCH THE PRODUCT VIDEOS TO SEE HOW UNIKA PRODUCTS CAN WORK FOR YOU</strong></p>"
-          }
-        },
-        "button_P3iact": {
-          "type": "button",
-          "settings": {
-            "button_label": "VIDEOS",
-            "button_link": "shopify://pages/resources",
-            "button_style_secondary": false,
-            "button_label_2": "",
-            "button_link_2": "",
-            "button_style_secondary_2": false
-          }
-        }
-      },
-      "block_order": [
-        "text_67XbLL",
-        "button_P3iact"
-      ],
-      "custom_css": [
-        ".button {font-weight: bold;}"
-      ],
-      "settings": {
-        "desktop_content_position": "center",
-        "content_alignment": "center",
-        "color_scheme": "scheme-fd1c7669-a453-43d7-9d7b-6a8b1b16b933",
-        "full_width": true,
-        "padding_top": 40,
-        "padding_bottom": 52
-      }
-    },
-    "multirow_xq7dgf": {
-      "type": "multirow",
-      "blocks": {
-        "row_JeE3nj": {
-          "type": "row",
-          "settings": {
-            "image": "shopify://shop_images/logo.png",
-            "caption": "",
-            "heading": "<strong>BEAUTY CRAFT SURFACES</strong>",
-            "text": "<p>Beauty Craft specialises in the use of both high pressure laminate and compact laminate, giving complete solutions for benchtops, surfaces and cubicles, for domestic and commercial applications. With over 30 years of industry experience Beauty Craft is now one of New Zealand’s largest independent fabricators, providing interior solutions that extend nationwide.</p>",
-            "button_label": "SEE MORE",
-            "button_link": "http://www.beautycraft.co.nz"
-          }
-        },
-        "row_MdYHKi": {
-          "type": "row",
-          "settings": {
-            "image": "shopify://shop_images/test.jpg",
-            "caption": "Partner",
-            "heading": "<strong>UNIKA</strong>",
-            "text": "<p>Unika offers a full range of colour matched Adhesives, Sealants and speciality cleaners, for the fabrication, installation and aftercare of every kind of work surface.  Surfaces include: Quartz, Granite, Laminate, Solid Wood, Solid Surface, Composite, Ceramic and Porcelain.</p>",
-            "button_label": "SEE MORE",
-            "button_link": "https://www.unika.co.uk"
-          }
-        }
-      },
-      "block_order": [
-        "row_JeE3nj",
-        "row_MdYHKi"
-      ],
-      "custom_css": [
-        ".button {font-weight: 600; --border-offset: unset; --buttons-border-opacity: unset;}",
-        ".button:hover {background-color: black;}"
-      ],
-      "settings": {
-        "image_height": "medium",
-        "desktop_image_width": "medium",
-        "heading_size": "h1",
-        "text_style": "body",
-        "button_style": "secondary",
-        "desktop_content_position": "middle",
-        "desktop_content_alignment": "left",
-        "image_layout": "alternate-left",
-        "section_color_scheme": "scheme-2",
-        "row_color_scheme": "",
-        "mobile_content_alignment": "left",
-        "padding_top": 36,
-        "padding_bottom": 36
+        "heading": "Trade accounts for benchtop fabricators"
       }
     }
   },
-  "order": [
-    "image_banner",
-    "collection_list_A9kwyr",
-    "featured_collection",
-    "rich_text_ELCDbi",
-    "multirow_xq7dgf"
-  ]
+  "order": ["matcher", "lines", "trade"]
 }
