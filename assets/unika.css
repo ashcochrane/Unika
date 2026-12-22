@@ -1278,3 +1278,506 @@ html body .cart-notification__heading {
 html body .cart-notification__links .button {
   min-height: 48px;
 }
+
+/* ---------- Header (announcement-bar, header, header-drawer) ---------- */
+
+/* Utility bar: Slate. The shipping message (NZ only) left, the GST basis right. */
+.u-utility {
+  background: var(--u-slate);
+  color: #ffffff;
+  font-size: 1.4rem;
+  line-height: 1.4;
+}
+
+.u-utility__inner {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.u-utility p {
+  margin: 0;
+}
+
+.u-utility a {
+  color: inherit;
+  text-underline-offset: 0.3rem;
+}
+
+.u-utility--basis-only .u-utility__inner {
+  justify-content: flex-end;
+}
+
+.u-header-wrapper {
+  display: block;
+  background: var(--u-ground);
+  color: var(--u-ink);
+}
+
+.u-header {
+  position: relative;
+}
+
+.u-header__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+.u-header__logo {
+  flex: none;
+  display: block;
+  color: var(--u-ink);
+}
+
+.u-header__logo img {
+  display: block;
+  width: 216px;
+  height: auto;
+}
+
+/* Search: one field, always visible from 990px; below that the search button
+   opens it as a row beneath the logo. */
+.u-search {
+  position: relative;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.u-search__form {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 4px 0 2px;
+  border: 2px solid var(--u-ink);
+  border-radius: var(--u-radius-s);
+  background: var(--u-ground);
+}
+
+.u-search__form:focus-within {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+.u-search__submit,
+.u-search__reset {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--u-ink);
+  cursor: pointer;
+}
+
+.u-search__reset.hidden {
+  display: none;
+}
+
+.u-search__reset .svg-wrapper,
+.u-search__reset svg {
+  width: 16px;
+  height: 16px;
+}
+
+.u-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--u-ink);
+  font: inherit;
+  font-size: 1.7rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.u-search__input:focus,
+.u-search__input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.u-search__input::placeholder {
+  color: var(--u-muted-2);
+  opacity: 1;
+}
+
+.u-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Predictive results drop from the field's border. */
+.u-search .predictive-search {
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  border: 1px solid var(--u-rule);
+  border-radius: var(--u-radius-l);
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.3);
+}
+
+.u-header__account {
+  flex: none;
+  color: var(--u-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.u-header__account:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+
+/* Cart: a Surface button with the word and a count badge. The badge is Ink, not
+   red: red is for Add and one short rule only. */
+.u-cart {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: var(--u-radius-s);
+  background: var(--u-surface);
+  color: var(--u-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.u-cart:hover {
+  background: var(--u-rule);
+}
+
+.u-cart__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.u-cart__count {
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--u-ink);
+  color: #ffffff;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.u-header__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--u-ink);
+  cursor: pointer;
+}
+
+.u-header__icon .icon,
+.u-header__icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Nav row: product lines left, tools right. */
+.u-nav {
+  border-top: 1px solid var(--u-rule);
+  border-bottom: 1px solid var(--u-rule);
+}
+
+.u-nav__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-height: 52px;
+}
+
+.u-nav__list {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.u-nav__link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--u-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.u-nav__link:hover,
+.u-nav__link[aria-current='page'] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.6rem;
+}
+
+/* The one red link: the Quick order pad. */
+html body .u-nav__link--pad {
+  color: var(--u-red);
+}
+
+.u-header :is(a, button, summary):focus-visible,
+.u-footer a:focus-visible,
+.u-utility a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Phone menu drawer (Dawn's header-drawer, restyled). */
+.u-phone-menu .menu-drawer {
+  border-top: 1px solid var(--u-rule);
+  background: var(--u-ground);
+  overflow-y: auto;
+}
+
+.u-phone-menu__nav {
+  padding: 8px 0 24px;
+}
+
+.u-phone-menu__list {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+
+.u-phone-menu__list + .u-phone-menu__list {
+  border-top: 1px solid var(--u-rule);
+}
+
+.u-phone-menu__link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  color: var(--u-ink);
+  font-size: 1.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.u-phone-menu__link:hover,
+.u-phone-menu__link[aria-current='page'] {
+  background: var(--u-surface);
+}
+
+.u-phone-menu__link:focus-visible {
+  outline-offset: -3px;
+}
+
+@media screen and (min-width: 990px) {
+  .u-header__search-toggle,
+  .u-phone-menu {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 989px) {
+  .u-header__main {
+    gap: 4px;
+    padding: 10px 8px 10px 16px;
+  }
+
+  .u-header__logo {
+    flex: 1;
+  }
+
+  .u-header__logo img {
+    width: 150px;
+  }
+
+  .u-header__account,
+  .u-nav {
+    display: none;
+  }
+
+  .u-search {
+    display: none;
+    flex: 1 0 100%;
+    order: 10;
+    margin: 6px 8px 0 0;
+  }
+
+  .u-header-wrapper--search-open .u-search {
+    display: block;
+  }
+
+  .u-header-wrapper--search-open .u-header__main {
+    padding-bottom: 12px;
+  }
+
+  .u-header__main {
+    border-bottom: 1px solid var(--u-rule);
+  }
+
+  /* The cart becomes an icon with a badge; "Cart" stays for screen readers. */
+  .u-cart {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+  }
+
+  .u-cart:hover {
+    background: transparent;
+  }
+
+  .u-cart__icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .u-cart__label {
+    position: absolute !important;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .u-cart__count {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    font-size: 1.2rem;
+    line-height: 18px;
+  }
+}
+
+@media screen and (max-width: 749px) {
+  .u-utility__inner {
+    justify-content: center;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 1.35rem;
+    text-align: center;
+  }
+
+  .u-utility__basis {
+    display: none;
+  }
+
+  .u-utility--basis-only {
+    display: none;
+  }
+}
+
+/* ---------- Footer (sections/footer.liquid) ---------- */
+
+.u-footer {
+  background: var(--u-slate);
+  color: #ffffff;
+  font-size: 1.6rem;
+}
+
+.u-footer__columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  padding-top: 48px;
+  padding-bottom: 28px;
+}
+
+html body .u-footer__heading {
+  margin: 0 0 8px;
+  color: #ffffff;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.u-footer__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.u-footer__link {
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--u-ground) 45%, var(--u-slate));
+  text-underline-offset: 0.3rem;
+}
+
+.u-footer__link:hover {
+  text-decoration-color: currentColor;
+}
+
+.u-footer__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-top: 20px;
+  padding-bottom: 28px;
+  border-top: 1px solid color-mix(in srgb, var(--u-ground) 18%, var(--u-slate));
+  color: color-mix(in srgb, var(--u-ground) 82%, var(--u-slate));
+  font-size: 1.4rem;
+}
+
+.u-footer__distribution {
+  margin: 0;
+}
+
+.u-footer__payment .list-payment {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+}
+
+@media screen and (max-width: 749px) {
+  .u-footer__columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 36px;
+  }
+
+  .u-footer__list a {
+    display: inline-block;
+    padding: 4px 0;
+  }
+}

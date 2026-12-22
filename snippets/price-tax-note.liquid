@@ -13,9 +13,12 @@
 
   Accepts:
   - class: {String} extra classes for the wrapper (optional)
+  - sentence: {Boolean} output the site-wide basis as plain text instead, e.g.
+    "All prices exclude GST" for the header's utility bar (optional)
 
   Usage:
   {% render 'price-tax-note' %}
+  {% render 'price-tax-note', sentence: true %}
 {% endcomment %}
 
 {%- liquid
@@ -27,12 +30,20 @@
   endcase
 -%}
 
-<span class="price__tax caption{% if class != blank %} {{ class }}{% endif %}">
+{%- if sentence -%}
   {%- if cart.taxes_included -%}
-    Incl. {{ tax_name }}
-  {%- elsif customer.b2b? -%}
-    Excl. {{ tax_name }}
+    All prices include {{ tax_name }}
   {%- else -%}
-    Excl. {{ tax_name }} — added at checkout
+    All prices exclude {{ tax_name }}
   {%- endif -%}
-</span>
+{%- else -%}
+  <span class="price__tax caption{% if class != blank %} {{ class }}{% endif %}">
+    {%- if cart.taxes_included -%}
+      Incl. {{ tax_name }}
+    {%- elsif customer.b2b? -%}
+      Excl. {{ tax_name }}
+    {%- else -%}
+      Excl. {{ tax_name }} — added at checkout
+    {%- endif -%}
+  </span>
+{%- endif -%}

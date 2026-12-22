@@ -17,22 +17,22 @@
         "footer-0": {
           "type": "link_list",
           "settings": {
-            "heading": "Store",
-            "menu": "footer"
+            "heading": "Shop",
+            "menu": "footer-shop"
           }
         },
         "footer-1": {
           "type": "link_list",
           "settings": {
-            "heading": "Resources",
-            "menu": "resources-menu"
+            "heading": "Trade",
+            "menu": "footer-trade"
           }
         },
         "link_list_T3j6KP": {
           "type": "link_list",
           "settings": {
-            "heading": "About",
-            "menu": "about-menu"
+            "heading": "Help",
+            "menu": "footer-help"
           }
         }
       },
@@ -41,22 +41,11 @@
         "footer-1",
         "link_list_T3j6KP"
       ],
-      "custom_css": [
-        ".footer {border-top: solid .1rem rgba(var(--color-foreground),.08);}"
-      ],
       "settings": {
-        "color_scheme": "scheme-3",
-        "newsletter_enable": false,
-        "newsletter_heading": "Subscribe to our emails",
-        "enable_follow_on_shop": false,
-        "show_social": false,
-        "enable_country_selector": true,
-        "enable_language_selector": false,
-        "payment_enable": true,
-        "show_policy": true,
-        "margin_top": 0,
-        "padding_top": 20,
-        "padding_bottom": 8
+        "contact_heading": "Contact",
+        "contact_phone": "",
+        "contact_email": "",
+        "payment_enable": true
       }
     }
   },

@@ -1,0 +1,34 @@
+{% comment %}
+  The inside of the header's cart link (#cart-icon-bubble): bag icon, the word
+  "Cart" (visually hidden on phones) and the item count. The count is spoken as
+  part of the link name and shown as a badge when the cart has items.
+
+  Rendered by the header and by sections/cart-icon-bubble.liquid, which Dawn's
+  cart scripts and colour-matcher-cart.js fetch to refresh the link's innerHTML
+  after an Add, so the two can never drift apart.
+
+  Usage:
+  {% render 'u-cart-link' %}
+{% endcomment %}
+
+<svg
+  class="u-cart__icon"
+  aria-hidden="true"
+  focusable="false"
+  width="22"
+  height="22"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+>
+  <path d="M5 8h14l-1.2 11H6.2L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/>
+</svg>
+<span class="u-cart__label">{{ 'templates.cart.cart' | t }}</span>
+{%- comment -%}No space before the comma, so the link reads "Cart, 2 items".{%- endcomment -%}
+<span class="visually-hidden">, {{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+{%- if cart.item_count > 0 -%}
+  <span class="u-cart__count" aria-hidden="true">
+    {%- if cart.item_count < 100 -%}{{ cart.item_count }}{%- else -%}99+{%- endif -%}
+  </span>
+{%- endif -%}
