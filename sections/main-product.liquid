@@ -661,6 +661,14 @@
                 </product-recommendations>
               {%- when 'icon-with-text' -%}
                 {% render 'icon-with-text', block: block %}
+              {%- when 'colorfill_siblings' -%}
+                <div {{ block.shopify_attributes }}>
+                  {% render 'colorfill-siblings', product: product, heading: block.settings.heading %}
+                </div>
+              {%- when 'colorfill_matches' -%}
+                <div {{ block.shopify_attributes }}>
+                  {% render 'colorfill-matches', product: product, heading: block.settings.heading %}
+                </div>
             {%- endcase -%}
           {%- endfor -%}
           <a href="{{ product.url }}" class="link product__view-details animate-arrow">
@@ -733,6 +741,36 @@
   "blocks": [
     {
       "type": "@app"
+    },
+    {
+      "type": "colorfill_siblings",
+      "name": "ColorFill colours",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Colours"
+        },
+        {
+          "type": "paragraph",
+          "content": "Swatch links to every product in the colorfill collection."
+        }
+      ]
+    },
+    {
+      "type": "colorfill_matches",
+      "name": "Laminate matches",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Matches these laminates"
+        }
+      ]
     },
     {
       "type": "text",

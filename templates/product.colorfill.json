@@ -106,6 +106,18 @@
             "text_style": "body"
           }
         },
+        "colorfill_siblings": {
+          "type": "colorfill_siblings",
+          "settings": {
+            "heading": "Colours"
+          }
+        },
+        "colorfill_matches": {
+          "type": "colorfill_matches",
+          "settings": {
+            "heading": "Matches these laminates"
+          }
+        },
         "inventory": {
           "type": "inventory",
           "settings": {
@@ -122,10 +134,12 @@
         "price",
         "sku",
         "description",
+        "colorfill_siblings",
         "variant_picker",
         "inventory",
         "quantity_selector",
         "buy_buttons",
+        "colorfill_matches",
         "collapsible-row-3",
         "collapsible-row-0",
         "collapsible-row-1",

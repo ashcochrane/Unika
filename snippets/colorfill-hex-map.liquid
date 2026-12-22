@@ -12,33 +12,40 @@
 
   Built once per page and split per row, which keeps a 90-row order pad to one
   pass over the metaobjects rather than one pass per row.
+
+  Paginated rather than `limit: 250`: there are 299 laminates, and a plain loop
+  stops at 250, so colours listed late got no hex. `by 300` is above the
+  documented maximum but is what the Colour Matcher already relies on (see
+  metaobject-datatable). Never render this inside another paginate tag.
 {% endcomment %}
 
-{%- liquid
-  assign map = ''
+{%- assign map = '' -%}
+{% # theme-check-disable PaginationSize %}
+{%- paginate shop.metaobjects.laminates.values by 300 -%}
+  {%- liquid
+    for laminate in shop.metaobjects.laminates.values
+      assign match = laminate.reference.value
 
-  for laminate in shop.metaobjects.laminates.values limit: 250
-    assign match = laminate.reference.value
+      assign cf_code = match.colorfill_code | strip | upcase
+      assign cf_hex = match.colorfill_hex | strip
+      if cf_code != blank and cf_hex != blank
+        assign cf_key = ';' | append: cf_code | append: '='
+        unless map contains cf_key
+          assign map = map | append: cf_key | append: cf_hex
+        endunless
+      endif
 
-    assign cf_code = match.colorfill_code | strip | upcase
-    assign cf_hex = match.colorfill_hex | strip
-    if cf_code != blank and cf_hex != blank
-      assign cf_key = ';' | append: cf_code | append: '='
-      unless map contains cf_key
-        assign map = map | append: cf_key | append: cf_hex
-      endunless
-    endif
-
-    assign ts_code = match.topseal_code | strip | upcase
-    assign ts_hex = match.topseal_hex | strip
-    if ts_code != blank and ts_hex != blank
-      assign ts_key = ';' | append: ts_code | append: '='
-      unless map contains ts_key
-        assign map = map | append: ts_key | append: ts_hex
-      endunless
-    endif
-  endfor
-
-  assign map = map | append: ';'
--%}
+      assign ts_code = match.topseal_code | strip | upcase
+      assign ts_hex = match.topseal_hex | strip
+      if ts_code != blank and ts_hex != blank
+        assign ts_key = ';' | append: ts_code | append: '='
+        unless map contains ts_key
+          assign map = map | append: ts_key | append: ts_hex
+        endunless
+      endif
+    endfor
+  -%}
+{%- endpaginate -%}
+{% # theme-check-enable PaginationSize %}
+{%- assign map = map | append: ';' -%}
 {{- map -}}

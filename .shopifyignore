@@ -20,3 +20,4 @@ docs/*
 .gitignore
 scripts/*
 docs/reference/
+tools/*
