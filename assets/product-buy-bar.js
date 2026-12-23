@@ -60,6 +60,8 @@
   }
 
   if (typeof module !== 'undefined') module.exports = { moneyFormatter, totalText };
+  // The colour range page's cart bar writes money the same way (assets/colour-range.js).
+  if (typeof window !== 'undefined') window.UnikaMoney = { moneyFormatter };
   if (typeof customElements === 'undefined' || customElements.get('product-buy-bar')) return;
 
   customElements.define(

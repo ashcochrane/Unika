@@ -4,10 +4,17 @@
       "type": "colour-range",
       "settings": {
         "line": "topseal",
-        "show_format_switch": false,
-        "description": "Colour-matched adhesive and sealant for worktops, upstands, splashbacks and wall panels, in 290 ml cartridges."
+        "description": "Colour-matched adhesive and sealant for worktops, upstands, splashbacks and wall panels. [count] colours, in 290 ml cartridges.",
+        "price_unit": "per cartridge",
+        "sold_out_due_back": true,
+        "free_shipping_threshold": 250,
+        "free_shipping_sentence": "[amount] more for free NZ shipping",
+        "free_shipping_reached": "Free NZ shipping on this order",
+        "free_shipping_country": "NZ"
       }
     }
   },
-  "order": ["main"]
+  "order": [
+    "main"
+  ]
 }

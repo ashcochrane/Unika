@@ -6,7 +6,8 @@ import vm from 'node:vm';
 // Theme script, run as a classic script (see unika-colour.test.mjs).
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/colour-range.js', import.meta.url), 'utf8'), sandbox);
-const { addLabel, matchesFilter, actionFor, cellView, summaryText, cartQuantities } = sandbox.module.exports;
+const { matchesFilter, variantFor, cellView, headingText, leadVariant, shippingLine, cartQuantities, storedFormat } =
+  sandbox.module.exports;
 // The refusal classifier is shared with the matchers, in unika-colour.js.
 const shared = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), shared);
@@ -14,20 +15,28 @@ const { addFailure } = shared.module.exports;
 // Objects made inside the sandbox have another realm's prototype; copy them out.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+// The formatter behind the buy bar's total; the cart bar uses the same one.
+const money = { module: { exports: {} } };
+vm.runInNewContext(readFileSync(new URL('../../assets/product-buy-bar.js', import.meta.url), 'utf8'), money);
+const nzd = money.module.exports.moneyFormatter('$1,234,567.89 NZD');
+
 const formats = [
   { key: 'tube', only: 'Tube only' },
-  { key: 'kit', only: 'Kit only' },
+  { key: 'kit', only: 'Boxed kit only' },
 ];
 
-const tube = { id: 11, code: 'CF436', price: '$13.38 NZD', pack: 'each', available: true };
-const kit = { id: 12, code: 'CB436', price: '$17.35 NZD', pack: 'each', available: true };
-const lightStone = { name: 'Light Stone', family: 'white', variants: { tube, kit } };
-
-test('the Add label counts what is already in the cart', () => {
-  assert.equal(addLabel(0), 'Add');
-  assert.equal(addLabel(1), '1 in cart, add');
-  assert.equal(addLabel(12), '12 in cart, add');
-});
+// Liquid sends, per format, the one variant this buyer adds; ids are all of
+// the format's variants (its Single and its Outer).
+const tube = { id: 11, ids: [11, 13], code: 'CF436', price: '$13.38 NZD', pack: 'each', outer: false, available: true };
+const kit = { id: 12, ids: [12, 14], code: 'CB436', price: '$17.35 NZD', pack: 'each', outer: false, available: true };
+const tubeOuter = { ...tube, id: 13, price: '$104.87 NZD', pack: 'per outer of 9', outer: true };
+const lightStone = {
+  name: 'Light Stone',
+  code: 'CF436',
+  codes: ['CF436', 'CB436'],
+  family: 'white',
+  variants: { tube, kit },
+};
 
 test('filters by family and by name or any format code', () => {
   assert.equal(matchesFilter(lightStone, '', 'all'), true);
@@ -40,117 +49,124 @@ test('filters by family and by name or any format code', () => {
   assert.equal(matchesFilter(lightStone, 'walnut', 'all'), false);
 });
 
-test('Add uses the chosen format and counts only that variant', () => {
-  assert.deepEqual(plain(actionFor(lightStone, 'tube', formats, {})), {
-    kind: 'add',
-    variant: tube,
-    label: 'Add',
-    inCart: 0,
-  });
-  assert.deepEqual(plain(actionFor(lightStone, 'kit', formats, { 11: 3, 12: 2 })), {
-    kind: 'add',
-    variant: kit,
-    label: '2 in cart, add',
-    inCart: 2,
-  });
+test('the Format control chooses which variant is added', () => {
+  assert.deepEqual(plain(variantFor(lightStone, 'tube', false)), tube);
+  assert.deepEqual(plain(variantFor(lightStone, 'kit', false)), kit);
+  assert.equal(variantFor(lightStone, 'kit', false).price, '$17.35 NZD');
 });
 
-test('a sold-out variant shows Sold out, not an Add that fails', () => {
+test('a colour with one format has no variant in the other', () => {
+  assert.equal(variantFor({ ...lightStone, variants: { tube } }, 'kit', false), null);
+  assert.equal(variantFor({ ...lightStone, variants: {} }, 'tube', false), null);
+  const topseal = { name: 'Black', variants: { one: { ...tube, code: 'TS290010' } } };
+  assert.equal(variantFor(topseal, 'one', false).code, 'TS290010');
+});
+
+test('a buyer of outers only is never given a Single', () => {
+  assert.equal(variantFor({ ...lightStone, variants: { tube: tubeOuter } }, 'tube', true).id, 13);
+  assert.equal(variantFor(lightStone, 'tube', true), null);
+  assert.equal(variantFor({ ...lightStone, variants: { tube: tubeOuter } }, 'tube', false).id, 13);
+});
+
+test('headings count colours in stock, due back or sold out', () => {
+  assert.equal(headingText(22, true, true), '22 colours in stock');
+  assert.equal(headingText(1, true, true), '1 colour in stock');
+  assert.equal(headingText(0, true, false), 'No colours in stock');
+  assert.equal(headingText(19, false, true), '19 colours due back');
+  assert.equal(headingText(1, false, true), '1 colour due back');
+  assert.equal(headingText(0, false, true), 'No colours due back');
+  assert.equal(headingText(19, false, false), '19 colours sold out');
+  assert.equal(headingText(1, false, false), '1 colour sold out');
+});
+
+test('the cart bar says how far the cart is from free shipping', () => {
+  const line = (total) =>
+    shippingLine(total, 25000, '[amount] more for free NZ shipping', 'Free NZ shipping on this order', nzd);
+  assert.equal(line(4014), '$209.86 NZD more for free NZ shipping');
+  assert.equal(line(24999), '$0.01 NZD more for free NZ shipping');
+  assert.equal(line(25000), 'Free NZ shipping on this order');
+  assert.equal(line(25001), 'Free NZ shipping on this order');
+});
+
+test('no shipping line without a sentence, a threshold or a way to write money', () => {
+  assert.equal(shippingLine(4014, 25000, '', 'Free', nzd), '');
+  assert.equal(shippingLine(4014, 25000, '  ', 'Free', nzd), '');
+  assert.equal(shippingLine(25000, 25000, '[amount] more', '', nzd), '');
+  assert.equal(shippingLine(4014, 0, '[amount] more', 'Free', nzd), '');
+  assert.equal(shippingLine(4014, NaN, '[amount] more', 'Free', nzd), '');
+  assert.equal(shippingLine(4014, 25000, '[amount] more', 'Free', null), '');
+  assert.equal(shippingLine(4014, 25000, undefined, undefined, nzd), '');
+});
+
+const view = (colour, format, quantities, failure, wantOuter = false) =>
+  plain(cellView(colour, { format, formats, wantOuter, line: 'ColorFill' }, quantities || {}, failure));
+
+test('the plus names the colour, and the quantity once some are in the cart', () => {
+  assert.deepEqual(view(lightStone, 'tube'), {
+    kind: 'add',
+    quantity: 0,
+    name: 'Add ColorFill Light Stone, CF436',
+    maxed: false,
+    message: '',
+  });
+  const two = view(lightStone, 'kit', { 11: 3, 12: 2 });
+  assert.equal(two.quantity, 2);
+  // Starts with what the button shows (WCAG 2.5.3).
+  assert.equal(two.name, '2 in cart, add ColorFill Light Stone, CB436');
+});
+
+test('the quantity counts every pack of the chosen format', () => {
+  assert.equal(view(lightStone, 'tube', { 11: 2, 13: 1, 12: 5 }).quantity, 3);
+});
+
+test('a sold-out variant shows a note, not a plus that fails', () => {
   const colour = { ...lightStone, variants: { tube: { ...tube, available: false }, kit } };
-  assert.deepEqual(plain(actionFor(colour, 'tube', formats, {})), { kind: 'note', label: 'Sold out' });
+  assert.deepEqual(view(colour, 'tube'), { kind: 'note', label: 'Sold out', message: '' });
+  assert.equal(view(colour, 'kit').kind, 'add');
 });
 
 test('a colour without the chosen format names the format it does come in', () => {
-  const tubeOnly = { ...lightStone, variants: { tube } };
-  const kitOnly = { ...lightStone, variants: { kit } };
-  assert.deepEqual(plain(actionFor(tubeOnly, 'kit', formats, {})), { kind: 'note', label: 'Tube only' });
-  assert.deepEqual(plain(actionFor(kitOnly, 'tube', formats, {})), { kind: 'note', label: 'Kit only' });
-  assert.deepEqual(plain(actionFor({ ...lightStone, variants: {} }, 'tube', formats, {})), {
-    kind: 'note',
-    label: 'Sold out',
-  });
-});
-
-test('the line above the grid counts only colours that can be added', () => {
-  const walnut = { name: 'Walnut', family: 'dark', variants: { tube: { ...tube, id: 21, available: false }, kit } };
-  const black = { name: 'Black', family: 'dark', variants: { kit } };
-  const text = (colours, format) => summaryText(colours, format).text;
-  assert.equal(text([lightStone, walnut, black], 'tube'), '1 colour, $13.38 NZD each');
-  assert.equal(text([lightStone, walnut, black], 'kit'), '3 colours, $17.35 NZD each');
-  const outer = { ...tube, price: '$104.87 NZD', pack: 'per outer of 9' };
-  assert.equal(
-    text([{ ...lightStone, variants: { tube: outer } }, lightStone], 'tube'),
-    '2 colours, $104.87 NZD per outer of 9',
-  );
-  assert.equal(text([], 'tube'), '');
-});
-
-test('the tax note is hidden when the line above the grid has no price', () => {
-  const walnut = { name: 'Walnut', family: 'dark', variants: { tube: { ...tube, available: false } } };
-  const maxed = { name: 'Brown', family: 'oak', variants: { tube: { ...tube, maxed: true } } };
-  assert.deepEqual(plain(summaryText([walnut, maxed], 'tube')), {
-    text: 'None of these colours is in stock',
-    priced: false,
-  });
-  assert.equal(summaryText([lightStone], 'tube').priced, true);
-  assert.equal(summaryText([], 'tube').priced, false);
-});
-
-test('the accessible name starts with the visible label and names the colour', () => {
-  const view = (colour, format, quantities, failure) =>
-    plain(cellView(colour, format, formats, quantities || {}, failure));
-  assert.deepEqual(view(lightStone, 'tube'), {
-    kind: 'add',
-    label: 'Add',
-    name: 'Add Light Stone CF436',
-    outlined: false,
-    message: '',
-  });
-  assert.deepEqual(view(lightStone, 'kit', { 12: 2 }), {
-    kind: 'add',
-    label: '2 in cart, add',
-    name: '2 in cart, add Light Stone CB436',
-    outlined: true,
-    message: '',
-  });
-  const soldOut = { ...lightStone, variants: { tube: { ...tube, available: false }, kit } };
-  assert.equal(view(soldOut, 'tube').name, 'Sold out, Light Stone CF436');
-  const tubeOnly = { ...lightStone, code: 'CF436', variants: { tube } };
-  assert.equal(view(tubeOnly, 'kit').name, 'Tube only, Light Stone CF436');
-  const kitOnly = { ...lightStone, code: 'CB436', variants: { kit } };
-  assert.equal(view(kitOnly, 'tube').name, 'Kit only, Light Stone CB436');
-  for (const v of [view(soldOut, 'tube'), view(tubeOnly, 'kit'), view(lightStone, 'tube', { 11: 1 })]) {
-    assert.ok(v.name.startsWith(v.label), v.name);
-  }
+  assert.equal(view({ ...lightStone, variants: { tube } }, 'kit').label, 'Tube only');
+  assert.equal(view({ ...lightStone, variants: { kit } }, 'tube').label, 'Boxed kit only');
+  assert.equal(view({ ...lightStone, variants: {} }, 'tube').label, 'Sold out');
+  // The other format is no use to a buyer who cannot add it either.
+  assert.equal(view({ ...lightStone, variants: { tube } }, 'kit', {}, undefined, true).label, 'Sold out');
 });
 
 test("a failed add: retry for network errors, the store's reason for a refusal", () => {
-  const retry = (view) => plain(cellView(lightStone, 'tube', formats, {}, view));
-  assert.deepEqual(retry(addFailure(0, null)), {
-    kind: 'add',
-    label: 'Try again',
-    name: 'Try again, add Light Stone CF436',
-    outlined: false,
-    message: '',
-  });
+  const retry = view(lightStone, 'tube', {}, addFailure(0, null));
+  assert.equal(retry.kind, 'add');
+  assert.equal(retry.message, 'The cart did not answer. Try again.');
   const refused = addFailure(422, { status: 422, description: 'Cannot add this right now.' });
   assert.deepEqual(plain(refused), { kind: 'refused', message: 'Cannot add this right now.' });
-  assert.equal(retry(refused).label, 'Add');
-  assert.equal(retry(refused).message, 'Cannot add this right now.');
-  const maxedVariant = { ...lightStone, variants: { tube: { ...tube, maxed: true }, kit } };
-  const maxed = plain(
-    cellView(
-      maxedVariant,
-      'tube',
-      formats,
-      { 11: 2 },
-      addFailure(422, { description: "You can't add more Light Stone to the cart." }),
-    ),
-  );
-  assert.equal(maxed.kind, 'note');
-  assert.equal(maxed.label, 'No more in stock');
-  assert.equal(maxed.name, 'No more in stock, Light Stone CF436');
-  assert.equal(maxed.message, "You can't add more Light Stone to the cart.");
+  assert.equal(view(lightStone, 'tube', {}, refused).message, 'Cannot add this right now.');
+});
+
+test('once the cart holds all there is, the quantity stays and the reason shows', () => {
+  const colour = { ...lightStone, variants: { tube: { ...tube, maxed: true }, kit } };
+  const failure = addFailure(422, { description: 'The maximum quantity of this item is already in your cart.' });
+  assert.deepEqual(view(colour, 'tube', { 11: 2 }, failure), {
+    kind: 'add',
+    quantity: 2,
+    name: '2 in cart, no more in stock, ColorFill Light Stone, CF436',
+    maxed: true,
+    message: 'No more in stock',
+  });
+  assert.equal(view(colour, 'kit', { 11: 2 }).maxed, false);
+});
+
+test('the price beside the heading is that of the first colour that can be added', () => {
+  const walnut = { name: 'Walnut', variants: { tube: { ...tube, id: 21, price: '$9.00 NZD', available: false } } };
+  assert.equal(leadVariant([walnut, lightStone], 'tube', false).price, '$13.38 NZD');
+  assert.equal(leadVariant([walnut, lightStone], 'kit', false).price, '$17.35 NZD');
+  assert.equal(leadVariant([walnut], 'tube', false), null);
+  assert.equal(leadVariant([], 'tube', false), null);
+});
+
+test('a remembered format counts only while the page offers it', () => {
+  assert.equal(storedFormat('kit', formats, 'tube'), 'kit');
+  assert.equal(storedFormat('one', formats, 'tube'), 'tube');
+  assert.equal(storedFormat(null, formats, 'tube'), 'tube');
 });
 
 test('a 422 is read for whether any more can be added', () => {
@@ -167,18 +183,13 @@ test('a 422 is read for whether any more can be added', () => {
   assert.equal(addFailure(0, null).kind, 'retry');
 });
 
-test('No more in stock replaces Add once the cart holds all there is', () => {
-  const colour = { ...lightStone, variants: { tube: { ...tube, maxed: true }, kit } };
-  assert.deepEqual(plain(actionFor(colour, 'tube', formats, {})), { kind: 'note', label: 'No more in stock' });
-});
-
 test('cart quantities add up lines of the same variant', () => {
   assert.deepEqual(
     plain(
       cartQuantities([
-        [11, 2],
-        [12, 1],
-        [11, 3],
+        { variant_id: 11, quantity: 2 },
+        { variant_id: 12, quantity: 1 },
+        { variant_id: 11, quantity: 3 },
       ]),
     ),
     { 11: 5, 12: 1 },

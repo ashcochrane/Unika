@@ -1,17 +1,21 @@
 {% comment %}
-  A product line's colours as a chip grid (ColorFill, TopSeal): a joiner filters
-  by name, code or colour family, picks a format, and adds colours one click at
+  A product line's colours as swatch cards (ColorFill, TopSeal): a joiner filters
+  by name, code or colour family, picks a format, and adds colours one press at
   a time. Used by templates/collection.colorfill.json and collection.topseal.json.
 
-  Every colour is in the page; assets/colour-range.js filters in the browser.
-  Each cell <li data-u-colour> carries, per format, the one variant its Add
-  button adds, as JSON in data-variants: {format: {id, code, price, pack,
-  available}}. That variant is the format's Single, or its Outer for an AU trade
-  buyer (snippets/au-trade-buyer), picked by the Pack (or Quantity) option value
-  as snippets/variant-code-map-entries does. A colour with no variant in the
-  chosen format shows "Tube only" or "Kit only"; a sold-out one "Sold out".
+  Colours in stock come first, in a grid with a plus button each; those sold out
+  in every format follow in a band of their own and link to their page. Every
+  colour is in the page; assets/colour-range.js filters in the browser.
 
-  Without scripts, each Add posts the default format's variant to /cart/add.
+  A cell in stock carries, per format, the one variant its plus adds, as JSON in
+  data-variants: {format: {id, ids, code, price, pack, outer, available}}. That
+  variant is the format's Single, or its Outer for an AU trade buyer
+  (snippets/au-trade-buyer), picked by the Pack (or Quantity) option value as
+  snippets/variant-code-map-entries does; an AU trade buyer is never given a
+  Single. ids are all the format's variants, for the quantity in the cart.
+
+  Without scripts every colour is listed with its price, each plus posts the
+  first format's variant to /cart/add, and the filter bar does not show.
 
   The hex maps paginate the laminate metaobjects, so they are captured before
   the collection's paginate (no nested paginate in Liquid).
@@ -24,20 +28,19 @@
   paginate, which starts at the first colour but stops at 50: past 50 colours,
   ?page=2 lists the first 50. layout/theme.liquid gives those URLs the range's
   own canonical and title.
+
+  Styles: "Colour range" in assets/unika.css.
 {% endcomment %}
 
-{{ 'component-price.css' | asset_url | stylesheet_tag }}
 <script src="{{ 'unika-colour.js' | asset_url }}" defer="defer"></script>
+<script src="{{ 'product-buy-bar.js' | asset_url }}" defer="defer"></script>
 <script src="{{ 'colour-matcher-cart.js' | asset_url }}" defer="defer"></script>
 <script src="{{ 'colour-range.js' | asset_url }}" defer="defer"></script>
 
 {%- liquid
   assign line = section.settings.line
   assign range = collections[collection.handle]
-  assign description = collection.description | strip_html | strip
-  if description == blank
-    assign description = section.settings.description
-  endif
+  assign due_back = section.settings.sold_out_due_back
 
   assign matcher_url = '/pages/colour-matcher'
   if pages['colour-matcher'] != blank
@@ -46,6 +49,10 @@
   assign pad_url = '/pages/order-pad'
   if pages['order-pad'] != blank
     assign pad_url = pages['order-pad'].url
+  endif
+  assign contact_url = '/pages/contact'
+  if pages.contact != blank
+    assign contact_url = pages.contact.url
   endif
 
   capture au_trade
@@ -57,61 +64,370 @@
   endif
 
   if line == 'colorfill'
+    assign line_name = 'ColorFill'
     assign format_keys = 'tube,kit' | split: ','
-    assign formats_json = '[{"key":"tube","label":"Tube","only":"Tube only"},{"key":"kit","label":"Boxed kit","only":"Kit only"}]'
+    assign formats_json = '[{"key":"tube","detail":"Tube 25 g","only":"Tube only"},{"key":"kit","detail":"Boxed kit 25 g","only":"Boxed kit only"}]'
+    assign lead_label = 'Tube 25 g, '
+    capture hex_map
+      render 'colorfill-hex-map'
+    endcapture
   else
+    assign line_name = 'TopSeal'
     assign format_keys = 'one' | split: ','
-    assign formats_json = '[{"key":"one","label":"","only":""}]'
+    assign formats_json = '[{"key":"one","detail":"Cartridge 290 ml","only":""}]'
+    assign lead_label = 'Cartridge 290 ml, '
+    capture hex_map
+      render 'topseal-hex-map'
+    endcapture
   endif
+  assign hex_map = hex_map | strip
   assign default_format = format_keys | first
+-%}
+
+{%- if current_page > 1 -%}
+  {%- assign colours = range.products | sort_natural: 'title' -%}
+{%- else -%}
+  {% # theme-check-disable PaginationSize %}
+  {%- paginate range.products by 250 -%}
+    {%- assign colours = range.products | sort_natural: 'title' -%}
+  {%- endpaginate -%}
+  {% # theme-check-enable PaginationSize %}
+{%- endif -%}
+
+{%- comment -%}
+  Both lists are built before the page opens: the headings, the lowest price and
+  the Format control depend on what the loop finds.
+{%- endcomment -%}
+{%- liquid
+  assign in_stock_cells = ''
+  assign sold_out_cells = ''
+  assign in_stock_count = 0
+  assign addable_count = 0
+  assign sold_out_count = 0
+  assign seen_formats = ''
+  assign lead_variant = null
+  assign lead_pack = ''
+  assign lowest = null
+  assign lowest_pack = ''
+-%}
+{%- for colour in colours -%}
+  {%- liquid
+    assign hex = ''
+    assign codes = ''
+    assign variants_json = ''
+    assign default_variant = null
+    assign default_pack = ''
+    assign can_add = false
+
+    for key in format_keys
+      assign pick = null
+      assign fallback = null
+      assign format_ids = ''
+      for variant in colour.variants
+        assign variant_format = 'one'
+        if line == 'colorfill'
+          assign format_value = variant.option1 | downcase
+          if format_value contains 'tube'
+            assign variant_format = 'tube'
+          else
+            assign variant_format = 'kit'
+          endif
+        endif
+        if variant_format == key
+          assign format_ids = format_ids | append: ',' | append: variant.id
+          assign pack_value = variant.options | last
+          assign is_single = false
+          if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
+            assign is_single = true
+          endif
+          if wants == 'Single'
+            if fallback == null
+              assign fallback = variant
+            endif
+            if is_single and pick == null
+              assign pick = variant
+            endif
+          elsif is_single == false
+            assign fallback = variant
+            if pack_value contains 'Outer' and pick == null
+              assign pick = variant
+            endif
+          endif
+        endif
+      endfor
+      if pick == null
+        assign pick = fallback
+      endif
+
+      if pick != null
+        unless seen_formats contains key
+          assign seen_formats = seen_formats | append: key | append: ' '
+        endunless
+        assign parts = pick.sku | split: '-'
+        assign pick_code = parts[1] | strip | upcase
+        assign codes = codes | append: ' ' | append: pick_code
+        if hex == blank and pick_code != blank
+          assign lookup = pick_code | replace_first: 'CB', 'CF'
+          assign needle = ';' | append: lookup | append: '='
+          assign tail = hex_map | split: needle
+          if tail.size > 1
+            assign hex = tail[1] | split: ';' | first
+          endif
+        endif
+
+        assign pack_value = pick.options | last
+        assign is_outer = true
+        if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
+          assign pack = 'each'
+          assign is_outer = false
+        elsif pack_value contains 'Outer'
+          assign pack = 'per ' | append: pack_value | downcase
+        else
+          assign pack = 'per pack of ' | append: pack_value
+        endif
+        if pick.available
+          assign can_add = true
+        endif
+
+        capture entry
+          echo key | json
+          echo ':{"id":'
+          echo pick.id
+          echo ',"ids":['
+          echo format_ids | remove_first: ','
+          echo '],"code":'
+          echo pick_code | json
+          echo ',"price":'
+          echo pick.price | money_with_currency | strip_html | json
+          echo ',"pack":'
+          echo pack | json
+          echo ',"outer":'
+          echo is_outer
+          echo ',"available":'
+          echo pick.available
+          echo '}'
+        endcapture
+        if variants_json != blank
+          assign variants_json = variants_json | append: ','
+        endif
+        assign variants_json = variants_json | append: entry
+
+        if key == default_format
+          assign default_variant = pick
+          assign default_pack = pack
+          if lowest == null or pick.price < lowest
+            assign lowest = pick.price
+            assign lowest_pack = pack
+          endif
+        endif
+      endif
+    endfor
+
+    assign variants_json = '{' | append: variants_json | append: '}'
+
+    # An AU trade buyer has no variant of a colour that comes in Singles only;
+    # it is still listed, by the code of its first variant.
+    if codes == blank
+      assign parts = colour.variants.first.sku | split: '-'
+      assign codes = parts[1] | strip | upcase
+    endif
+    assign codes = codes | strip
+    assign first_code = codes | split: ' ' | first
+
+    # The colour from "ColorFill – Light Stone" or "TopSeal Cartridge - Black", as main-product does.
+    assign colour_name = colour.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+
+    assign default_available = false
+    if default_variant != null and default_variant.available
+      assign default_available = true
+      assign addable_count = addable_count | plus: 1
+      if lead_variant == null
+        assign lead_variant = default_variant
+        assign lead_pack = default_pack
+      endif
+    endif
+  -%}
+  {%- capture price_text -%}
+    {%- if default_variant != null -%}{{ default_variant.price | money_with_currency }} {{ default_pack }}{%- endif -%}
+  {%- endcapture -%}
+
+  {%- if can_add -%}
+    {%- assign in_stock_count = in_stock_count | plus: 1 -%}
+    {%- liquid
+      assign own_price = false
+      if lead_variant != null and default_variant != null
+        if default_variant.price != lead_variant.price or default_pack != lead_pack
+          assign own_price = true
+        endif
+      endif
+    -%}
+    {%- capture cell -%}
+      <li
+        class="u-range__cell"
+        data-u-colour
+        data-name="{{ colour_name | escape }}"
+        data-codes="{{ codes | escape }}"
+        data-hex="{{ hex | escape }}"
+        data-variants="{{ variants_json | escape }}"
+      >
+        <a href="{{ colour.url }}" class="u-range__link">
+          {% render 'swatch-card', hex: hex, size: 'md' %}
+          <span class="u-range__text">
+            <span class="u-range__name">{{ colour_name | escape }}</span>
+            <span class="u-range__code"
+              ><span data-u-colour-code>{{ first_code | escape }}</span
+              ><span class="u-range__note" data-u-colour-note>
+                {%- if default_variant == null -%}, boxed kit only
+                {%- elsif default_available == false -%}, sold out
+                {%- endif -%}
+              </span></span
+            >
+            <span class="u-range__price" data-u-colour-price {% unless own_price %}hidden{% endunless %}>
+              {{- price_text -}}
+            </span>
+          </span>
+        </a>
+        <form
+          action="{{ routes.cart_add_url }}"
+          method="post"
+          class="u-range__form"
+          data-u-colour-form
+          {% unless default_available %}
+            hidden
+          {% endunless %}
+        >
+          <input type="hidden" name="id" value="{{ default_variant.id }}">
+          <input type="hidden" name="quantity" value="1">
+          <button
+            type="submit"
+            class="u-range__add"
+            aria-label="Add {{ line_name }} {{ colour_name | escape }}, {{ first_code | escape }}"
+          >
+            <span class="u-range__quantity" data-u-colour-quantity></span>
+          </button>
+        </form>
+        <p class="u-range__message" data-u-colour-message hidden></p>
+      </li>
+    {%- endcapture -%}
+    {%- assign in_stock_cells = in_stock_cells | append: cell -%}
+  {%- else -%}
+    {%- assign sold_out_count = sold_out_count | plus: 1 -%}
+    {%- capture cell -%}
+      <li
+        class="u-range__due-cell"
+        data-u-colour
+        data-name="{{ colour_name | escape }}"
+        data-codes="{{ codes | escape }}"
+        data-hex="{{ hex | escape }}"
+      >
+        <a href="{{ colour.url }}" class="u-range__due-link">
+          {% render 'swatch-card', hex: hex, size: 'sm' %}
+          <span class="u-range__due-text">
+            <span class="u-range__name">{{ colour_name | escape }}</span>
+            <span class="u-range__code">{{ first_code | escape }}</span>
+            <span class="u-range__price" hidden>{{ price_text }}</span>
+          </span>
+        </a>
+      </li>
+    {%- endcapture -%}
+    {%- assign sold_out_cells = sold_out_cells | append: cell -%}
+  {%- endif -%}
+{%- endfor -%}
+
+{%- liquid
+  assign description = collection.description | strip_html | strip | default: section.settings.description
+  assign description = description | replace: '[count]', colours.size
+
+  assign has_format_choice = false
+  if seen_formats contains 'tube' and seen_formats contains 'kit'
+    assign has_format_choice = true
+  endif
+
+  assign lowest_unit = lowest_pack
+  if lowest_pack == 'each' and section.settings.price_unit != blank
+    assign lowest_unit = section.settings.price_unit | strip
+  endif
+
+  # The free shipping offer holds in one country only, named in the settings.
+  assign show_shipping = false
+  assign shipping_country = section.settings.free_shipping_country | strip | upcase
+  assign visitor_country = localization.country.iso_code | upcase
+  if section.settings.free_shipping_sentence != blank and section.settings.free_shipping_threshold != blank
+    if shipping_country == blank or shipping_country == visitor_country
+      assign show_shipping = true
+    endif
+  endif
 -%}
 
 <colour-range
   class="u-range"
-  data-section-id="{{ section.id }}"
   data-format="{{ default_format }}"
   data-formats="{{ formats_json | escape }}"
+  data-line="{{ line_name }}"
+  data-hint="RangeHint-{{ section.id }}"
+  data-money-sample="{{ 123456789 | money_with_currency | strip_html | escape }}"
+  {% if wants == 'Outer' %}
+    data-want-outer
+  {% endif %}
+  {% if due_back %}
+    data-due-back
+  {% endif %}
 >
-  <div class="u-wrap">
-    <nav class="u-crumbs u-range__crumbs" aria-label="Breadcrumb">
-      <a href="{{ routes.root_url }}">Home</a>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page">{{ collection.title | escape }}</span>
-    </nav>
+  <div class="u-range__hero">
+    <div class="u-wrap">
+      <nav class="u-crumbs u-range__crumbs" aria-label="Breadcrumb">
+        <a href="{{ routes.root_url }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ collection.title | escape }}</span>
+      </nav>
 
-    <div class="u-range__head">
-      <div class="u-range__intro">
-        <h1 class="u-range__title">{{ collection.title | escape }}</h1>
-        {%- if description != blank -%}
-          <p class="u-range__lede">{{ description | escape }}</p>
-        {%- endif -%}
+      <div class="u-range__head">
+        <div class="u-range__intro">
+          <h1 class="u-range__title">{{ collection.title | escape }}</h1>
+          {%- if description != blank -%}
+            <p class="u-range__lede">{{ description | escape }}</p>
+          {%- endif -%}
+          {%- if lowest != null -%}
+            <p class="u-range__from">
+              <strong>From {{ lowest | money_with_currency }}</strong>
+              {{ lowest_unit | escape }}, {% render 'price-tax-note', form: 'short' %}
+            </p>
+          {%- endif -%}
+        </div>
+        <a href="{{ pad_url }}" class="u-range__pad">
+          <svg
+            class="u-range__pad-icon"
+            aria-hidden="true"
+            focusable="false"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M3 6h18M3 12h18M3 18h11"/>
+          </svg>
+          <span class="u-range__pad-text">
+            <strong>Know your codes?</strong>
+            <span>Type them into the quick order pad</span>
+          </span>
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M9 5l7 7-7 7"/>
+          </svg>
+        </a>
       </div>
-      <a href="{{ pad_url }}" class="u-range__pad">
-        <svg
-          aria-hidden="true"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path d="M4 6h16M4 12h16M4 18h10"/>
-        </svg>
-        Ordering several colours? Use the quick order pad
-      </a>
     </div>
   </div>
-
-  {%- if current_page > 1 -%}
-    {%- assign colours = range.products -%}
-  {%- else -%}
-    {% # theme-check-disable PaginationSize %}
-    {%- paginate range.products by 250 -%}
-      {%- assign colours = range.products -%}
-    {%- endpaginate -%}
-    {% # theme-check-enable PaginationSize %}
-  {%- endif -%}
 
   {%- if colours.size == 0 -%}
     <div class="u-wrap u-range__empty">
@@ -122,24 +438,12 @@
       </p>
     </div>
   {%- else -%}
-    {%- liquid
-      if line == 'colorfill'
-        capture hex_map
-          render 'colorfill-hex-map'
-        endcapture
-      else
-        capture hex_map
-          render 'topseal-hex-map'
-        endcapture
-      endif
-      assign hex_map = hex_map | strip
-    -%}
-
-    <div class="u-range__controls">
+    <div class="u-range__controls" data-u-range-controls>
       <div class="u-wrap u-range__controls-inner">
         <label class="u-range__filter">
           <svg
             aria-hidden="true"
+            focusable="false"
             width="18"
             height="18"
             viewBox="0 0 24 24"
@@ -149,7 +453,7 @@
           >
             <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
           </svg>
-          <span class="visually-hidden">Filter colours</span>
+          <span class="visually-hidden">Filter by colour name or code</span>
           <input
             type="search"
             class="u-range__filter-input"
@@ -171,7 +475,7 @@
           </button>
           <button type="button" class="u-range__pill" data-u-range-family="dark" aria-pressed="false">Darks</button>
         </div>
-        {%- if line == 'colorfill' and section.settings.show_format_switch -%}
+        {%- if has_format_choice -%}
           <div class="u-range__formats" role="group" aria-label="Format">
             <button type="button" class="u-range__format" data-u-range-format="tube" aria-pressed="true">Tube</button>
             <button type="button" class="u-range__format" data-u-range-format="kit" aria-pressed="false">
@@ -182,196 +486,110 @@
       </div>
     </div>
 
-    <div class="u-wrap u-range__body">
-      <p class="u-range__summary" data-u-range-summary aria-live="polite">
-        <span data-u-range-summary-text></span>
-        {% render 'price-tax-note', class: 'u-range__tax' %}
-      </p>
-
-      <ul class="u-range__grid" role="list">
-        {%- for colour in colours -%}
-          {%- liquid
-            assign hex = ''
-            assign first_code = ''
-            assign variants_json = ''
-            assign default_variant = null
-            assign default_pick_code = ''
-
-            for key in format_keys
-              assign pick = null
-              assign fallback = null
-              for variant in colour.variants
-                assign variant_format = 'one'
-                if line == 'colorfill'
-                  assign format_value = variant.option1 | downcase
-                  if format_value contains 'tube'
-                    assign variant_format = 'tube'
-                  else
-                    assign variant_format = 'kit'
-                  endif
-                endif
-                if variant_format == key
-                  assign pack_value = variant.options | last
-                  if wants == 'Single'
-                    if fallback == null
-                      assign fallback = variant
-                    endif
-                    if pack_value == 'Single' or pack_value == '1'
-                      assign pick = variant
-                      break
-                    endif
-                  else
-                    assign fallback = variant
-                    if pack_value contains 'Outer'
-                      assign pick = variant
-                      break
-                    endif
-                  endif
-                endif
-              endfor
-              if pick == null
-                assign pick = fallback
-              endif
-
-              if pick != null
-                assign parts = pick.sku | split: '-'
-                assign pick_code = parts[1] | strip | upcase
-                if first_code == blank
-                  assign first_code = pick_code
-                endif
-                if hex == blank and pick_code != blank
-                  assign lookup = pick_code | replace_first: 'CB', 'CF'
-                  assign needle = ';' | append: lookup | append: '='
-                  assign tail = hex_map | split: needle
-                  if tail.size > 1
-                    assign hex = tail[1] | split: ';' | first
-                  endif
-                endif
-
-                assign pack_value = pick.options | last
-                if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
-                  assign pack = 'each'
-                elsif pack_value contains 'Outer'
-                  assign pack = 'per ' | append: pack_value | downcase
-                else
-                  assign pack = 'per pack of ' | append: pack_value
-                endif
-
-                capture entry
-                  echo key | json
-                  echo ':{"id":'
-                  echo pick.id
-                  echo ',"code":'
-                  echo pick_code | json
-                  echo ',"price":'
-                  echo pick.price | money_with_currency | json
-                  echo ',"pack":'
-                  echo pack | json
-                  echo ',"available":'
-                  echo pick.available
-                  echo '}'
-                endcapture
-                if variants_json != blank
-                  assign variants_json = variants_json | append: ','
-                endif
-                assign variants_json = variants_json | append: entry
-
-                if default_variant == null and key == default_format
-                  assign default_variant = pick
-                  assign default_pick_code = pick_code
-                endif
-              endif
-            endfor
-
-            assign variants_json = '{' | append: variants_json | append: '}'
-            # The colour from "ColorFill – Light Stone" or "TopSeal Cartridge - Black", as main-product does.
-            assign colour_name = colour.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
-            assign shown_code = default_pick_code | default: first_code
-          -%}
-          <li
-            class="u-range__cell"
-            data-u-colour
-            data-name="{{ colour_name | escape }}"
-            data-code="{{ first_code | escape }}"
-            data-hex="{{ hex | escape }}"
-            data-variants="{{ variants_json | escape }}"
+    <div data-u-range-results>
+      <div class="u-wrap u-range__stock" data-u-range-stock>
+        <div class="u-range__top">
+          <h2 class="u-range__heading" data-u-range-heading="in">
+            {%- if addable_count == 1 -%}
+              1 colour in stock
+            {%- elsif addable_count == 0 -%}
+              No colours in stock
+            {%- else -%}
+              {{ addable_count }} colours in stock
+            {%- endif -%}
+          </h2>
+          <p
+            class="u-range__lead"
+            data-u-range-lead
+            {% if lead_variant == null %}
+              hidden
+            {% endif %}
           >
-            <a href="{{ colour.url }}" class="u-range__link">
-              {% render 'colour-chip', hex: hex, label: '', ring: false %}
-              <span class="u-range__name">{{ colour_name | escape }}</span>
-            </a>
-            <span class="u-range__code" data-u-colour-code>{{ shown_code | escape }}</span>
-            {%- liquid
-              assign can_add = false
-              if default_variant != null and default_variant.available
-                assign can_add = true
-              endif
-            -%}
-            <form
-              action="{{ routes.cart_add_url }}"
-              method="post"
-              class="u-range__form"
-              data-u-colour-form
-              {% unless can_add %}
-                hidden
-              {% endunless %}
-            >
-              <input type="hidden" name="id" value="{{ default_variant.id }}">
-              <input type="hidden" name="quantity" value="1">
-              <button
-                type="submit"
-                class="u-button u-button--add u-range__add"
-                aria-label="Add {{ colour_name | escape }} {{ default_pick_code | escape }}"
-              >
-                Add
-              </button>
-            </form>
-            <span
-              class="u-range__note"
-              data-u-colour-note
-              {% if can_add %}
-                hidden
-              {% endif %}
-            >
-              {%- comment -%} Only ColorFill has a second format; Tube is its default. {%- endcomment -%}
-              <span data-u-colour-note-label>
-                {%- if default_variant == null -%}Kit only{%- else -%}Sold out{%- endif -%}
-              </span>
-              <span class="visually-hidden" data-u-colour-note-who
-                >, {{ colour_name | escape }}
-                {{ shown_code | escape -}}
-              </span>
-            </span>
-            <p class="u-range__message" data-u-colour-message hidden></p>
-          </li>
-        {%- endfor -%}
-      </ul>
+            <span data-u-range-lead-label>{{ lead_label }}</span
+            ><strong data-u-range-lead-price>{{ lead_variant.price | money_with_currency }}</strong>
+            <span data-u-range-lead-pack>{{ lead_pack }}</span>
+          </p>
+        </div>
 
-      <p class="u-range__none" data-u-range-none hidden>
-        No colour matches that. Clear the filter to see all {{ colours.size }}, or look your laminate up in the
-        <a href="{{ matcher_url }}" class="u-link">colour matcher</a>.
-      </p>
+        {%- if in_stock_count > 0 -%}
+          <ul class="u-range__grid" role="list">
+            {{ in_stock_cells }}
+            {%- if sold_out_count > 0 -%}
+              <li class="u-range__more" data-u-range-more>
+                <a href="#RangeSoldOut-{{ section.id }}" class="u-range__more-link">
+                  <strong class="u-range__more-title">
+                    {{- sold_out_count }} more {% if due_back %}due back{% else %}sold out{% endif -%}
+                  </strong>
+                  <span>
+                    {%- if due_back %}Sold out right now. {% endif -%}
+                    See {% if sold_out_count == 1 %}it{% else %}them{% endif %} below
+                  </span>
+                </a>
+              </li>
+            {%- endif -%}
+          </ul>
+        {%- endif -%}
+      </div>
+
+      <div class="u-wrap u-range__none" data-u-range-none hidden>
+        <p>
+          No colour matches that. Try another name or code, or look your laminate up in the
+          <a href="{{ matcher_url }}" class="u-link">colour matcher</a>.
+        </p>
+        <button type="button" class="u-button u-button--outline" data-u-range-clear>Clear filters</button>
+      </div>
+
+      {%- if sold_out_count > 0 -%}
+        <div class="u-range__soldout" id="RangeSoldOut-{{ section.id }}" data-u-range-soldout>
+          <div class="u-wrap">
+            <div class="u-range__top">
+              <h2 class="u-range__heading" data-u-range-heading="out">
+                {{- sold_out_count }} colour{% if sold_out_count != 1 %}s{% endif %}
+                {% if due_back %}due back{% else %}sold out{% endif -%}
+              </h2>
+              <a href="{{ contact_url }}" class="u-link u-range__ask">
+                {%- if due_back -%}Ask when a colour is due{%- else -%}Ask about a colour{%- endif -%}
+              </a>
+            </div>
+            {%- if due_back -%}
+              <p class="u-range__soldout-text">Sold out right now. Open a colour to be told the day it lands.</p>
+            {%- endif -%}
+            <ul class="u-range__due" role="list">
+              {{ sold_out_cells }}
+            </ul>
+          </div>
+        </div>
+      {%- endif -%}
     </div>
 
+    <p id="RangeHint-{{ section.id }}" hidden>To change or remove a quantity, open the cart.</p>
     <p class="visually-hidden" data-u-range-status role="status" aria-live="polite"></p>
 
-    <script type="application/json" data-u-range-cart>
-      [
-        {%- for item in cart.items -%}
-          [{{ item.variant_id }},{{ item.quantity }}]{% unless forloop.last %},{% endunless %}
-        {%- endfor -%}
-      ]
-    </script>
-
-    <div class="u-range__cartbar" data-u-range-cartbar>
+    <div
+      class="u-range__cartbar"
+      data-u-range-cartbar
+      {% if cart.item_count == 0 %}
+        hidden
+      {% endif %}
+    >
       <div class="u-wrap u-range__cartbar-inner">
         <p class="u-range__cartbar-text">
-          <strong>
+          <strong data-u-range-cart-count>
             {%- if cart.item_count == 1 -%}1 item{%- else -%}{{ cart.item_count }} items{%- endif -%}
           </strong>
           in your cart,
-          <strong class="u-range__money">{{ cart.total_price | money_with_currency }}</strong>
-          {% render 'price-tax-note', form: 'short' %}
+          <strong class="u-range__money" data-u-range-cart-total>{{ cart.total_price | money_with_currency }}</strong>
+          {% render 'price-tax-note', form: 'short' %}.
+          {% if show_shipping -%}
+            <span
+              class="u-range__shipping"
+              data-u-range-shipping
+              data-currency="{{ shop.currency }}"
+              data-threshold="{{ section.settings.free_shipping_threshold }}"
+              data-sentence="{{ section.settings.free_shipping_sentence | escape }}"
+              data-free-sentence="{{ section.settings.free_shipping_reached | escape }}"
+            ></span>
+          {%- endif %}
         </p>
         <a href="{{ routes.cart_url }}" class="u-button u-range__view-cart">View cart</a>
       </div>
@@ -389,7 +607,7 @@
       "type": "select",
       "id": "line",
       "label": "Product line",
-      "info": "Which laminate colours the chips use.",
+      "info": "Which laminate colours the swatches use.",
       "options": [
         { "value": "colorfill", "label": "ColorFill" },
         { "value": "topseal", "label": "TopSeal" }
@@ -397,17 +615,51 @@
       "default": "colorfill"
     },
     {
-      "type": "checkbox",
-      "id": "show_format_switch",
-      "label": "Show the Tube / Boxed kit switch",
-      "info": "ColorFill only.",
-      "default": true
-    },
-    {
       "type": "text",
       "id": "description",
       "label": "Description",
-      "info": "One line under the title. The collection's own description replaces it when set."
+      "info": "[count] is the number of colours. The collection's own description replaces this when set."
+    },
+    {
+      "type": "text",
+      "id": "price_unit",
+      "label": "Unit after the lowest price",
+      "info": "Such as: per tube"
+    },
+    {
+      "type": "checkbox",
+      "id": "sold_out_due_back",
+      "label": "Sold-out colours are due back",
+      "info": "Off, the page says sold out and does not promise their return.",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Free shipping line in the cart bar"
+    },
+    {
+      "type": "number",
+      "id": "free_shipping_threshold",
+      "label": "Free shipping from",
+      "info": "Cart total in the store's own currency.",
+      "default": 250
+    },
+    {
+      "type": "text",
+      "id": "free_shipping_sentence",
+      "label": "Below that",
+      "info": "[amount] is how much more to spend. Leave blank to show no line."
+    },
+    {
+      "type": "text",
+      "id": "free_shipping_reached",
+      "label": "At or above that"
+    },
+    {
+      "type": "text",
+      "id": "free_shipping_country",
+      "label": "Show only to visitors in this country",
+      "info": "ISO code, blank for everyone."
     }
   ]
 }

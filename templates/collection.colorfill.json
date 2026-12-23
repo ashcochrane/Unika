@@ -4,10 +4,17 @@
       "type": "colour-range",
       "settings": {
         "line": "colorfill",
-        "show_format_switch": true,
-        "description": "Colour-matched joint sealant and laminate repair, as a 25 g tube or a boxed kit with solvent and spatula."
+        "description": "Colour-matched joint sealant and laminate repair. [count] colours, as a 25 g tube or a boxed kit with solvent and spatula.",
+        "price_unit": "per tube",
+        "sold_out_due_back": true,
+        "free_shipping_threshold": 250,
+        "free_shipping_sentence": "[amount] more for free NZ shipping",
+        "free_shipping_reached": "Free NZ shipping on this order",
+        "free_shipping_country": "NZ"
       }
     }
   },
-  "order": ["main"]
+  "order": [
+    "main"
+  ]
 }
