@@ -2566,7 +2566,6 @@ html body .u-footer__heading {
    matcher", "Log in to see your pricing") stays inline text. */
 
 /* "See all" stays on one line beside its heading. */
-.u-board__head .u-link,
 .colorfill-siblings__top .u-link {
   white-space: nowrap;
 }
@@ -2577,7 +2576,6 @@ html body .u-footer__heading {
     .u-header__logo,
     .u-header__account,
     .u-hero__more .u-link,
-    .u-board__head .u-link,
     .colorfill-siblings__top .u-link,
     .u-crumbs a,
     .u-details__doc-body li > a,
@@ -2595,7 +2593,6 @@ html body .u-footer__heading {
 .u-header__logo,
 .u-header__account,
 .u-hero__more .u-link,
-.u-board__head .u-link,
 .colorfill-siblings__top .u-link,
 .u-crumbs a,
 .u-details__doc-body li > a,

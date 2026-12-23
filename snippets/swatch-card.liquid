@@ -15,6 +15,8 @@
     is too small to print on and never carries a label.
   - name: colour name for the label, e.g. 'Light Stone'
   - code: colour code for the label, e.g. 'CF436'
+  - hole: false leaves the hole out, for cards stacked on one ring where a
+    single hole is drawn over the whole deck (snippets/swatch-fan.liquid)
 
   Usage:
   {% render 'swatch-card', hex: '#D2D0C6', name: 'Light Stone', code: 'CF436', size: 'lg', label: true, on: 'slate' %}
@@ -64,7 +66,9 @@
     aria-hidden="true"
   {% endunless %}
 >
-  <span class="u-swatch__hole"></span>
+  {%- unless hole == false -%}
+    <span class="u-swatch__hole"></span>
+  {%- endunless -%}
   {%- if show_label -%}
     <span class="u-swatch__label">
       <span>{{ name | escape }}</span>

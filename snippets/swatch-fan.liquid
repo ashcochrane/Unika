@@ -1,0 +1,139 @@
+{% comment %}
+  The swatch fan: colours as 'lg' swatch cards hung on one ring and fanned out
+  like a laminate sample deck, over a bar that names the colour in front and
+  adds it to the cart. Styles: "Swatch fan" in sections/home-matcher.liquid.
+  Behaviour: assets/swatch-fan.js (load it with defer on the page).
+
+  Each card carries its offset from the front card (--fan-d) and the stylesheet
+  turns that into its place in the fan, so the resting fan needs no script.
+  Without scripts the side cards are still, the arrows and Add are not shown,
+  and the bar links to the range. With scripts, the inline script below closes
+  the deck before first paint, and the element opens it when it is first seen.
+
+  Add is a colour-matcher-add button: assets/colour-matcher-cart.js adds the
+  variant that #ColourMatcherVariants holds for its code, so the page must
+  render that map and load that script.
+
+  Accepts:
+  - cards: {Array} one string per colour, in ring order, shaped
+    "<sort key>|~|<code>|~|<hex>|~|<name>|~|<product url>|~|<price>". The price
+    is the money string of the variant Add adds.
+  - front_code: {String} the colour to put in front. When it is not among the
+    cards the first card is in front.
+  - range_url: {String} where the bar links without scripts
+
+  Usage:
+  {% render 'swatch-fan', cards: fan_cards, front_code: 'CF081', range_url: collections.colorfill.url %}
+{% endcomment %}
+{%- liquid
+  assign count = cards.size
+  assign wanted = front_code | strip | upcase
+  assign front = 0
+  for card in cards
+    assign fields = card | split: '|~|'
+    if fields[1] == wanted
+      assign front = forloop.index0
+    endif
+  endfor
+  assign front_fields = cards[front] | split: '|~|'
+
+  # A card going round the back must be hidden before it crosses from one side
+  # to the other, so a short ring shows fewer cards each side (readVisible in
+  # assets/swatch-fan.js).
+  assign cap = count | divided_by: 2.0 | minus: 1 | floor | at_least: 0
+-%}
+<swatch-fan class="u-fan" role="group" aria-label="ColorFill colours in stock" style="--fan-cap: {{ cap }}">
+  <script>
+    document.currentScript.parentElement.classList.add('u-fan--js', 'u-fan--closed');
+  </script>
+  <div class="u-fan__stage" data-fan-stage>
+    <div class="u-fan__deck" data-fan-deck>
+      <span class="u-fan__ring" aria-hidden="true"></span>
+      <ul class="u-fan__cards" role="list">
+        {%- for card in cards -%}
+          {%- liquid
+            assign fields = card | split: '|~|'
+            # Offset from the front card, the short way round: -count/2 <= d < count/2.
+            assign d = forloop.index0 | minus: front
+            assign twice = d | times: 2
+            assign low = count | times: -1
+            if twice >= count
+              assign d = d | minus: count
+            elsif twice < low
+              assign d = d | plus: count
+            endif
+          -%}
+          <li
+            class="u-fan__card"
+            data-fan-card
+            data-code="{{ fields[1] | escape }}"
+            data-name="{{ fields[3] | escape }}"
+            data-price="{{ fields[5] | escape }}"
+            style="--fan-d: {{ d }}; --fan-a: {{ d | abs }}"
+            {% if d == 0 %}
+              data-fan-front
+            {% else %}
+              aria-hidden="true"
+            {% endif %}
+          >
+            <a
+              class="u-fan__link"
+              href="{{ fields[4] }}"
+              draggable="false"
+              {% unless d == 0 %}
+                tabindex="-1"
+              {% endunless %}
+            >
+              {%- render 'swatch-card',
+                hex: fields[2],
+                name: fields[3],
+                code: fields[1],
+                size: 'lg',
+                label: true,
+                on: 'slate',
+                hole: false
+              -%}
+              <span class="u-fan__shade" data-fan-shade></span>
+            </a>
+          </li>
+        {%- endfor -%}
+      </ul>
+      {%- comment -%} Every card turns about its hole, so one hole over the deck is the hole of them all. {%- endcomment -%}
+      <span class="u-fan__top u-swatch--on-slate" aria-hidden="true"><span class="u-swatch__hole"></span></span>
+    </div>
+  </div>
+
+  <div class="u-fan__controls">
+    <button type="button" class="u-fan__arrow" data-fan-prev aria-label="Previous colour">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+        <path d="M12 4.5 6.5 10l5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="u-fan__bar">
+      <p class="u-fan__what">
+        <span class="u-fan__name" data-fan-name>{{ front_fields[3] | escape }}</span>
+        <span class="u-fan__meta">
+          ColorFill <span data-fan-code>{{ front_fields[1] | escape }}</span>
+          <span class="u-fan__stock">In stock</span>
+        </span>
+      </p>
+      <span class="u-fan__price" data-fan-price>{{ front_fields[5] | escape }}</span>
+      <button
+        type="button"
+        class="colour-matcher-add u-fan__add"
+        data-fan-add
+        data-code="{{ front_fields[1] | escape }}"
+        aria-label="Add ColorFill {{ front_fields[1] | escape }}, {{ front_fields[3] | escape }}"
+      >
+        Add
+      </button>
+      <a class="u-fan__range" href="{{ range_url }}">See the range</a>
+      <p class="visually-hidden" aria-live="polite" data-fan-live></p>
+    </div>
+    <button type="button" class="u-fan__arrow" data-fan-next aria-label="Next colour">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+        <path d="m8 4.5 5.5 5.5L8 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+</swatch-fan>
