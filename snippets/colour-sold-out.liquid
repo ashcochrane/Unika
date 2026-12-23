@@ -1,0 +1,234 @@
+{% comment %}
+  A ColorFill colour this buyer cannot buy in any format or pack: the price, a
+  panel that takes an email for when it is back, the closest colours in stock
+  and what each format costs when it returns. It stands in for the price block
+  and every buying control of the page, so nothing here may add this colour to
+  the cart. Styles: "Sold out in every pack" in assets/unika.css.
+
+  Renders nothing while the buyer can add any variant. An AU trade buyer is
+  never given a Single, so for that buyer a colour with only Singles left is
+  sold out, and prices are those of the Outers.
+
+  The panel is a Shopify contact form: the request reaches the store's customer
+  email address with the colour, its code and the page, and staff write back by
+  hand. It returns to the panel (#BackInStock).
+
+  "Expected back" is the product metafield custom.expected_back when it is set:
+  text as written, or a date from today on as "Expected back 14 January 2027".
+  Otherwise it is the block setting expected_back; blank leaves it out.
+
+  The closest colours are filled in by assets/colour-sold-out.js from the
+  colours in stock lower on the page. The list keeps its height until then.
+  Without scripts, or with nothing to compare, a link to the range shows.
+
+  The quick view keeps the price, the panel's first line and the prices by
+  format, and its own link to this page.
+
+  Accepts:
+  - product: {Product} the ColorFill colour
+  - name: {String} the colour's name, e.g. "Light Stone"
+  - block: {Block} the buy buttons block, for its setting expected_back
+  - section_id: {String}
+
+  Never render this inside another paginate tag.
+
+  Usage:
+  {% render 'colour-sold-out', product: product, name: 'Light Stone', block: block, section_id: section.id %}
+{% endcomment %}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- liquid
+  assign can_buy = false
+  assign buyer_variants = ''
+  for variant in product.variants
+    if au_trade contains 'true'
+      assign pack = variant.options | last
+      if product.has_only_default_variant or pack == 'Single' or pack == '1'
+        continue
+      endif
+    endif
+    if variant.available
+      assign can_buy = true
+      break
+    endif
+    assign buyer_variants = buyer_variants | append: ';' | append: variant.id | append: ';'
+  endfor
+-%}
+{%- unless can_buy -%}
+  {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+  {%- liquid
+    # The colour's code is its tube code, as in snippets/colour-gallery-well.
+    assign hex_map = hex_map | strip
+    assign colour_hex = ''
+    assign colour_code = ''
+    for variant in product.variants
+      assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
+      if code == blank
+        continue
+      endif
+      if colour_code == blank
+        assign colour_code = code
+      endif
+      assign needle = ';' | append: code | append: '='
+      assign tail = hex_map | split: needle
+      if tail.size > 1
+        assign colour_hex = tail[1] | split: ';' | first | strip
+        assign colour_code = code
+        break
+      endif
+    endfor
+
+    # The lowest price of each format: "Tube 25 g from $13.38 NZD, boxed kit from
+    # $17.35 NZD". A later format drops the size when it is the first one's.
+    assign lowest_price = null
+    assign first_size = ''
+    assign format_prices = ''
+    for value in product.options_with_values.first.values
+      assign format_price = null
+      for variant in product.variants
+        assign needle = ';' | append: variant.id | append: ';'
+        if variant.option1 == value.name and buyer_variants contains needle
+          if format_price == null or variant.price < format_price
+            assign format_price = variant.price
+          endif
+        endif
+      endfor
+      if format_price == null
+        continue
+      endif
+      if lowest_price == null or format_price < lowest_price
+        assign lowest_price = format_price
+      endif
+      if product.has_only_default_variant
+        break
+      endif
+
+      assign size = value.name | split: ' ' | last
+      assign format_name = value.name
+      if format_prices == blank
+        assign first_size = size
+      else
+        if size == first_size
+          assign format_name = format_name | remove_last: size | strip
+        endif
+        assign format_name = format_name | downcase
+        assign format_prices = format_prices | append: ', '
+      endif
+      assign money = format_price | money_with_currency | strip_html
+      assign format_name = format_name | replace: '25g', '25 g'
+      assign format_prices = format_prices | append: format_name | append: ' from ' | append: money
+    endfor
+    if lowest_price == null
+      assign lowest_price = product.price
+    endif
+
+    assign expected_back = block.settings.expected_back
+    assign expected_field = product.metafields.custom.expected_back
+    if expected_field.value != blank
+      if expected_field.type contains 'date'
+        assign expected_day = expected_field.value | date: '%Y%m%d' | plus: 0
+        assign today = 'now' | date: '%Y%m%d' | plus: 0
+        if expected_day >= today
+          assign expected_back = expected_field.value | date: '%-d %B %Y' | prepend: 'Expected back '
+        endif
+      elsif expected_field.type contains 'text'
+        assign expected_back = expected_field.value
+      endif
+    endif
+    assign expected_back = expected_back | strip | append: '|~|' | replace: '.|~|', '' | remove: '|~|'
+
+    assign form_id = 'BackInStockForm-' | append: section_id
+    assign field_id = 'BackInStockEmail-' | append: section_id
+    assign return_url = product.url | append: '#BackInStock'
+  -%}
+  <div class="u-price-block" data-colour-sold-out>
+    <div class="u-price-block__row">
+      <span class="price-item">{{ lowest_price | money_with_currency }}</span>
+      {%- render 'price-tax-note', class: 'u-price-block__tax' -%}
+    </div>
+  </div>
+
+  <div class="u-restock" id="BackInStock">
+    <h2 class="u-restock__heading">Sold out in every pack</h2>
+    {%- form 'contact', id: form_id, class: 'u-restock__form', return_to: return_url -%}
+      {%- if form.posted_successfully? -%}
+        <p class="u-restock__text" tabindex="-1" data-back-in-stock-focus>
+          Thanks. We will email you the day {{ colour_code | default: name | escape }} lands.
+        </p>
+      {%- else -%}
+        {%- liquid
+          # The email's own error, else whatever Shopify gives.
+          assign error_text = ''
+          for field in form.errors
+            if error_text == blank or field == 'email'
+              assign error_text = form.errors.messages[field]
+              if field == 'email'
+                assign error_text = form.errors.translated_fields.email | append: ' ' | append: error_text | capitalize
+              endif
+            endif
+          endfor
+        -%}
+        <p class="u-restock__text">
+          {% if expected_back != blank %}{{ expected_back | escape }}.{% endif %}
+          <span class="quick-add-hidden">Leave your email and we will tell you the day it lands.</span>
+        </p>
+        <input type="hidden" name="contact[Request]" value="Back in stock request">
+        <input type="hidden" name="contact[Colour]" value="{{ name | escape }}">
+        <input type="hidden" name="contact[Code]" value="{{ colour_code | escape }}">
+        <input type="hidden" name="contact[Product page]" value="{{ request.origin }}{{ product.url }}">
+        <div class="u-restock__row quick-add-hidden">
+          <label class="visually-hidden" for="{{ field_id }}">Email address</label>
+          <input
+            class="u-restock__field"
+            type="email"
+            id="{{ field_id }}"
+            name="contact[email]"
+            value="{{ form.email | default: customer.email | escape }}"
+            placeholder="Email address"
+            autocomplete="email"
+            autocapitalize="off"
+            spellcheck="false"
+            required
+            {% if form.errors %}
+              aria-invalid="true"
+              aria-describedby="{{ field_id }}-error"
+              data-back-in-stock-focus
+            {% endif %}
+          >
+          <button type="submit" class="u-button u-restock__send">Tell me when it is back</button>
+        </div>
+        {%- if form.errors -%}
+          <p class="u-restock__error quick-add-hidden" id="{{ field_id }}-error">
+            {{ error_text | default: 'We could not send that. Check your email address and try again.' | strip_html }}
+          </p>
+        {%- endif -%}
+      {%- endif -%}
+    {%- endform -%}
+  </div>
+
+  <div
+    class="u-closest quick-add-hidden"
+    data-closest-colours
+    data-hex="{{ colour_hex | escape }}"
+    data-code="{{ colour_code | escape }}"
+    {% if colour_hex == blank %}
+      data-none
+    {% endif %}
+  >
+    <div class="u-closest__top">
+      <h2 class="u-closest__heading">Closest colours in stock</h2>
+      <p class="u-closest__check">Check against your laminate before ordering</p>
+    </div>
+    <ul class="u-closest__list" role="list" data-closest-list></ul>
+    <p class="u-closest__fallback">
+      <a href="{{ collections.colorfill.url }}" class="u-link">See the colours in stock</a>
+    </p>
+  </div>
+
+  {%- if format_prices != blank -%}
+    <p class="u-restock-prices">{{ format_prices | escape }} when back in stock.</p>
+  {%- endif -%}
+
+  <script src="{{ 'unika-colour.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'colour-sold-out.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'colour-matcher-cart.js' | asset_url }}" defer="defer"></script>
+{%- endunless -%}

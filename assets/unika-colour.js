@@ -38,7 +38,7 @@
      fallback, so its label is ink. */
   function labelTone(hex) {
     var value = String(hex).trim();
-    if (!/^#[0-9a-f]{6}$/i.test(value)) return 'ink';
+    if (!isHex(value)) return 'ink';
     if (contrast(value, '#1a1c22') > 4.5) return 'ink';
     if (contrast(value, '#ffffff') > 4.5) return 'white';
     return 'black';
@@ -84,6 +84,52 @@
     return [].concat.apply([], ranks).slice(0, limit);
   }
 
+  function isHex(hex) {
+    return /^#[0-9a-f]{6}$/i.test(String(hex).trim());
+  }
+
+  /* CIE Lab [L, a, b] of #rrggbb, for the D65 white of sRGB. */
+  function hexToLab(hex) {
+    var value = String(hex).trim();
+    var rgb = [1, 3, 5].map(function (at) {
+      var c = parseInt(value.slice(at, at + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    var f = [
+      (0.4124564 * rgb[0] + 0.3575761 * rgb[1] + 0.1804375 * rgb[2]) / 0.95047,
+      0.2126729 * rgb[0] + 0.7151522 * rgb[1] + 0.072175 * rgb[2],
+      (0.0193339 * rgb[0] + 0.119192 * rgb[1] + 0.9503041 * rgb[2]) / 1.08883,
+    ].map(function (t) {
+      return t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116;
+    });
+    return [116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])];
+  }
+
+  /* The n candidates ({hex, code, ...}) nearest to hex by CIE76, the straight
+     line between two colours in Lab, nearest first and in the order given
+     where they tie. Candidates without a #rrggbb hex are left out, and so is
+     the colour itself, named by its code: another colour may share its hex and
+     is then the best match there is. A hex that is not #rrggbb has none. */
+  function nearest(hex, candidates, n, code) {
+    if (!isHex(hex)) return [];
+    var from = hexToLab(hex);
+    return candidates
+      .filter(function (candidate) {
+        return isHex(candidate.hex) && (!code || candidate.code !== code);
+      })
+      .map(function (candidate) {
+        var to = hexToLab(candidate.hex);
+        return { candidate: candidate, distance: Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) };
+      })
+      .sort(function (one, two) {
+        return one.distance - two.distance;
+      })
+      .slice(0, n)
+      .map(function (entry) {
+        return entry.candidate;
+      });
+  }
+
   function escapeText(value) {
     return String(value)
       .replace(/&/g, '&amp;')
@@ -119,6 +165,8 @@
     colourFamily: colourFamily,
     labelTone: labelTone,
     matchLaminates: matchLaminates,
+    hexToLab: hexToLab,
+    nearest: nearest,
     escapeText: escapeText,
     addFailure: addFailure,
   };

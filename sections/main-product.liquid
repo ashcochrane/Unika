@@ -157,7 +157,30 @@
             assign u_inventory_block = section.blocks | where: 'type', 'inventory' | first
           -%}
 
+          {%- comment -%} A colour this buyer cannot buy at all: this takes the place of every buying control. {%- endcomment -%}
+          {%- capture u_sold_out -%}
+            {%- if u_is_colour -%}
+              {%- assign u_buy_block = section.blocks | where: 'type', 'buy_buttons' | first -%}
+              {%- render 'colour-sold-out', product: product, name: u_crumb_name, block: u_buy_block, section_id: section.id -%}
+            {%- endif -%}
+          {%- endcapture -%}
+          {%- liquid
+            assign u_is_sold_out = false
+            if u_sold_out contains 'data-colour-sold-out'
+              assign u_is_sold_out = true
+            endif
+          -%}
+
           {%- for block in section.blocks -%}
+            {%- if u_is_sold_out -%}
+              {%- case block.type -%}
+                {%- when 'buy_buttons' -%}
+                  {{ u_sold_out }}
+                  {%- continue -%}
+                {%- when 'price', 'inventory', 'variant_picker', 'quantity_selector' -%}
+                  {%- continue -%}
+              {%- endcase -%}
+            {%- endif -%}
             {%- case block.type -%}
               {%- when '@app' -%}
                 {% render block %}
@@ -1098,6 +1121,13 @@
           "id": "matched_note",
           "label": "Laminate match line",
           "info": "Shows only when the page lists a laminate."
+        },
+        {
+          "type": "text",
+          "id": "expected_back",
+          "label": "Sold-out colours: when they are due",
+          "default": "Date to be confirmed",
+          "info": "Starts the sentence that asks for an email. A product's own expected_back metafield replaces it."
         }
       ]
     },

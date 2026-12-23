@@ -1493,6 +1493,257 @@ quick-add-modal .u-colour-page .product__info-container > .product__view-details
   color: var(--u-ink);
 }
 
+/* Sold out in every pack (snippets/colour-sold-out.liquid): the email panel,
+   the closest colours in stock and the prices by format. */
+.product__info-container > .u-restock {
+  margin-top: 24px;
+  padding: 22px 20px 20px;
+  border-radius: var(--u-radius-l);
+  background: var(--u-surface);
+  scroll-margin-top: 160px;
+}
+
+html body .u-restock__heading,
+html body .u-closest__heading {
+  margin: 0;
+  color: var(--u-ink);
+  font-family: var(--font-body-family);
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+.u-restock__heading::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 11px;
+  border-radius: 50%;
+  background: var(--u-line-strong);
+  vertical-align: 0.1em;
+}
+
+.u-restock__text {
+  margin: 6px 0 0;
+  color: var(--u-muted);
+  font-size: 1.7rem;
+  text-wrap: pretty;
+}
+
+.u-restock__text:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.u-restock__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.u-restock__field {
+  box-sizing: border-box;
+  flex: 999 1 200px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--u-line-strong);
+  border-radius: var(--u-radius-s);
+  background: var(--u-ground);
+  color: var(--u-ink);
+  font: inherit;
+  font-size: 1.7rem;
+}
+
+.u-restock__field::placeholder {
+  color: var(--u-muted-2);
+  opacity: 1;
+}
+
+.u-restock__field:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.u-restock__field[aria-invalid='true'] {
+  border: 2px solid var(--u-red);
+}
+
+/* Its own width beside the field, the full width on a line of its own. */
+.u-restock__send {
+  flex: 1 0 auto;
+  min-height: 52px;
+}
+
+.u-restock__error {
+  margin: 8px 0 0;
+  color: var(--u-ink);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.product__info-container > .u-closest {
+  container-type: inline-size;
+  margin-top: 28px;
+}
+
+.u-closest__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-bottom: 12px;
+}
+
+.u-closest__check {
+  margin: 0;
+  color: var(--u-muted);
+  font-size: 1.5rem;
+}
+
+/* Keeps the height of four cards before the script fills them in. Dawn hides
+   an empty list, so :empty is named too. */
+.u-closest__list,
+.u-closest__list:empty {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 308px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 500px) {
+  .u-closest__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 148px;
+  }
+}
+
+.u-closest__fallback,
+.u-closest[data-none] .u-closest__list {
+  display: none;
+}
+
+.u-closest[data-none] .u-closest__fallback {
+  display: block;
+}
+
+@media (scripting: none) {
+  .u-closest .u-closest__list {
+    display: none;
+  }
+
+  .u-closest .u-closest__fallback {
+    display: block;
+  }
+}
+
+.u-closest__fallback {
+  margin: 0;
+}
+
+.u-closest__fallback .u-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.u-closest__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 4px;
+  box-sizing: border-box;
+  min-height: 68px;
+  padding: 10px 11px;
+  border: 1px solid var(--u-rule);
+  border-radius: var(--u-radius-m);
+  background: var(--u-ground);
+}
+
+.u-closest__link {
+  --swatch-w: 34px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  color: var(--u-muted);
+  text-decoration: none;
+}
+
+.u-closest__link .u-swatch {
+  flex: none;
+}
+
+.u-closest__link:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.u-closest__text {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.u-closest__name {
+  display: block;
+  color: var(--u-ink);
+  font-size: 1.7rem;
+}
+
+.u-closest__link:hover .u-closest__name {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.u-closest__meta {
+  display: block;
+  font-size: 1.45rem;
+}
+
+/* A quiet Add: these stand in for the colour the buyer came for. */
+html body .u-closest__card .colour-matcher-add:not([data-state='success']) {
+  border-color: var(--u-surface);
+  background: var(--u-surface);
+  color: var(--u-ink);
+}
+
+html body .u-closest__card .colour-matcher-add {
+  min-width: 62px;
+  max-width: 96px;
+  padding: 0 12px;
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+
+html body .u-closest__card .colour-matcher-add:hover:not(:disabled) {
+  border-color: var(--u-rule);
+  background: var(--u-rule);
+}
+
+.u-closest__card .colour-matcher-message,
+.u-closest__lost {
+  grid-column: 1 / -1;
+  margin: 8px 0 2px;
+  color: var(--u-ink);
+  font-size: 1.4rem;
+  line-height: 1.35;
+}
+
+.product__info-container > .u-restock-prices {
+  margin: 20px 0 0;
+  color: var(--u-muted);
+  font-size: 1.6rem;
+}
+
 /* The matching TopSeal */
 .product__info-container > .u-finish {
   margin-top: 32px;
@@ -1605,7 +1856,7 @@ html body .u-colour-page .u-finish__heading {
 
 @media screen and (max-width: 749px) {
   /* A control reached with Tab stops clear of the buy bar. */
-  html:has(.u-colour-page) {
+  html:has(.u-colour-page .u-buy-bar) {
     scroll-padding-bottom: calc(var(--u-buy-bar-height, 84px) + 12px);
   }
 

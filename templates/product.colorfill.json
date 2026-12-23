@@ -59,7 +59,8 @@
             "show_gift_card_recipient": true,
             "shipping_note": "Free NZ shipping on orders over $250",
             "shipping_note_country": "NZ",
-            "matched_note": "Matched by code to the laminates listed on this page"
+            "matched_note": "Matched by code to the laminates listed on this page",
+            "expected_back": "Date to be confirmed"
           }
         },
         "collapsible-row-0": {

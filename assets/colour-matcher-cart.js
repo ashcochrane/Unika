@@ -2,7 +2,8 @@
  * Colour Matcher — add matched ColorFill products to the cart.
  *
  * Reads a { code: {id, available, title, price} } map rendered by Liquid
- * (snippets/variant-code-map.liquid) and posts to the Cart AJAX API when a
+ * (snippets/variant-code-map.liquid), or built by assets/colour-sold-out.js on
+ * a sold-out colour's page, and posts to the Cart AJAX API when a
  * row's Add button is clicked. A refused add shows Shopify's reason under the
  * button, read by the same addFailure() as the colour range page
  * (assets/unika-colour.js, which must load first).

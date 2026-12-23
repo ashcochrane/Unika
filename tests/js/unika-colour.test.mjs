@@ -189,3 +189,64 @@ test('label tone is ink for a blank or malformed hex', () => {
     assert.equal(labelTone(hex), 'ink', String(hex));
   }
 });
+
+const lab = (hex) => Array.from(sandbox.module.exports.hexToLab(hex));
+const nearest = (...args) => Array.from(sandbox.module.exports.nearest(...args));
+
+test('hexToLab gives the CIE Lab (D65) of white, black, a mid grey and the primaries', () => {
+  const near = (hex, expected) =>
+    lab(hex).forEach((value, i) => {
+      assert.ok(Math.abs(value - expected[i]) < 0.5, hex + ' ' + lab(hex));
+    });
+  near('#FFFFFF', [100, 0, 0]);
+  near('#000000', [0, 0, 0]);
+  near('#808080', [53.59, 0, 0]);
+  near('#ff0000', [53.24, 80.09, 67.2]);
+  near('#00FF00', [87.73, -86.18, 83.18]);
+  near('#0000FF', [32.3, 79.19, -107.86]);
+});
+
+const greys = [
+  { code: 'A', hex: '#202020' },
+  { code: 'B', hex: '#7A7A7A' },
+  { code: 'C', hex: '#909090' },
+  { code: 'D', hex: '#828282' },
+];
+const codes = (list) => list.map((each) => each.code);
+
+test('nearest gives the n closest colours, closest first', () => {
+  assert.deepEqual(codes(nearest('#808080', greys, 2)), ['D', 'B']);
+  assert.deepEqual(codes(nearest('#808080', greys, 4)), ['D', 'B', 'C', 'A']);
+  assert.equal(nearest('#808080', greys, 4)[0], greys[3]);
+  assert.deepEqual(codes(greys), ['A', 'B', 'C', 'D']);
+});
+
+test('nearest gives all there are when there are fewer than n', () => {
+  assert.deepEqual(codes(nearest('#808080', greys.slice(0, 2), 4)), ['B', 'A']);
+  assert.deepEqual(nearest('#808080', [], 4), []);
+});
+
+test('nearest keeps the order given where distances tie', () => {
+  const twins = [
+    { code: 'X', hex: '#909090' },
+    { code: 'Y', hex: '#909090' },
+    { code: 'Z', hex: '#909090' },
+  ];
+  assert.deepEqual(codes(nearest('#808080', twins, 2)), ['X', 'Y']);
+});
+
+test('nearest leaves out the colour itself, but not another colour with the same hex', () => {
+  const list = [
+    { code: 'SELF', hex: '#808080' },
+    { code: 'TWIN', hex: '#808080' },
+    { code: 'FAR', hex: '#101010' },
+  ];
+  assert.deepEqual(codes(nearest('#808080', list, 3, 'SELF')), ['TWIN', 'FAR']);
+});
+
+test('nearest skips blank and malformed hexes, and has no answer for one', () => {
+  const list = [{ code: 'A', hex: '' }, { code: 'B' }, { code: 'C', hex: '#12' }, { code: 'D', hex: 'red' }, greys[1]];
+  assert.deepEqual(codes(nearest('#808080', list, 4)), ['B']);
+  assert.equal(nearest('#808080', list, 4)[0], greys[1]);
+  for (const hex of ['', undefined, '#12', 'grey']) assert.deepEqual(nearest(hex, greys, 4), []);
+});
