@@ -1,0 +1,122 @@
+{% comment %}
+  The gallery of a ColorFill colour page: one well that holds the colour as a
+  swatch card on Slate, and in turn each product photo on Surface, chosen from
+  the thumbnails under it. Behaviour: assets/colour-gallery.js. Styles: "Colour
+  page" in assets/unika.css.
+
+  It is not Dawn's media-gallery on purpose: product-info.js moves that one to
+  the variant's photo on every change of Format or Pack, which would take the
+  swatch away. Here the swatch stays until the buyer picks a photo. A photo in
+  the well opens the same lightbox (snippets/product-media-modal.liquid).
+
+  Without scripts the swatch and every photo are shown, one under the other.
+  A product with no photos has no thumbnails. A colour with no hex gets the
+  blank Surface card.
+
+  Accepts:
+  - product: {Product} the colour
+  - name: {String} the colour's name, e.g. "Light Stone"
+  - section_id: {String} id of the section, for the lightbox
+  - has_matches: {Boolean} whether the page lists laminates, for the caption
+
+  Never render this inside another paginate tag.
+
+  Usage:
+  {% render 'colour-gallery-well', product: product, name: 'Light Stone', section_id: section.id, has_matches: true %}
+{% endcomment %}
+
+{%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+{%- liquid
+  # The colour's code is its tube code: boxed kit CB codes use their CF twin,
+  # because the laminate data is keyed on tube codes.
+  assign hex_map = hex_map | strip
+  assign colour_hex = ''
+  assign colour_code = ''
+  for variant in product.variants
+    assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
+    if code == blank
+      continue
+    endif
+    if colour_code == blank
+      assign colour_code = code
+    endif
+    assign needle = ';' | append: code | append: '='
+    assign tail = hex_map | split: needle
+    if tail.size > 1
+      assign colour_hex = tail[1] | split: ';' | first
+      assign colour_code = code
+      break
+    endif
+  endfor
+  assign photos = product.media | where: 'media_type', 'image'
+-%}
+
+<colour-gallery class="u-gallery" role="group" aria-label="{{ name | escape }}, colour sample and photos">
+  <div class="u-gallery__well" id="ColourGallery-{{ section_id }}">
+    <div class="u-gallery__slide u-gallery__slide--swatch" data-gallery-slide>
+      {% render 'swatch-card', hex: colour_hex, name: name, code: colour_code, size: 'lg', label: true, on: 'slate' %}
+    </div>
+    {%- for media in photos -%}
+      <div class="u-gallery__slide u-gallery__slide--photo" data-gallery-slide hidden>
+        <modal-opener data-modal="#ProductModal-{{ section_id }}">
+          <button type="button" class="u-gallery__zoom" aria-haspopup="dialog" data-media-id="{{ media.id }}">
+            {{
+              media.preview_image
+              | image_url: width: 1080
+              | image_tag:
+                loading: 'lazy',
+                sizes: '(min-width: 1240px) 540px, (min-width: 750px) 46vw, 100vw',
+                widths: '360, 540, 720, 1080',
+                alt: media.alt
+            }}
+            <span class="visually-hidden">
+              {{- 'products.product.media.open_media' | t: index: forloop.index -}}
+            </span>
+          </button>
+        </modal-opener>
+      </div>
+    {%- endfor -%}
+  </div>
+
+  {%- if photos.size > 0 -%}
+    <ul class="u-gallery__thumbs quick-add-hidden" role="list">
+      <li>
+        <button
+          type="button"
+          class="u-gallery__thumb u-gallery__thumb--swatch"
+          {% if colour_hex != blank %}
+            style="--swatch: {{ colour_hex | escape }}"
+          {% endif %}
+          aria-pressed="true"
+          aria-controls="ColourGallery-{{ section_id }}"
+          data-gallery-thumb
+        >
+          <span class="visually-hidden">Show the colour sample</span>
+        </button>
+      </li>
+      {%- for media in photos -%}
+        <li>
+          <button
+            type="button"
+            class="u-gallery__thumb"
+            aria-pressed="false"
+            aria-controls="ColourGallery-{{ section_id }}"
+            data-gallery-thumb
+          >
+            {{ media.preview_image | image_url: width: 200 | image_tag: loading: 'lazy', widths: null, alt: '' }}
+            <span class="visually-hidden">
+              Show photo {{ forloop.index }}
+              {%- if media.alt != blank %}, {{ media.alt | escape }}{% endif -%}
+            </span>
+          </button>
+        </li>
+      {%- endfor -%}
+    </ul>
+  {%- endif -%}
+
+  <p class="u-gallery__caption">
+    Screen colours vary. Order by code
+    {%- if has_matches %}, or check against the laminates listed{% endif -%}
+    .
+  </p>
+</colour-gallery>

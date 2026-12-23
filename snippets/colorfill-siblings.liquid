@@ -1,80 +1,124 @@
 {% comment %}
-  A row of colour chips linking to every ColorFill colour, one product per
-  colour, so a buyer can move between colours without going back to the
-  collection. The current colour is ringed; each chip carries its code. The swatch is the
-  colour's real compound hex from the laminate metaobjects (colorfill-hex-map),
-  keyed by the colour's code; boxed kit codes (CB) use their tube twin (CF),
-  because the laminate data is keyed on tube codes.
+  The ColorFill colours in stock, as a row of small swatch cards with the code
+  under each, so a buyer can move between colours without going back to the
+  range. The colour being viewed comes first with an Ink outline; the rest are
+  in name order, as on the range page.
+
+  "In stock" means what it means in the home page's fan: this buyer can add the
+  colour now, as the variant snippets/variant-code-map picks for its code (the
+  Single, or the Outer for an AU trade buyer).
+
+  Each cell carries what an Add needs, for the "Closest colours in stock" block
+  of a sold-out colour: data-code, data-hex, data-name, data-url,
+  data-variant-id and data-price, inside [data-colours-in-stock].
+
+  Renders nothing when no colour is in stock.
 
   Accepts:
-  - product: {Product} the colour being viewed, marked aria-current
-  - heading: {String} (default "Colours")
-  - collection_handle: {String} (default "colorfill")
+  - product: {Product} the colour being viewed
+  - heading: {String} (default "ColorFill colours in stock")
 
   Never render this inside another paginate tag.
 
   Usage:
-  {% render 'colorfill-siblings', product: product, heading: 'Other colours' %}
+  {% render 'colorfill-siblings', product: product, heading: 'ColorFill colours in stock' %}
 {% endcomment %}
 
-{%- liquid
-  assign siblings_handle = collection_handle | default: 'colorfill'
-  assign siblings = collections[siblings_handle]
--%}
+{%- assign range = collections.colorfill -%}
+{%- capture variant_map -%}{%- render 'variant-code-map', collection_handle: 'colorfill', compact: true -%}{%- endcapture -%}
+{%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+{%- assign hex_map = hex_map | strip -%}
+{%- assign current_cell = '' -%}
 
-{%- if siblings != blank and siblings.products_count > 0 -%}
-  {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
-  {%- assign hex_map = hex_map | strip -%}
+{%- capture other_cells -%}
+  {% # theme-check-disable PaginationSize %}
+  {%- paginate range.products by 250 -%}
+    {%- assign colours = range.products | sort_natural: 'title' -%}
+    {%- for colour in colours -%}
+      {%- unless colour.available -%}
+        {%- continue -%}
+      {%- endunless -%}
+      {%- liquid
+        assign code = ''
+        for variant in colour.variants
+          assign parts = variant.sku | split: '-'
+          if parts.size > 1
+            assign code = parts[1] | strip | upcase
+            break
+          endif
+        endfor
+        if code == blank
+          continue
+        endif
 
-  <nav class="colorfill-siblings u-wrap" aria-labelledby="ColorfillSiblings-{{ product.id }}">
-    <div class="colorfill-siblings__top">
-      <h2 class="u-section-heading" id="ColorfillSiblings-{{ product.id }}">
-        {{ heading | default: 'Colours' | escape }}
+        assign add_variant = null
+        assign map_key = code | json | append: ':{"id":'
+        assign map_tail = variant_map | split: map_key
+        if map_tail.size > 1
+          assign add_id = map_tail[1] | split: ',' | first | plus: 0
+          assign add_variant = colour.variants | where: 'id', add_id | first
+        endif
+        if add_variant == null or add_variant.available == false
+          continue
+        endif
+
+        assign hex = ''
+        assign hex_code = code | replace_first: 'CB', 'CF'
+        assign hex_key = ';' | append: hex_code | append: '='
+        assign hex_tail = hex_map | split: hex_key
+        if hex_tail.size > 1
+          assign hex = hex_tail[1] | split: ';' | first
+        endif
+
+        assign colour_name = colour.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+        assign is_current = false
+        if colour.id == product.id
+          assign is_current = true
+        endif
+      -%}
+      {%- capture cell -%}
+        <li
+          data-code="{{ code | escape }}"
+          data-hex="{{ hex | escape }}"
+          data-name="{{ colour_name | escape }}"
+          data-url="{{ colour.url }}"
+          data-variant-id="{{ add_variant.id }}"
+          data-price="{{ add_variant.price | money_with_currency | strip_html | escape }}"
+        >
+          <a
+            href="{{ colour.url }}"
+            class="u-stocked__link"
+            {% if is_current %}
+              aria-current="page"
+            {% endif %}
+          >
+            {% render 'swatch-card', hex: hex, size: 'sm', on: 'surface' %}
+            <span class="visually-hidden">{{ colour_name | escape }}, </span>
+            <span class="u-stocked__code">{{ code | escape }}</span>
+          </a>
+        </li>
+      {%- endcapture -%}
+      {%- if is_current -%}
+        {%- assign current_cell = cell -%}
+      {%- else -%}
+        {{- cell -}}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endpaginate -%}
+  {% # theme-check-enable PaginationSize %}
+{%- endcapture -%}
+{%- assign cells = current_cell | append: other_cells -%}
+
+{%- if cells contains 'data-variant-id' -%}
+  <nav class="u-stocked u-wrap" aria-labelledby="ColoursInStock-{{ product.id }}">
+    <div class="u-stocked__top">
+      <h2 class="u-section-heading" id="ColoursInStock-{{ product.id }}">
+        {{ heading | default: 'ColorFill colours in stock' | escape }}
       </h2>
-      <a href="{{ siblings.url }}" class="u-link">See all {{ siblings.products_count }}</a>
+      <a href="{{ range.url }}" class="u-link">See all {{ range.products_count }}</a>
     </div>
-    <ul class="colorfill-siblings__list" role="list">
-      {% # theme-check-disable PaginationSize %}
-      {%- paginate siblings.products by 250 -%}
-        {%- for sibling in siblings.products -%}
-          {%- liquid
-            assign chip = ''
-            assign chip_code = ''
-            for variant in sibling.variants
-              assign parts = variant.sku | split: '-'
-              if parts.size > 1
-                assign code = parts[1] | strip | upcase | replace_first: 'CB', 'CF'
-                assign needle = ';' | append: code | append: '='
-                assign tail = hex_map | split: needle
-                if tail.size > 1
-                  assign chip = tail[1] | split: ';' | first
-                  assign chip_code = code
-                  break
-                endif
-              endif
-            endfor
-            assign is_current = false
-            if sibling.id == product.id
-              assign is_current = true
-            endif
-          -%}
-          <li>
-            <a
-              href="{{ sibling.url }}"
-              class="colorfill-siblings__link"
-              aria-label="{{ sibling.title | escape }}{% if chip_code != blank %} {{ chip_code | escape }}{% endif %}"
-              {% if is_current %}
-                aria-current="true"
-              {% endif %}
-              data-colorfill-sibling
-            >
-              {% render 'colour-chip', hex: chip, label: '', ring: is_current %}
-              <span class="colorfill-siblings__code" aria-hidden="true">{{ chip_code | escape }}</span>
-            </a>
-          </li>
-        {%- endfor -%}
-      {%- endpaginate -%}
-      {% # theme-check-enable PaginationSize %}
+    <ul class="u-stocked__list" role="list" data-colours-in-stock>
+      {{- cells -}}
     </ul>
   </nav>
 {%- endif -%}

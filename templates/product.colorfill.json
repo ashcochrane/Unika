@@ -37,7 +37,9 @@
         },
         "description": {
           "type": "description",
-          "settings": {}
+          "settings": {
+            "fallback_text": "<p>Apply to the joint before pulling the worktops together, then wipe away the excess with ColorFill solvent. One 25 g tube seals about three standard joints. It also fills chips and scratches in laminate.</p>"
+          }
         },
         "variant_picker": {
           "type": "variant_picker",
@@ -54,16 +56,10 @@
           "type": "buy_buttons",
           "settings": {
             "show_dynamic_checkout": false,
-            "show_gift_card_recipient": true
-          }
-        },
-        "collapsible-row-3": {
-          "type": "collapsible_tab",
-          "settings": {
-            "heading": "Technical documents",
-            "icon": "clipboard",
-            "content": "<ul><li><a href=\"https://cdn.shopify.com/s/files/1/0563/9346/5953/files/NZ_Unika_ColorFill_FS.pdf\" target=\"_blank\" title=\"ColorFill Tube Feature Sheet\">ColorFill Tube Feature Sheet</a></li><li><a href=\"https://cdn.shopify.com/s/files/1/0563/9346/5953/files/NZ_Unika_ColorFill_TechnicalSheet.pdf\" target=\"_blank\" title=\"ColorFill Tube Technical Sheet\">ColorFill Tube Technical Sheet</a></li></ul>",
-            "page": ""
+            "show_gift_card_recipient": true,
+            "shipping_note": "Free NZ shipping on orders over $250",
+            "shipping_note_country": "NZ",
+            "matched_note": "Matched by code to the laminates listed on this page"
           }
         },
         "collapsible-row-0": {
@@ -73,15 +69,6 @@
             "heading": "Materials",
             "icon": "leather",
             "content": "",
-            "page": ""
-          }
-        },
-        "collapsible-row-1": {
-          "type": "collapsible_tab",
-          "settings": {
-            "heading": "Shipping and returns",
-            "icon": "truck",
-            "content": "<p>Will be calculated upon checkout</p>",
             "page": ""
           }
         },
@@ -99,24 +86,27 @@
           "type": "share",
           "settings": {
             "share_label": "Share"
-          }
+          },
+          "disabled": true
         },
         "sku": {
           "type": "sku",
           "settings": {
-            "text_style": "body"
+            "text_style": "body",
+            "lede": "Colour-matched joint sealant and laminate repair."
           }
         },
         "colorfill_siblings": {
           "type": "colorfill_siblings",
           "settings": {
-            "heading": "Other ColorFill colours"
+            "heading": "ColorFill colours in stock"
           }
         },
         "colorfill_matches": {
           "type": "colorfill_matches",
           "settings": {
-            "heading": "Matches these laminates"
+            "heading": "Matches these laminates",
+            "topseal_heading": "Finish the job in the same colour"
           }
         },
         "inventory": {
@@ -125,6 +115,27 @@
             "text_style": "body",
             "inventory_threshold": 10,
             "show_inventory_quantity": false
+          }
+        },
+        "document_feature": {
+          "type": "document",
+          "settings": {
+            "name": "Feature sheet",
+            "link": "https://cdn.shopify.com/s/files/1/0563/9346/5953/files/NZ_Unika_ColorFill_FS.pdf"
+          }
+        },
+        "document_technical": {
+          "type": "document",
+          "settings": {
+            "name": "Technical data sheet",
+            "link": "https://cdn.shopify.com/s/files/1/0563/9346/5953/files/NZ_Unika_ColorFill_TechnicalSheet.pdf"
+          }
+        },
+        "document_shipping": {
+          "type": "document",
+          "settings": {
+            "name": "Shipping and returns",
+            "link": "shopify://policies/shipping-policy"
           }
         }
       },
@@ -141,9 +152,10 @@
         "colorfill_matches",
         "description",
         "colorfill_siblings",
-        "collapsible-row-3",
+        "document_feature",
+        "document_technical",
+        "document_shipping",
         "collapsible-row-0",
-        "collapsible-row-1",
         "collapsible-row-2",
         "share"
       ],
@@ -159,8 +171,8 @@
         "mobile_thumbnails": "hide",
         "hide_variants": true,
         "enable_video_looping": false,
-        "padding_top": 36,
-        "padding_bottom": 40
+        "padding_top": 16,
+        "padding_bottom": 64
       }
     },
     "multicolumn": {
@@ -214,7 +226,8 @@
         "columns_mobile": "2",
         "padding_top": 36,
         "padding_bottom": 28
-      }
+      },
+      "disabled": true
     },
     "quick_order_list": {
       "type": "quick-order-list",

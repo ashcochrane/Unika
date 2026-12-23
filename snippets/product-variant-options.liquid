@@ -56,6 +56,20 @@
       assign pack_qtys = pack_qtys | append: qty | append: ','
     endfor
     assign pack_qtys = pack_qtys | split: ','
+
+    # ColorFill's formats and what each holds, found by how a value starts. "Single"
+    # says what one is, from the format chosen before it. Other values have no line.
+    assign single_note = ''
+    for earlier in product.options_with_values limit: 1
+      assign earlier_value = earlier.selected_value | downcase
+      assign earlier_tube = earlier_value | slice: 0, 4
+      assign earlier_kit = earlier_value | slice: 0, 9
+      if earlier_tube == 'tube'
+        assign single_note = 'One tube'
+      elsif earlier_kit == 'boxed kit'
+        assign single_note = 'One kit'
+      endif
+    endfor
   endif
 -%}
 
@@ -146,6 +160,19 @@
       assign card_variant = value.variant
       assign pack_qty = pack_qtys[forloop.index0] | plus: 0
       assign value_down = value.name | downcase
+      assign card_name = value.name
+      assign card_note = ''
+      assign tube_start = value_down | slice: 0, 4
+      assign kit_start = value_down | slice: 0, 9
+      if tube_start == 'tube'
+        assign card_note = 'The tube alone'
+        assign card_name = value.name | replace: '25g', '25 g'
+      elsif kit_start == 'boxed kit'
+        assign card_note = 'Tube, solvent and spatula'
+        assign card_name = value.name | replace: '25g', '25 g'
+      elsif value_down == 'single'
+        assign card_note = single_note
+      endif
     -%}
     <input
       type="radio"
@@ -175,7 +202,7 @@
           {%- if value.swatch and block.settings.swatch_shape != 'none' -%}
             {% render 'swatch', swatch: value.swatch, shape: block.settings.swatch_shape %}
           {%- endif -%}
-          {{- value | escape -}}
+          {{- card_name | escape -}}
         </span>
         {%- if is_pack_option and card_variant -%}
           <span class="u-option-card__price">{{ card_variant.price | money_with_currency }}</span>
@@ -189,6 +216,8 @@
           {{- unit_price | money_with_currency }} each
           {%- if value_down contains 'outer' %}, sealed carton{% endif -%}
         </span>
+      {%- elsif card_note != blank -%}
+        <span class="u-option-card__note">{{ card_note }}</span>
       {%- endif -%}
     </label>
   {%- elsif picker_type == 'dropdown' or picker_type == 'swatch_dropdown' -%}

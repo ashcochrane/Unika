@@ -1,0 +1,63 @@
+{% comment %}
+  The "How to use" and "Documents" columns of a colour page. A column with
+  nothing to show is left out and the other takes the full width.
+
+  Accepts:
+  - product: {Product}
+  - blocks: {Array} the section's blocks:
+    - description: the product description, or the block's fallback text for a
+      product that has none
+    - document: a name and a link each. The type on the right is read from the
+      link: a .pdf is "PDF", anything else is "Page". A document without a name
+      or a link does not show.
+
+  Usage:
+  {% render 'product-documents', product: product, blocks: section.blocks %}
+{% endcomment %}
+{%- liquid
+  assign how_to_block = blocks | where: 'type', 'description' | first
+  assign document_blocks = blocks | where: 'type', 'document'
+-%}
+{%- capture how_to -%}
+  {%- if how_to_block != blank -%}
+    {{ product.description | default: how_to_block.settings.fallback_text }}
+  {%- endif -%}
+{%- endcapture -%}
+{%- capture documents -%}
+  {%- for block in document_blocks -%}
+    {%- if block.settings.name == blank or block.settings.link == blank -%}
+      {%- continue -%}
+    {%- endif -%}
+    {%- liquid
+      assign link_path = block.settings.link | split: '?' | first | downcase
+      assign document_type = 'Page'
+      if link_path contains '.pdf'
+        assign document_type = 'PDF'
+      endif
+    -%}
+    <li class="u-documents__row" {{ block.shopify_attributes }}>
+      <a href="{{ block.settings.link }}" class="u-documents__link">
+        <span class="u-documents__name">{{ block.settings.name | escape }}</span>
+        <span class="u-documents__type">{{ document_type }}</span>
+      </a>
+    </li>
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if how_to != blank or documents != blank -%}
+  <div class="u-documents quick-add-hidden">
+    {%- if how_to != blank -%}
+      <section class="u-documents__how-to" {{ how_to_block.shopify_attributes }}>
+        <h2 class="u-section-heading">How to use</h2>
+        <div class="u-documents__text rte">{{ how_to }}</div>
+      </section>
+    {%- endif -%}
+    {%- if documents != blank -%}
+      <section class="u-documents__files">
+        <h2 class="u-section-heading">Documents</h2>
+        <ul class="u-documents__list" role="list">
+          {{- documents -}}
+        </ul>
+      </section>
+    {%- endif -%}
+  </div>
+{%- endif -%}

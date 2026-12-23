@@ -1,5 +1,5 @@
 {% comment %}
-  A link card to the TopSeal that matches this ColorFill colour. The TopSeal
+  A heading over a link card to the TopSeal that matches this ColorFill colour. The TopSeal
   code comes from the same laminate metaobjects as the matches list: a laminate
   whose colour reference has this colour's colorfill_code gives its
   topseal_code. The card shows only when a published product sells that code
@@ -10,6 +10,7 @@
 
   Accepts:
   - product: {Product} the ColorFill colour
+  - heading: {String} (default "Finish the job in the same colour")
 
   Never render this inside another paginate tag.
 
@@ -56,6 +57,7 @@
 {%- endpaginate -%}
 {% # theme-check-enable PaginationSize %}
 
+{%- capture cards -%}
 {%- if topseals != ';' -%}
   {% # theme-check-disable PaginationSize %}
   {%- paginate collections.all.products by 250 -%}
@@ -78,7 +80,7 @@
                 style="--chip: {{ ts_hex | default: '#DCDDDF' | escape }}"
               ></span>
               <span class="u-topseal-link__text">
-                <strong>Matching TopSeal: {{ ts_code | escape }}</strong>
+                <strong>Matching TopSeal {{ ts_code | escape }}</strong>
                 <span class="u-topseal-link__sub">
                   {%- if ts_name == 'clear' -%}
                     Clear sealant for the upstand and splashback
@@ -98,4 +100,12 @@
     {%- endfor -%}
   {%- endpaginate -%}
   {% # theme-check-enable PaginationSize %}
+{%- endif -%}
+{%- endcapture -%}
+
+{%- if cards contains 'data-u-topseal-link' -%}
+  <div class="u-finish">
+    <h2 class="u-finish__heading">{{ heading | default: 'Finish the job in the same colour' | escape }}</h2>
+    {{ cards }}
+  </div>
 {%- endif -%}

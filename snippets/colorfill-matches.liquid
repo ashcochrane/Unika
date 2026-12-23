@@ -4,7 +4,8 @@
   reference's colorfill_code equals any variant's code (boxed kit CB codes are
   compared as their tube CF twin, since the laminate data is keyed on CF).
 
-  Renders nothing when no laminate matches.
+  A link to the colour matcher follows the list. Renders nothing when no
+  laminate matches.
 
   Accepts:
   - product: {Product}
@@ -58,10 +59,17 @@
 {%- endcapture -%}
 
 {%- if matches contains 'data-laminate-match' -%}
+  {%- liquid
+    assign matcher_url = '/pages/colour-matcher'
+    if pages['colour-matcher'] != blank
+      assign matcher_url = pages['colour-matcher'].url
+    endif
+  -%}
   <div class="colorfill-matches">
     <h2 class="u-section-heading">{{ heading | default: 'Matches these laminates' | escape }}</h2>
     <ul class="u-match-list" role="list">
       {{- matches -}}
     </ul>
+    <a href="{{ matcher_url }}" class="u-link u-match-more">Look up another laminate</a>
   </div>
 {%- endif -%}

@@ -1,0 +1,64 @@
+{% comment %}
+  Short ticked facts under a colour page's Add button: free shipping, matched by
+  code, and the trade log in. Pickup availability follows them in the same style
+  (snippets/buy-buttons.liquid). Renders nothing when no line applies.
+
+  Accepts:
+  - block: {Block} the buy buttons block, for its settings:
+    - shipping_note, shown only to visitors in the country shipping_note_country
+      names (blank for everyone)
+    - matched_note, shown only when the page lists a laminate
+  - has_matches: {Boolean} whether the page lists a laminate
+
+  Usage:
+  {% render 'product-tick-lines', block: block, has_matches: true %}
+{% endcomment %}
+{%- liquid
+  assign note_country = block.settings.shipping_note_country | strip | upcase
+  assign visitor_country = localization.country.iso_code | upcase
+  assign show_shipping = false
+  if block.settings.shipping_note != blank
+    if note_country == blank or note_country == visitor_country
+      assign show_shipping = true
+    endif
+  endif
+
+  assign show_login = false
+  if shop.customer_accounts_enabled and customer.b2b? != true
+    assign show_login = true
+  endif
+-%}
+{%- capture tick -%}
+  <svg
+    class="u-ticks__icon"
+    aria-hidden="true"
+    focusable="false"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="3"
+  >
+    <path d="M5 12.5l4.5 4.5L19 7.5"/>
+  </svg>
+{%- endcapture -%}
+{%- capture lines -%}
+  {%- if show_shipping -%}
+    <li>{{ tick }}<span>{{ block.settings.shipping_note | escape }}</span></li>
+  {%- endif -%}
+  {%- if has_matches and block.settings.matched_note != blank -%}
+    <li>{{ tick }}<span>{{ block.settings.matched_note | escape }}</span></li>
+  {%- endif -%}
+  {%- if show_login -%}
+    <li>
+      {{- tick -}}
+      <span>Trade account? <a href="{{ routes.account_login_url }}" class="u-link">Log in</a> to see your pricing</span>
+    </li>
+  {%- endif -%}
+{%- endcapture -%}
+{%- if lines != blank -%}
+  <ul class="u-ticks" role="list">
+    {{- lines -}}
+  </ul>
+{%- endif -%}

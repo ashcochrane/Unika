@@ -10,6 +10,7 @@
   - show_total: {Boolean} show the running total on the Add button; the page must load
     product-buy-bar.js (main product only). No total when the product has volume price
     breaks, because unit price × quantity would overstate what is charged (optional).
+  - notes: {String} markup under the Add button in place of the trade log in line (optional).
 
   The stepper and Add button sit in the buy bar (assets/product-buy-bar.js), which keeps
   the running total on the button and is fixed to the bottom of the screen on a phone.
@@ -134,7 +135,9 @@
         </product-buy-bar>
       {%- endform -%}
     </product-form>
-    {%- if customer == null and shop.customer_accounts_enabled -%}
+    {%- if notes != blank -%}
+      {{ notes }}
+    {%- elsif customer == null and shop.customer_accounts_enabled -%}
       <p class="u-trade-login">
         Have a trade account? <a href="{{ routes.account_login_url }}" class="u-link">Log in</a> to see your pricing.
       </p>

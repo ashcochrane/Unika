@@ -1,6 +1,14 @@
+{%- liquid
+  # A ColorFill colour page: the template has a ColorFill block.
+  assign u_is_colour = false
+  assign u_block_types = section.blocks | map: 'type' | join: ','
+  if u_block_types contains 'colorfill_'
+    assign u_is_colour = true
+  endif
+-%}
 <product-info
   id="MainProduct-{{ section.id }}"
-  class="u-product-section section-{{ section.id }}-padding gradient color-{{ section.settings.color_scheme }}"
+  class="u-product-section{% if u_is_colour %} u-colour-page{% endif %} section-{{ section.id }}-padding gradient color-{{ section.settings.color_scheme }}"
   data-section="{{ section.id }}"
   data-product-id="{{ product.id }}"
   data-update-url="true"
@@ -46,6 +54,9 @@
     <script src="{{ 'show-more.js' | asset_url }}" defer="defer"></script>
     <script src="{{ 'price-per-item.js' | asset_url }}" defer="defer"></script>
   {%- endif -%}
+  {%- if u_is_colour -%}
+    <script src="{{ 'colour-gallery.js' | asset_url }}" defer="defer"></script>
+  {%- endif -%}
 
   {% if section.settings.image_zoom == 'hover' %}
     <script id="EnableZoomOnHover-main" src="{{ 'magnify.js' | asset_url }}" defer="defer"></script>
@@ -76,49 +87,29 @@
   {% assign variant_images = product.images | where: 'attached_to_variant?', true | map: 'src' %}
 
   {%- liquid
-    # ColorFill colour pages (the template has a ColorFill block) lead the
-    # gallery with a large chip in the colour's compound hex, keyed by the
-    # colour's tube code (boxed kit CB codes use their CF twin).
-    assign u_colour_hex = ''
-    assign u_colour_code = ''
-    assign u_block_types = section.blocks | map: 'type' | join: ','
-    if u_block_types contains 'colorfill_'
-      capture u_hex_map
-        render 'colorfill-hex-map'
-      endcapture
-      assign u_hex_map = u_hex_map | strip
-      for variant in product.variants
-        assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
-        assign needle = ';' | append: code | append: '='
-        assign tail = u_hex_map | split: needle
-        if code != blank and tail.size > 1
-          assign u_colour_hex = tail[1] | split: ';' | first
-          assign u_colour_code = code
-          break
-        endif
-      endfor
-    endif
-
-    assign u_colour_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
-
-    # Label colour on the chip: white on dark colours. Rough luminance from
-    # the high hex digit of each channel (index in the digit string).
-    assign u_chip_text = 'dark'
+    # Colour names lead the crumbs and the title: "ColorFill – Light Stone" is
+    # Light Stone in the crumbs and "ColorFill Light Stone" as the title.
+    assign u_crumb_name = product.title
+    assign u_page_title = product.title
     assign u_crumb_collection = collection
-    if u_colour_hex != blank
+    if u_is_colour
+      assign u_crumb_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+      assign u_page_title = product.title | replace: ' – ', ' '
       assign u_crumb_collection = collections.colorfill
-      assign hex_digits = '0123456789ABCDEF'
-      assign hex_upper = u_colour_hex | upcase
-      assign red_digit = hex_upper | slice: 1
-      assign green_digit = hex_upper | slice: 3
-      assign blue_digit = hex_upper | slice: 5
-      assign red = hex_digits | split: red_digit | first | size | times: 299
-      assign green = hex_digits | split: green_digit | first | size | times: 587
-      assign blue = hex_digits | split: blue_digit | first | size | times: 114
-      assign luminance = red | plus: green | plus: blue
-      if luminance < 7500
-        assign u_chip_text = 'light'
-      endif
+    endif
+    assign u_match_block = section.blocks | where: 'type', 'colorfill_matches' | first
+  -%}
+
+  {%- comment -%} Captured first: the caption and the tick lines name the laminates only when there are some. {%- endcomment -%}
+  {%- capture u_matches -%}
+    {%- if u_match_block != blank -%}
+      {%- render 'colorfill-matches', product: product, heading: u_match_block.settings.heading -%}
+    {%- endif -%}
+  {%- endcapture -%}
+  {%- liquid
+    assign u_has_matches = false
+    if u_matches contains 'data-laminate-match'
+      assign u_has_matches = true
     endif
   -%}
 
@@ -131,64 +122,19 @@
         <span aria-hidden="true">/</span>
       {%- endif %}
       <span aria-current="page">
-        {%- if u_colour_hex != blank %}{{ u_colour_name | escape }}{% else %}{{ product.title | escape }}{% endif -%}
+        {{- u_crumb_name | escape -}}
       </span>
     </nav>
 
-    <div class="u-product product product--{{ section.settings.media_size }} product--{{ section.settings.media_position }} product--{{ section.settings.gallery_layout }} product--mobile-{{ section.settings.mobile_thumbnails }} grid grid--1-col {% if product.media.size > 0 %}grid--2-col-tablet{% else %}product--no-media{% endif %}">
+    <div class="u-product product product--{{ section.settings.media_size }} product--{{ section.settings.media_position }} product--{{ section.settings.gallery_layout }} product--mobile-{{ section.settings.mobile_thumbnails }} grid grid--1-col {% if product.media.size > 0 or u_is_colour %}grid--2-col-tablet{% else %}product--no-media{% endif %}">
       <div class="grid__item product__media-wrapper">
-        {%- if u_colour_hex != blank -%}
-          <div class="u-colour-gallery">
-            <div class="u-colour-gallery__well">
-              <div
-                class="u-chip u-colour-gallery__chip u-colour-gallery__chip--{{ u_chip_text }}"
-                style="--chip: {{ u_colour_hex | escape }}"
-                role="img"
-                aria-label="{{ u_colour_name | escape }} colour sample"
-              >
-                <span class="u-colour-gallery__label" aria-hidden="true">
-                  {{- u_colour_name | escape -}}
-                  <br>
-                  {{ u_colour_code | escape -}}
-                </span>
-              </div>
-            </div>
-            {%- assign u_photos = product.media | where: 'media_type', 'image' -%}
-            {%- if u_photos.size > 0 -%}
-              <ul class="u-colour-gallery__thumbs" role="list">
-                <li>
-                  <span
-                    class="u-colour-gallery__thumb u-colour-gallery__thumb--chip"
-                    style="--chip: {{ u_colour_hex | escape }}"
-                  ></span>
-                </li>
-                {%- for media in u_photos -%}
-                  <li>
-                    <modal-opener data-modal="#ProductModal-{{ section.id }}">
-                      <button
-                        type="button"
-                        class="u-colour-gallery__thumb"
-                        aria-haspopup="dialog"
-                        data-media-id="{{ media.id }}"
-                      >
-                        {{
-                          media.preview_image
-                          | image_url: width: 300
-                          | image_tag: loading: 'lazy', sizes: '120px', widths: '150, 300', alt: media.alt
-                        }}
-                        <span class="visually-hidden">
-                          {{- 'products.product.media.open_media' | t: index: forloop.index -}}
-                        </span>
-                      </button>
-                    </modal-opener>
-                  </li>
-                {%- endfor -%}
-              </ul>
-            {%- endif -%}
-            <p class="u-colour-gallery__caption">
-              Screen colours vary. Order by code, or check against the laminates listed.
-            </p>
-          </div>
+        {%- if u_is_colour -%}
+          {% render 'colour-gallery-well',
+            product: product,
+            name: u_crumb_name,
+            section_id: section.id,
+            has_matches: u_has_matches
+          %}
         {%- else -%}
           {% render 'product-media-gallery', variant_images: variant_images %}
         {%- endif -%}
@@ -223,7 +169,7 @@
                 </p>
               {%- when 'title' -%}
                 <div class="product__title" {{ block.shopify_attributes }}>
-                  <h1 class="u-product__title">{{ product.title | escape }}</h1>
+                  <h1 class="u-product__title">{{ u_page_title | escape }}</h1>
                   <a href="{{ product.url }}" class="product__title">
                     <h2 class="h1">
                       {{ product.title | escape }}
@@ -232,17 +178,12 @@
                 </div>
               {%- when 'price' -%}
                 {%- liquid
-                  # Stock line. Low stock follows the inventory block's threshold, if any.
+                  # Low stock follows the inventory block's threshold, if any.
                   assign u_variant = product.selected_or_first_available_variant
                   assign u_low_stock = u_inventory_block.settings.inventory_threshold | default: 0
-                  assign u_stock = 'in'
-                  assign u_stock_text = 'products.product.inventory_in_stock' | t
-                  if u_variant.available == false
-                    assign u_stock = 'out'
-                    assign u_stock_text = 'products.product.sold_out' | t
-                  elsif u_variant.inventory_management == 'shopify' and u_variant.inventory_quantity > 0 and u_variant.inventory_quantity <= u_low_stock
-                    assign u_stock = 'low'
-                    assign u_stock_text = 'products.product.inventory_low_stock' | t
+                  assign u_promise = ''
+                  if u_is_colour
+                    assign u_promise = settings.u_dispatch_promise
                   endif
                 -%}
                 <div
@@ -267,23 +208,7 @@
                     </div>
                     {%- render 'price-tax-note', class: 'u-price-block__tax' -%}
                   </div>
-                  <p class="u-stock u-stock--{{ u_stock }}">
-                    {%- if u_stock == 'in' -%}
-                      <svg
-                        aria-hidden="true"
-                        focusable="false"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="3"
-                      >
-                        <path d="M5 12.5l4.5 4.5L19 7.5"/>
-                      </svg>
-                    {%- endif -%}
-                    {{- u_stock_text -}}
-                  </p>
+                  {% render 'product-stock-line', variant: u_variant, low_stock: u_low_stock, promise: u_promise %}
                 </div>
                 {%- if product.quantity_price_breaks_configured? -%}
                   <div class="volume-pricing-note" id="Volume-Note-{{ section.id }}">
@@ -355,7 +280,7 @@
                   {%- endif -%}
                 </p>
               {%- when 'description' -%}
-                {%- if product.description != blank -%}
+                {%- if product.description != blank and u_is_colour == false -%}
                   {%- capture u_block -%}
                     <div class="u-details__description product__description rte" {{ block.shopify_attributes }}>
                       {{ product.description }}
@@ -372,6 +297,10 @@
                 >
                   {%- # The code after the part number ("71101338-CF402" reads CF402); other SKUs as they are. -%}
                   {%- assign u_sku = product.selected_or_first_available_variant.sku -%}
+                  {%- if block.settings.lede != blank -%}
+                    <span class="u-product__lede">{{ block.settings.lede | escape }}</span>
+                    {{- ' ' -}}
+                  {%- endif -%}
                   Code <strong>{{ u_sku | split: '-' | slice: 1 | first | default: u_sku | escape }}</strong>
                 </p>
               {%- when 'custom_liquid' -%}
@@ -634,6 +563,11 @@
               {%- when 'variant_picker' -%}
                 {% render 'product-variant-picker', product: product, block: block, product_form_id: product_form_id %}
               {%- when 'buy_buttons' -%}
+                {%- capture u_notes -%}
+                  {%- if u_is_colour -%}
+                    {%- render 'product-tick-lines', block: block, has_matches: u_has_matches -%}
+                  {%- endif -%}
+                {%- endcapture -%}
                 {%- render 'buy-buttons',
                   block: block,
                   product: product,
@@ -641,6 +575,7 @@
                   section_id: section.id,
                   show_pickup_availability: true,
                   quantity: u_quantity,
+                  notes: u_notes,
                   show_total: true
                 -%}
                 {%- assign u_quantity = '' -%}
@@ -841,10 +776,7 @@
                   </div>
                 {%- endcapture -%}
               {%- when 'colorfill_matches' -%}
-                <div class="u-matches" {{ block.shopify_attributes }}>
-                  {% render 'colorfill-matches', product: product, heading: block.settings.heading %}
-                  {% render 'colorfill-topseal-link', product: product %}
-                </div>
+                {% render 'colorfill-topseal-link', product: product, heading: block.settings.topseal_heading %}
             {%- endcase -%}
           {%- endfor -%}
           <a href="{{ product.url }}" class="link product__view-details animate-arrow">
@@ -853,10 +785,19 @@
           </a>
         </section>
       </div>
+      {%- if u_has_matches -%}
+        <div class="u-colour-matches grid__item quick-add-hidden" {{ u_match_block.shopify_attributes }}>
+          {{ u_matches }}
+        </div>
+      {%- endif -%}
     </div>
 
-    {%- if u_colour_row contains 'data-colorfill-sibling' -%}
+    {%- if u_colour_row contains 'data-colours-in-stock' -%}
       <div class="u-colour-row quick-add-hidden">{{ u_colour_row }}</div>
+    {%- endif -%}
+
+    {%- if u_is_colour -%}
+      {% render 'product-documents', product: product, blocks: section.blocks %}
     {%- endif -%}
 
     {%- if u_details != blank -%}
@@ -937,11 +878,11 @@
           "type": "text",
           "id": "heading",
           "label": "Heading",
-          "default": "Colours"
+          "default": "ColorFill colours in stock"
         },
         {
           "type": "paragraph",
-          "content": "Swatch links to every product in the colorfill collection."
+          "content": "A swatch for every colour in the colorfill collection that this buyer can add now."
         }
       ]
     },
@@ -955,6 +896,12 @@
           "id": "heading",
           "label": "Heading",
           "default": "Matches these laminates"
+        },
+        {
+          "type": "text",
+          "id": "topseal_heading",
+          "label": "Heading over the matching TopSeal",
+          "default": "Finish the job in the same colour"
         }
       ]
     },
@@ -1024,6 +971,11 @@
           ],
           "default": "body",
           "label": "t:sections.main-product.blocks.sku.settings.text_style.label"
+        },
+        {
+          "type": "text",
+          "id": "lede",
+          "label": "Sentence before the code"
         }
       ]
     },
@@ -1137,13 +1089,62 @@
           "default": true,
           "label": "t:sections.main-product.blocks.buy_buttons.settings.show_gift_card_recipient.label",
           "info": "t:sections.main-product.blocks.buy_buttons.settings.show_gift_card_recipient.info"
+        },
+        {
+          "type": "header",
+          "content": "ColorFill colour pages"
+        },
+        {
+          "type": "text",
+          "id": "shipping_note",
+          "label": "Free shipping line"
+        },
+        {
+          "type": "text",
+          "id": "shipping_note_country",
+          "label": "Show the free shipping line only to visitors in this country",
+          "info": "ISO code, blank for everyone."
+        },
+        {
+          "type": "text",
+          "id": "matched_note",
+          "label": "Laminate match line",
+          "info": "Shows only when the page lists a laminate."
         }
       ]
     },
     {
       "type": "description",
       "name": "t:sections.main-product.blocks.description.name",
-      "limit": 1
+      "limit": 1,
+      "settings": [
+        {
+          "type": "richtext",
+          "id": "fallback_text",
+          "label": "How to use, for a product with no description",
+          "info": "ColorFill colour pages only."
+        }
+      ]
+    },
+    {
+      "type": "document",
+      "name": "Document",
+      "settings": [
+        {
+          "type": "paragraph",
+          "content": "ColorFill colour pages only."
+        },
+        {
+          "type": "text",
+          "id": "name",
+          "label": "Name"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "File or page"
+        }
+      ]
     },
     {
       "type": "share",

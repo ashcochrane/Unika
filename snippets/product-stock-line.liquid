@@ -1,0 +1,46 @@
+{% comment %}
+  The stock line under a product's price: "In stock" with a tick, "Low stock",
+  or "Sold out", for the selected variant.
+
+  It sits inside the #price block, which product-info.js replaces on every
+  variant change, so it needs no script of its own.
+
+  Accepts:
+  - variant: {Variant} the selected variant
+  - low_stock: {Number} at or under this many, the line reads "Low stock" (0 never does)
+  - promise: {String} the dispatch promise, after "In stock" (optional; blank shows nothing)
+
+  Usage:
+  {% render 'product-stock-line', variant: u_variant, low_stock: 10 %}
+{% endcomment %}
+{%- liquid
+  assign stock = 'in'
+  assign stock_text = 'products.product.inventory_in_stock' | t
+  if variant.available == false
+    assign stock = 'out'
+    assign stock_text = 'products.product.sold_out' | t
+  elsif variant.inventory_management == 'shopify' and variant.inventory_quantity > 0 and variant.inventory_quantity <= low_stock
+    assign stock = 'low'
+    assign stock_text = 'products.product.inventory_low_stock' | t
+  endif
+-%}
+<p class="u-stock u-stock--{{ stock }}">
+  {%- if stock == 'in' -%}
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+    >
+      <path d="M5 12.5l4.5 4.5L19 7.5"/>
+    </svg>
+  {%- endif -%}
+  {{- stock_text -}}
+  {%- if stock == 'in' and promise != blank -%}
+    <span class="u-stock__promise">{{ promise | strip | escape }}</span>
+  {%- endif -%}
+</p>
