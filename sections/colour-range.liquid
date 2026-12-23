@@ -256,7 +256,9 @@
       if pick != null
         assign parts = pick.sku | split: '-'
         assign pick_code = parts[1] | strip | upcase
-        assign codes = codes | append: ' ' | append: pick_code
+        if pick_code != blank
+          assign codes = codes | append: ' ' | append: pick_code
+        endif
         if hex == blank and pick_code != blank
           assign lookup = pick_code | replace_first: 'CB', 'CF'
           assign needle = ';' | append: lookup | append: '='
@@ -314,7 +316,7 @@
 
     # A colour that comes in Singles only is nothing an AU trade buyer can order,
     # now or when stock lands: it is left out of both lists and every count.
-    if codes == blank
+    if variants_json == '{}'
       continue
     endif
     assign codes = codes | strip
@@ -363,8 +365,9 @@
             <span class="u-range__code"
               ><span data-u-colour-code>{{ first_code | escape }}</span
               ><span class="u-range__note" data-u-colour-note>
-                {%- if default_variant == null -%}, {{ other_only }}
-                {%- elsif default_available == false -%}, sold out
+                {%- if default_variant == null or default_available == false -%}
+                  {%- if first_code != blank -%}, {% endif -%}
+                  {%- if default_variant == null -%}{{ other_only }}{%- else -%}sold out{%- endif -%}
                 {%- endif -%}
               </span></span
             >
@@ -388,7 +391,7 @@
           <button
             type="submit"
             class="u-range__add"
-            aria-label="Add {{ line_name }} {{ colour_name | escape }}, {{ first_code | escape }}"
+            aria-label="Add {{ line_name }} {{ colour_name | escape }}{% if first_code != blank %}, {{ first_code | escape }}{% endif %}"
           >
             <span class="u-range__quantity" data-u-colour-quantity></span>
           </button>

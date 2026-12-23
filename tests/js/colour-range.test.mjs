@@ -17,6 +17,7 @@ const {
   storedFormat,
   inCartText,
   wasAdded,
+  addedLate,
   stillMaxed,
   request,
   toCents,
@@ -217,7 +218,7 @@ test('a colour without the chosen format names the format it does come in', () =
 test("a failed add: retry for network errors, the store's reason for a refusal", () => {
   const retry = view(lightStone, 'tube', {}, addFailure(0, null));
   assert.equal(retry.kind, 'add');
-  assert.equal(retry.message, 'The cart did not answer. Try again.');
+  assert.equal(retry.message, 'The cart did not answer. Check your cart before trying again.');
   const refused = addFailure(422, { status: 422, description: 'Cannot add this right now.' });
   assert.deepEqual(plain(refused), { kind: 'refused', message: 'Cannot add this right now.' });
   assert.equal(view(lightStone, 'tube', {}, refused).message, 'Cannot add this right now.');
@@ -268,6 +269,28 @@ test('a lost reply counts as an add when the cart went up', () => {
   assert.equal(wasAdded({ ok: false, status: 0 }, 1, 1), false);
   // A refusal is an answer: the count may only have been out of date.
   assert.equal(wasAdded({ ok: false, status: 422 }, 1, 2), false);
+});
+
+test('a lost reply is never an add when the cart was not known before it', () => {
+  // The first cart read failed: the 3 may have been there all along.
+  assert.equal(wasAdded({ ok: false, status: 0 }, null, 3), false);
+  assert.equal(wasAdded({ ok: true, status: 200 }, null, 3), true);
+});
+
+test('an add that lands after its reply was lost clears the message', () => {
+  const lost = { ...addFailure(0, null), before: 1 };
+  assert.equal(addedLate(lost, 2), true);
+  assert.equal(addedLate(lost, 1), false);
+  assert.equal(addedLate(lost, 0), false);
+  assert.equal(addedLate({ ...lost, before: null }, 3), false);
+  assert.equal(addedLate(undefined, 3), false);
+  // The store's own refusal stands whatever the count does.
+  assert.equal(addedLate({ ...addFailure(422, { description: 'Cannot add this.' }), before: 1 }, 2), false);
+});
+
+test('a colour with no code leaves no stray comma', () => {
+  const bare = { ...lightStone, codes: [''], variants: { tube: { ...tube, code: '' } } };
+  assert.equal(view(bare, 'tube', {}).name, 'Add ColorFill Light Stone');
 });
 
 test('no more in stock holds until the cart holds fewer', () => {

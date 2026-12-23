@@ -96,10 +96,11 @@
   /* Why cart/add.js refused, from its status and JSON body. A 422 carries
      Shopify's own sentence in description: "soldout" when the variant has
      none left, "maxed" when the cart already holds all there is, "refused"
-     for anything else. Other statuses (network, 5xx) are "retry". */
+     for anything else. Other statuses (network, 5xx) are "retry";
+     the item may be in the cart all the same. */
   function addFailure(status, body) {
     if (status !== 422) {
-      return { kind: 'retry', message: 'The cart did not answer. Try again.' };
+      return { kind: 'retry', message: 'The cart did not answer. Check your cart before trying again.' };
     }
     var message = (body && (body.description || body.message)) || 'This colour cannot be added right now.';
     var text = String(message).toLowerCase();

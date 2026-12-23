@@ -82,7 +82,7 @@
     var held = inCartText(variant, quantities);
     var parts = held ? [held] : [];
     parts.push(maxed ? 'no more in stock,' : 'add');
-    var name = parts.join(', ') + ' ' + options.line + ' ' + colour.name + ', ' + variant.code;
+    var name = parts.join(', ') + ' ' + options.line + ' ' + withCode(colour.name, variant.code, ', ');
     var message = maxed ? 'No more in stock' : failure ? failure.message : '';
     return {
       kind: 'add',
@@ -146,11 +146,27 @@
     return known ? stored : fallback;
   }
 
+  /* before is null when the cart had not been read: nothing to compare with. */
+  function rose(before, after) {
+    return before !== null && after > before;
+  }
+
   /* Whether an add went through. A reply can be lost (no answer, a server error)
      after the cart took the item; the count going up shows that it did. A 422
      is the cart's own refusal and stands. */
   function wasAdded(result, before, after) {
-    return result.ok || (result.status !== 422 && after > before);
+    return result.ok || (result.status !== 422 && rose(before, after));
+  }
+
+  /* Whether an add given up as unanswered has landed since. failure.before is
+     the quantity when the button was pressed. */
+  function addedLate(failure, quantity) {
+    return Boolean(failure) && failure.kind === 'retry' && rose(failure.before, quantity);
+  }
+
+  /* "Light Stone, CF436", or the name alone for a colour with no code. */
+  function withCode(name, code, joint) {
+    return code ? name + joint + code : name;
   }
 
   /* "No more in stock" holds until the cart has fewer than when it was said. */
@@ -215,6 +231,7 @@
     storedFormat: storedFormat,
     inCartText: inCartText,
     wasAdded: wasAdded,
+    addedLate: addedLate,
     stillMaxed: stillMaxed,
     request: request,
     toCents: toCents,
@@ -230,6 +247,8 @@
   var REQUEST_TIMEOUT = 12000;
   // Switching between tabs reads the cart no more often than this.
   var REREAD_AFTER = 5000;
+  // After an add with no answer: time for the store to finish it unseen.
+  var LATE_ADD_CHECK = 4000;
 
   // Storage can be missing or blocked; the choice then lasts for the page only.
   function readFormat() {
@@ -270,6 +289,8 @@
         this.failures = {};
         this.quantities = {};
         this.lastRead = 0;
+        // Whether quantities has ever come from the cart itself.
+        this.cartKnown = false;
         var cartbar = this.querySelector('[data-u-range-cartbar]');
         // What the header showed when the page was made.
         this.itemCount = cartbar ? Number(cartbar.dataset.itemCount) : 0;
@@ -308,6 +329,7 @@
 
       disconnectedCallback() {
         if (this.sizes) this.sizes.disconnect();
+        window.clearTimeout(this.lateTimer);
         window.removeEventListener('pageshow', this.onPageShow);
         document.removeEventListener('visibilitychange', this.onVisible);
         this.removeEventListener('input', this.onInput);
@@ -473,8 +495,9 @@
         var others = cell.querySelector('[data-u-colour-others]');
         var message = cell.querySelector('[data-u-colour-message]');
 
-        setText(cell.querySelector('[data-u-colour-code]'), variant ? variant.code : colour.codes[0]);
-        setText(cell.querySelector('[data-u-colour-note]'), isNote ? ', ' + view.label.toLowerCase() : '');
+        var code = variant ? variant.code : colour.codes[0];
+        setText(cell.querySelector('[data-u-colour-code]'), code);
+        setText(cell.querySelector('[data-u-colour-note]'), isNote ? (code ? ', ' : '') + view.label.toLowerCase() : '');
         // A price of its own only when it is not the one beside the heading.
         var ownPrice =
           variant && this.lead && (variant.price !== this.lead.price || variant.pack !== this.lead.pack)
@@ -534,16 +557,22 @@
           if (!result.ok || !result.body) throw new Error('cart.js returned ' + result.status);
           var cart = result.body;
           this.quantities = cartQuantities(cart.items);
+          this.cartKnown = true;
+          var late = false;
           this.inStock.forEach((colour) => {
             Object.keys(colour.variants).forEach((key) => {
               var variant = colour.variants[key];
+              if (addedLate(this.failures[variant.id], this.quantities[variant.id] || 0)) {
+                late = true;
+                this.added(colour.name, variant);
+              }
               if (!variant.maxed || stillMaxed(variant, this.quantities)) return;
               variant.maxed = false;
               delete this.failures[variant.id];
             });
           });
           this.renderCart(cart);
-          if (cart.item_count !== this.itemCount) this.refreshHeader();
+          if (late || cart.item_count !== this.itemCount) this.refreshHeader();
           this.itemCount = cart.item_count;
         });
       }
@@ -593,7 +622,7 @@
       add(colour, button) {
         var variant = variantFor(colour, this.format, this.wantOuter);
         if (!variant || button.dataset.state === 'busy') return;
-        var who = colour.name + ' ' + variant.code;
+        var who = withCode(colour.name, variant.code, ' ');
         if (variant.maxed) {
           this.announce(who + ': No more in stock');
           return;
@@ -610,7 +639,7 @@
         this.queue = enqueue(
           this.queue,
           () => {
-            var before = this.quantities[variant.id] || 0;
+            var before = this.cartKnown ? this.quantities[variant.id] || 0 : null;
             var options = {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -623,36 +652,46 @@
                   .catch((error) => {
                     console.error('[colour-range] cart could not be read', error);
                     if (!result.ok) return;
-                    this.quantities[variant.id] = before + 1;
+                    this.quantities[variant.id] = (before || 0) + 1;
                     this.refreshHeader();
                   })
                   .then(() => {
-                    var added = wasAdded(result, before, this.quantities[variant.id] || 0);
-                    this.settle(added, result, variant, who, finish);
+                    if (wasAdded(result, before, this.quantities[variant.id] || 0)) {
+                      this.added(colour.name, variant);
+                      finish();
+                    } else {
+                      this.refused(result, before, variant, who, finish);
+                    }
                   }),
             );
           },
           (error) => {
             console.error('[colour-range] add to cart failed', error);
             finish();
-            this.announce(who + ': could not be added. Try again.');
+            this.announce(who + ': ' + window.UnikaColour.addFailure(0, null).message);
           },
         );
       }
 
-      settle(added, result, variant, who, finish) {
-        if (added) {
-          delete this.failures[variant.id];
-          finish();
-          this.announce('Added ' + who + '. ' + inCartText(variant, this.quantities) + '.');
-          return;
-        }
+      // The caller renders.
+      added(name, variant) {
+        delete this.failures[variant.id];
+        this.announce('Added ' + withCode(name, variant.code, ' ') + '. ' + inCartText(variant, this.quantities) + '.');
+      }
+
+      refused(result, before, variant, who, finish) {
         var failure = window.UnikaColour.addFailure(result.status, result.body);
         console.error('[colour-range] add to cart refused', result.status, failure.message);
         if (failure.kind === 'soldout') variant.available = false;
         if (failure.kind === 'maxed') {
           variant.maxed = true;
           variant.maxedAt = this.quantities[variant.id] || 0;
+        }
+        if (failure.kind === 'retry') {
+          // With no count from before the press, the read just made will do.
+          failure.before = before === null && this.cartKnown ? this.quantities[variant.id] || 0 : before;
+          window.clearTimeout(this.lateTimer);
+          this.lateTimer = window.setTimeout(() => this.refreshCart(), LATE_ADD_CHECK);
         }
         this.failures[variant.id] = failure;
         finish();
