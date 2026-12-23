@@ -8,11 +8,12 @@
   colour is in the page; assets/colour-range.js filters in the browser.
 
   A cell in stock carries, per format, the one variant its plus adds, as JSON in
-  data-variants: {format: {id, ids, code, price, pack, outer, available}}. That
+  data-variants: {format: {id, packs, code, price, pack, outer, available}}. That
   variant is the format's Single, or its Outer for an AU trade buyer
   (snippets/au-trade-buyer), picked by the Pack (or Quantity) option value as
   snippets/variant-code-map-entries does; an AU trade buyer is never given a
-  Single. ids are all the format's variants, for the quantity in the cart.
+  Single. packs name all the format's variants, for the line that says which
+  other packs the cart holds.
 
   Without scripts every colour is listed with its price, each plus posts the
   first format's variant to /cart/add, and the filter bar does not show.
@@ -66,22 +67,17 @@
   if line == 'colorfill'
     assign line_name = 'ColorFill'
     assign format_keys = 'tube,kit' | split: ','
-    assign formats_json = '[{"key":"tube","detail":"Tube 25 g","only":"Tube only"},{"key":"kit","detail":"Boxed kit 25 g","only":"Boxed kit only"}]'
-    assign lead_label = 'Tube 25 g, '
     capture hex_map
       render 'colorfill-hex-map'
     endcapture
   else
     assign line_name = 'TopSeal'
     assign format_keys = 'one' | split: ','
-    assign formats_json = '[{"key":"one","detail":"Cartridge 290 ml","only":""}]'
-    assign lead_label = 'Cartridge 290 ml, '
     capture hex_map
       render 'topseal-hex-map'
     endcapture
   endif
   assign hex_map = hex_map | strip
-  assign default_format = format_keys | first
 -%}
 
 {%- if current_page > 1 -%}
@@ -95,8 +91,88 @@
 {%- endif -%}
 
 {%- comment -%}
+  Which variants this buyer may add, by format, before anything is built on it:
+  single_ids holds the Singles, format_ids each variant as ",tube:123,". A format
+  is in the range when some colour has a variant in it that this buyer may add;
+  the first of those is the one the page opens with.
+{%- endcomment -%}
+{%- liquid
+  assign single_ids = ''
+  assign format_ids = ''
+  assign seen_formats = ''
+  for colour in colours
+    for variant in colour.variants
+      assign variant_format = 'one'
+      if line == 'colorfill'
+        assign format_value = variant.option1 | downcase
+        assign variant_format = 'kit'
+        if format_value contains 'tube'
+          assign variant_format = 'tube'
+        endif
+      endif
+      assign format_ids = format_ids | append: ',' | append: variant_format | append: ':' | append: variant.id | append: ','
+
+      assign may_add = true
+      assign pack_value = variant.options | last
+      if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
+        assign single_ids = single_ids | append: ',' | append: variant.id | append: ','
+        if wants == 'Outer'
+          assign may_add = false
+        endif
+      endif
+      if may_add
+        unless seen_formats contains variant_format
+          assign seen_formats = seen_formats | append: variant_format | append: ' '
+        endunless
+      endif
+    endfor
+  endfor
+
+  assign default_format = ''
+  assign default_detail = ''
+  assign other_only = ''
+  assign formats_json = ''
+  assign format_count = 0
+  for key in format_keys
+    unless seen_formats contains key
+      continue
+    endunless
+    case key
+      when 'tube'
+        assign format_detail = 'Tube 25 g'
+        assign format_only = 'Tube only'
+      when 'kit'
+        assign format_detail = 'Boxed kit 25 g'
+        assign format_only = 'Boxed kit only'
+      else
+        assign format_detail = 'Cartridge 290 ml'
+        assign format_only = ''
+    endcase
+    assign format_count = format_count | plus: 1
+    if format_count == 1
+      assign default_format = key
+      assign default_detail = format_detail
+    else
+      assign other_only = format_only | downcase
+      assign formats_json = formats_json | append: ','
+    endif
+    capture entry
+      echo '{"key":'
+      echo key | json
+      echo ',"detail":'
+      echo format_detail | json
+      echo ',"only":'
+      echo format_only | json
+      echo '}'
+    endcapture
+    assign formats_json = formats_json | append: entry
+  endfor
+  assign formats_json = '[' | append: formats_json | append: ']'
+-%}
+
+{%- comment -%}
   Both lists are built before the page opens: the headings, the lowest price and
-  the Format control depend on what the loop finds.
+  the counts depend on what the loop finds.
 {%- endcomment -%}
 {%- liquid
   assign in_stock_cells = ''
@@ -104,7 +180,6 @@
   assign in_stock_count = 0
   assign addable_count = 0
   assign sold_out_count = 0
-  assign seen_formats = ''
   assign lead_variant = null
   assign lead_pack = ''
   assign lowest = null
@@ -122,47 +197,63 @@
     for key in format_keys
       assign pick = null
       assign fallback = null
-      assign format_ids = ''
+      assign packs_json = ''
       for variant in colour.variants
-        assign variant_format = 'one'
-        if line == 'colorfill'
-          assign format_value = variant.option1 | downcase
-          if format_value contains 'tube'
-            assign variant_format = 'tube'
-          else
-            assign variant_format = 'kit'
+        assign format_id = ',' | append: key | append: ':' | append: variant.id | append: ','
+        unless format_ids contains format_id
+          continue
+        endunless
+
+        assign single_id = ',' | append: variant.id | append: ','
+        assign is_single = false
+        assign pack_value = variant.options | last
+        if single_ids contains single_id
+          assign is_single = true
+          assign pack_title = 'single'
+        elsif pack_value contains 'Outer'
+          assign pack_title = pack_value | downcase
+        else
+          assign pack_title = 'pack of ' | append: pack_value
+        endif
+        capture entry
+          echo ',{"id":'
+          echo variant.id
+          echo ',"title":'
+          echo pack_title | json
+          echo '}'
+        endcapture
+        assign packs_json = packs_json | append: entry
+
+        # The pick is the Single, or the pack named Outer. Without one, the
+        # fallback is the first variant, or the last that is not a Single.
+        assign is_pick = false
+        assign is_fallback = false
+        if wants == 'Single'
+          if is_single and pick == null
+            assign is_pick = true
+          elsif fallback == null
+            assign is_fallback = true
+          endif
+        elsif is_single == false
+          assign is_fallback = true
+          if pack_value contains 'Outer' and pick == null
+            assign is_pick = true
           endif
         endif
-        if variant_format == key
-          assign format_ids = format_ids | append: ',' | append: variant.id
-          assign pack_value = variant.options | last
-          assign is_single = false
-          if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
-            assign is_single = true
-          endif
-          if wants == 'Single'
-            if fallback == null
-              assign fallback = variant
-            endif
-            if is_single and pick == null
-              assign pick = variant
-            endif
-          elsif is_single == false
-            assign fallback = variant
-            if pack_value contains 'Outer' and pick == null
-              assign pick = variant
-            endif
-          endif
+        if is_pick
+          assign pick = variant
+          assign pick_title = pack_title
+        elsif is_fallback
+          assign fallback = variant
+          assign fallback_title = pack_title
         endif
       endfor
       if pick == null
         assign pick = fallback
+        assign pick_title = fallback_title
       endif
 
       if pick != null
-        unless seen_formats contains key
-          assign seen_formats = seen_formats | append: key | append: ' '
-        endunless
         assign parts = pick.sku | split: '-'
         assign pick_code = parts[1] | strip | upcase
         assign codes = codes | append: ' ' | append: pick_code
@@ -175,15 +266,11 @@
           endif
         endif
 
-        assign pack_value = pick.options | last
+        assign pack = 'per ' | append: pick_title
         assign is_outer = true
-        if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
+        if pick_title == 'single'
           assign pack = 'each'
           assign is_outer = false
-        elsif pack_value contains 'Outer'
-          assign pack = 'per ' | append: pack_value | downcase
-        else
-          assign pack = 'per pack of ' | append: pack_value
         endif
         if pick.available
           assign can_add = true
@@ -193,8 +280,8 @@
           echo key | json
           echo ':{"id":'
           echo pick.id
-          echo ',"ids":['
-          echo format_ids | remove_first: ','
+          echo ',"packs":['
+          echo packs_json | remove_first: ','
           echo '],"code":'
           echo pick_code | json
           echo ',"price":'
@@ -225,11 +312,10 @@
 
     assign variants_json = '{' | append: variants_json | append: '}'
 
-    # An AU trade buyer has no variant of a colour that comes in Singles only;
-    # it is still listed, by the code of its first variant.
+    # A colour that comes in Singles only is nothing an AU trade buyer can order,
+    # now or when stock lands: it is left out of both lists and every count.
     if codes == blank
-      assign parts = colour.variants.first.sku | split: '-'
-      assign codes = parts[1] | strip | upcase
+      continue
     endif
     assign codes = codes | strip
     assign first_code = codes | split: ' ' | first
@@ -277,7 +363,7 @@
             <span class="u-range__code"
               ><span data-u-colour-code>{{ first_code | escape }}</span
               ><span class="u-range__note" data-u-colour-note>
-                {%- if default_variant == null -%}, boxed kit only
+                {%- if default_variant == null -%}, {{ other_only }}
                 {%- elsif default_available == false -%}, sold out
                 {%- endif -%}
               </span></span
@@ -285,6 +371,7 @@
             <span class="u-range__price" data-u-colour-price {% unless own_price %}hidden{% endunless %}>
               {{- price_text -}}
             </span>
+            <span class="u-range__others" data-u-colour-others hidden></span>
           </span>
         </a>
         <form
@@ -335,13 +422,9 @@
 {%- endfor -%}
 
 {%- liquid
+  assign listed_count = in_stock_count | plus: sold_out_count
   assign description = collection.description | strip_html | strip | default: section.settings.description
-  assign description = description | replace: '[count]', colours.size
-
-  assign has_format_choice = false
-  if seen_formats contains 'tube' and seen_formats contains 'kit'
-    assign has_format_choice = true
-  endif
+  assign description = description | replace: '[count]', listed_count
 
   assign lowest_unit = lowest_pack
   if lowest_pack == 'each' and section.settings.price_unit != blank
@@ -429,7 +512,7 @@
     </div>
   </div>
 
-  {%- if colours.size == 0 -%}
+  {%- if listed_count == 0 -%}
     <div class="u-wrap u-range__empty">
       <p>
         These colours are being added. Use the
@@ -440,42 +523,44 @@
   {%- else -%}
     <div class="u-range__controls" data-u-range-controls>
       <div class="u-wrap u-range__controls-inner">
-        <label class="u-range__filter">
-          <svg
-            aria-hidden="true"
-            focusable="false"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
-          </svg>
-          <span class="visually-hidden">Filter by colour name or code</span>
-          <input
-            type="search"
-            class="u-range__filter-input"
-            placeholder="Filter by colour name or code"
-            autocomplete="off"
-            data-u-range-filter
-          >
-        </label>
-        <div class="u-range__families" role="group" aria-label="Colour family">
-          <button type="button" class="u-range__pill" data-u-range-family="all" aria-pressed="true">
-            All {{ colours.size }}
-          </button>
-          <button type="button" class="u-range__pill" data-u-range-family="white" aria-pressed="false">
-            Whites and creams
-          </button>
-          <button type="button" class="u-range__pill" data-u-range-family="grey" aria-pressed="false">Greys</button>
-          <button type="button" class="u-range__pill" data-u-range-family="oak" aria-pressed="false">
-            Oaks and browns
-          </button>
-          <button type="button" class="u-range__pill" data-u-range-family="dark" aria-pressed="false">Darks</button>
+        <div class="u-range__filters" data-u-range-filters>
+          <label class="u-range__filter">
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+            </svg>
+            <span class="visually-hidden">Filter by colour name or code</span>
+            <input
+              type="search"
+              class="u-range__filter-input"
+              placeholder="Filter by colour name or code"
+              autocomplete="off"
+              data-u-range-filter
+            >
+          </label>
+          <div class="u-range__families" role="group" aria-label="Colour family">
+            <button type="button" class="u-range__pill" data-u-range-family="all" aria-pressed="true">
+              All {{ listed_count }}
+            </button>
+            <button type="button" class="u-range__pill" data-u-range-family="white" aria-pressed="false">
+              Whites and creams
+            </button>
+            <button type="button" class="u-range__pill" data-u-range-family="grey" aria-pressed="false">Greys</button>
+            <button type="button" class="u-range__pill" data-u-range-family="oak" aria-pressed="false">
+              Oaks and browns
+            </button>
+            <button type="button" class="u-range__pill" data-u-range-family="dark" aria-pressed="false">Darks</button>
+          </div>
         </div>
-        {%- if has_format_choice -%}
+        {%- if format_count > 1 -%}
           <div class="u-range__formats" role="group" aria-label="Format">
             <button type="button" class="u-range__format" data-u-range-format="tube" aria-pressed="true">Tube</button>
             <button type="button" class="u-range__format" data-u-range-format="kit" aria-pressed="false">
@@ -505,7 +590,7 @@
               hidden
             {% endif %}
           >
-            <span data-u-range-lead-label>{{ lead_label }}</span
+            <span data-u-range-lead-label>{{ default_detail }}, </span
             ><strong data-u-range-lead-price>{{ lead_variant.price | money_with_currency }}</strong>
             <span data-u-range-lead-pack>{{ lead_pack }}</span>
           </p>
@@ -568,6 +653,7 @@
     <div
       class="u-range__cartbar"
       data-u-range-cartbar
+      data-item-count="{{ cart.item_count }}"
       {% if cart.item_count == 0 %}
         hidden
       {% endif %}

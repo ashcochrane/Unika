@@ -2676,6 +2676,11 @@ html body .u-footer__heading {
   padding-bottom: 14px;
 }
 
+/* The field and the pills: no box of their own, except on a phone (below). */
+.u-range__filters {
+  display: contents;
+}
+
 .u-range__filter {
   display: flex;
   flex: 1 1 0;
@@ -2863,7 +2868,8 @@ html body .u-footer__heading {
 
 .u-range__name,
 .u-range__code,
-.u-range__price {
+.u-range__price,
+.u-range__others {
   display: block;
 }
 
@@ -2878,7 +2884,8 @@ html body .u-footer__heading {
 }
 
 .u-range__code,
-.u-range__price {
+.u-range__price,
+.u-range__others {
   color: var(--u-muted);
   font-size: 1.5rem;
   line-height: 1.45;
@@ -3121,7 +3128,7 @@ html body .u-footer__heading {
 
 /* Without scripts the filters do nothing, and every price is on its colour. */
 @media (scripting: none) {
-  .u-range__controls {
+  .u-range .u-range__controls {
     display: none;
   }
 
@@ -3229,10 +3236,23 @@ html body .u-footer__heading {
     flex: 1;
   }
 
+  /* Only the field and the pills stick; the format, chosen once, scrolls away
+     with the page. With no boxes around them they stick for the whole range. */
+  .u-range__controls,
   .u-range__controls-inner {
+    display: contents;
+  }
+
+  .u-range__filters {
+    display: flex;
+    position: sticky;
+    top: var(--header-height, 0px);
+    z-index: 2;
+    flex-wrap: wrap;
     gap: 8px;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--u-rule);
+    background: var(--u-ground);
   }
 
   .u-range__filter {
@@ -3252,7 +3272,11 @@ html body .u-footer__heading {
   }
 
   .u-range__formats {
-    flex: 1 0 100%;
+    margin: 12px 16px 0;
+  }
+
+  .u-range__format {
+    scroll-margin-top: calc(var(--header-height, 0px) + var(--u-range-filters-height, 0px) + 12px);
   }
 
   .u-range__format {
@@ -3310,7 +3334,8 @@ html body .u-footer__heading {
 
 /* A phone on its side has no room for bars that stay. */
 @media screen and (max-height: 500px) {
-  .u-range__controls {
+  .u-range__controls,
+  .u-range__filters {
     position: static;
   }
 

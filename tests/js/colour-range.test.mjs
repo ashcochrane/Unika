@@ -4,10 +4,23 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 // Theme script, run as a classic script (see unika-colour.test.mjs).
-const sandbox = { module: { exports: {} } };
+const sandbox = { module: { exports: {} }, AbortController, setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../../assets/colour-range.js', import.meta.url), 'utf8'), sandbox);
-const { matchesFilter, variantFor, cellView, headingText, leadVariant, shippingLine, cartQuantities, storedFormat } =
-  sandbox.module.exports;
+const {
+  matchesFilter,
+  variantFor,
+  cellView,
+  headingText,
+  leadVariant,
+  shippingLine,
+  cartQuantities,
+  storedFormat,
+  inCartText,
+  wasAdded,
+  stillMaxed,
+  request,
+  toCents,
+} = sandbox.module.exports;
 // The refusal classifier is shared with the matchers, in unika-colour.js.
 const shared = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), shared);
@@ -25,10 +38,34 @@ const formats = [
   { key: 'kit', only: 'Boxed kit only' },
 ];
 
-// Liquid sends, per format, the one variant this buyer adds; ids are all of
+// Liquid sends, per format, the one variant this buyer adds; packs are all of
 // the format's variants (its Single and its Outer).
-const tube = { id: 11, ids: [11, 13], code: 'CF436', price: '$13.38 NZD', pack: 'each', outer: false, available: true };
-const kit = { id: 12, ids: [12, 14], code: 'CB436', price: '$17.35 NZD', pack: 'each', outer: false, available: true };
+const tubePacks = [
+  { id: 11, title: 'single' },
+  { id: 13, title: 'outer of 9' },
+];
+const kitPacks = [
+  { id: 12, title: 'single' },
+  { id: 14, title: 'outer of 10' },
+];
+const tube = {
+  id: 11,
+  packs: tubePacks,
+  code: 'CF436',
+  price: '$13.38 NZD',
+  pack: 'each',
+  outer: false,
+  available: true,
+};
+const kit = {
+  id: 12,
+  packs: kitPacks,
+  code: 'CB436',
+  price: '$17.35 NZD',
+  pack: 'each',
+  outer: false,
+  available: true,
+};
 const tubeOuter = { ...tube, id: 13, price: '$104.87 NZD', pack: 'per outer of 9', outer: true };
 const lightStone = {
   name: 'Light Stone',
@@ -88,6 +125,15 @@ test('the cart bar says how far the cart is from free shipping', () => {
   assert.equal(line(25001), 'Free NZ shipping on this order');
 });
 
+test('a threshold with cents is met to the cent', () => {
+  // 1.15 * 100 is 114.99999999999999 and 19.99 * 100 is 1998.9999999999998.
+  const line = (total, dollars) => shippingLine(total, toCents(dollars), '[amount] more', 'Free', nzd);
+  assert.equal(line(1998, '19.99'), '$0.01 NZD more');
+  assert.equal(line(1999, '19.99'), 'Free');
+  assert.equal(toCents('250'), 25000);
+  assert.equal(toCents('1.15'), 115);
+});
+
 test('no shipping line without a sentence, a threshold or a way to write money', () => {
   assert.equal(shippingLine(4014, 25000, '', 'Free', nzd), '');
   assert.equal(shippingLine(4014, 25000, '  ', 'Free', nzd), '');
@@ -105,6 +151,7 @@ test('the plus names the colour, and the quantity once some are in the cart', ()
   assert.deepEqual(view(lightStone, 'tube'), {
     kind: 'add',
     quantity: 0,
+    others: '',
     name: 'Add ColorFill Light Stone, CF436',
     maxed: false,
     message: '',
@@ -115,13 +162,47 @@ test('the plus names the colour, and the quantity once some are in the cart', ()
   assert.equal(two.name, '2 in cart, add ColorFill Light Stone, CB436');
 });
 
-test('the quantity counts every pack of the chosen format', () => {
-  assert.equal(view(lightStone, 'tube', { 11: 2, 13: 1, 12: 5 }).quantity, 3);
+test('the button counts the variant it adds; other packs are named beside it', () => {
+  const both = view(lightStone, 'tube', { 11: 1, 13: 1, 12: 5 });
+  assert.equal(both.quantity, 1);
+  assert.equal(both.others, 'plus 1 outer of 9 in cart');
+  assert.equal(both.name, '1 in cart, plus 1 outer of 9 in cart, add ColorFill Light Stone, CF436');
+  // The line follows the Format control.
+  const kits = view(lightStone, 'kit', { 11: 1, 13: 1, 12: 5 });
+  assert.equal(kits.quantity, 5);
+  assert.equal(kits.others, '');
+});
+
+test('an Outer alone leaves the button a plus', () => {
+  const outer = view(lightStone, 'tube', { 13: 2 });
+  assert.equal(outer.quantity, 0);
+  assert.equal(outer.others, '2 outers of 9 in cart');
+  assert.equal(outer.name, '2 outers of 9 in cart, add ColorFill Light Stone, CF436');
+});
+
+test('a buyer of outers counts outers, with Singles named beside them', () => {
+  const colour = { ...lightStone, variants: { tube: tubeOuter } };
+  const mixed = view(colour, 'tube', { 11: 3, 13: 2 }, undefined, true);
+  assert.equal(mixed.quantity, 2);
+  assert.equal(mixed.others, 'plus 3 singles in cart');
+});
+
+test('a colour whose Single is sold out still says what the cart holds', () => {
+  const colour = { ...lightStone, variants: { tube: { ...tube, available: false } } };
+  assert.equal(view(colour, 'tube', { 13: 1 }).others, '1 outer of 9 in cart');
+});
+
+test('what is spoken after an add is what the button and its line show', () => {
+  assert.equal(inCartText(tube, { 11: 1 }), '1 in cart');
+  assert.equal(inCartText(tube, { 11: 1, 13: 1 }), '1 in cart, plus 1 outer of 9 in cart');
+  const three = { ...tube, packs: tubePacks.concat({ id: 15, title: 'pack of 12' }) };
+  assert.equal(inCartText(three, { 11: 1, 13: 1, 15: 2 }), '1 in cart, plus 1 outer of 9 and 2 packs of 12 in cart');
+  assert.equal(inCartText(tube, {}), '');
 });
 
 test('a sold-out variant shows a note, not a plus that fails', () => {
   const colour = { ...lightStone, variants: { tube: { ...tube, available: false }, kit } };
-  assert.deepEqual(view(colour, 'tube'), { kind: 'note', label: 'Sold out', message: '' });
+  assert.deepEqual(view(colour, 'tube'), { kind: 'note', label: 'Sold out', others: '', message: '' });
   assert.equal(view(colour, 'kit').kind, 'add');
 });
 
@@ -148,6 +229,7 @@ test('once the cart holds all there is, the quantity stays and the reason shows'
   assert.deepEqual(view(colour, 'tube', { 11: 2 }, failure), {
     kind: 'add',
     quantity: 2,
+    others: '',
     name: '2 in cart, no more in stock, ColorFill Light Stone, CF436',
     maxed: true,
     message: 'No more in stock',
@@ -167,6 +249,51 @@ test('a remembered format counts only while the page offers it', () => {
   assert.equal(storedFormat('kit', formats, 'tube'), 'kit');
   assert.equal(storedFormat('one', formats, 'tube'), 'tube');
   assert.equal(storedFormat(null, formats, 'tube'), 'tube');
+});
+
+test('a range of one format ignores a remembered one it does not have', () => {
+  const [tubeFormat, kitFormat] = formats;
+  assert.equal(storedFormat('kit', [tubeFormat], 'tube'), 'tube');
+  assert.equal(storedFormat('tube', [kitFormat], 'kit'), 'kit');
+  const tubeOnly = { ...lightStone, variants: { tube } };
+  const kitOnly = { ...lightStone, variants: { kit } };
+  assert.equal(view(tubeOnly, storedFormat('kit', [tubeFormat], 'tube')).kind, 'add');
+  assert.equal(view(kitOnly, storedFormat('tube', [kitFormat], 'kit')).kind, 'add');
+});
+
+test('a lost reply counts as an add when the cart went up', () => {
+  assert.equal(wasAdded({ ok: true, status: 200 }, 0, 0), true);
+  assert.equal(wasAdded({ ok: false, status: 0 }, 1, 2), true);
+  assert.equal(wasAdded({ ok: false, status: 502 }, 0, 1), true);
+  assert.equal(wasAdded({ ok: false, status: 0 }, 1, 1), false);
+  // A refusal is an answer: the count may only have been out of date.
+  assert.equal(wasAdded({ ok: false, status: 422 }, 1, 2), false);
+});
+
+test('no more in stock holds until the cart holds fewer', () => {
+  const maxed = { ...tube, maxed: true, maxedAt: 5 };
+  assert.equal(stillMaxed(maxed, { 11: 5 }), true);
+  assert.equal(stillMaxed(maxed, { 11: 4 }), false);
+  assert.equal(stillMaxed(maxed, {}), false);
+  assert.equal(stillMaxed(tube, { 11: 5 }), false);
+});
+
+test('a request that never answers is given up, and one that does is read', async () => {
+  const hangs = (url, options) =>
+    new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  assert.deepEqual(plain(await request(hangs, '/cart.js', {}, 10)), { status: 0, ok: false, body: null });
+  // The body can hang after the headers have come.
+  const halfway = (url, options) => Promise.resolve({ status: 200, ok: true, json: () => hangs(url, options) });
+  assert.deepEqual(plain(await request(halfway, '/cart.js', {}, 10)), { status: 0, ok: false, body: null });
+  const answers = () => Promise.resolve({ status: 200, ok: true, json: () => Promise.resolve({ item_count: 1 }) });
+  assert.deepEqual(plain(await request(answers, '/cart.js', {}, 10)), {
+    status: 200,
+    ok: true,
+    body: { item_count: 1 },
+  });
+  const page = () =>
+    Promise.resolve({ status: 502, ok: false, json: () => Promise.reject(new SyntaxError('not JSON')) });
+  assert.deepEqual(plain(await request(page, '/cart.js', {}, 10)), { status: 502, ok: false, body: null });
 });
 
 test('a 422 is read for whether any more can be added', () => {

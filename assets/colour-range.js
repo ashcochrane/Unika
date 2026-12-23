@@ -3,8 +3,8 @@
 
    Each colour in stock carries, per format, the one variant its plus button
    adds (Liquid decides: the Single, or the Outer for an AU trade buyer) as JSON
-   in data-variants. Quantities and the cart bar come from /cart.js, read once
-   on load and again after every add. The pure helpers at the top run under
+   in data-variants. Quantities and the cart bar come from /cart.js, read on
+   load, after every add and when the visitor comes back to the page. The pure helpers at the top run under
    node --test (tests/js/colour-range.test.mjs). */
 (function () {
   'use strict';
@@ -20,7 +20,7 @@
     return [colour.name].concat(colour.codes).join(' ').toLowerCase().indexOf(needle) !== -1;
   }
 
-  /* What the plus adds for a colour in this format: {id, ids, code, price, pack,
+  /* What the plus adds for a colour in this format: {id, packs, code, price, pack,
      outer, available}, or null when it has nothing for this buyer. wantOuter is
      true for a buyer of outers only, who must never be given a Single. */
   function variantFor(colour, format, wantOuter) {
@@ -29,33 +29,65 @@
     return variant;
   }
 
+  /* The cart's other packs of a colour in the same format, by the store's own
+     pack names: "1 outer of 9", "2 outers of 9 and 1 pack of 12". '' for none.
+     variant.packs: [{id, title}] for every pack of the format. */
+  function otherPacks(variant, quantities) {
+    return variant.packs
+      .filter(function (pack) {
+        return pack.id !== variant.id && quantities[pack.id] > 0;
+      })
+      .map(function (pack) {
+        var count = quantities[pack.id];
+        return count + ' ' + (count === 1 ? pack.title : pack.title.replace(/^\w+/, '$&s'));
+      })
+      .join(' and ');
+  }
+
+  /* The line beside the button's number: "plus 1 outer of 9 in cart", without
+     the "plus" when the button has no number to add to. */
+  function othersText(variant, quantities) {
+    var others = otherPacks(variant, quantities);
+    if (!others) return '';
+    return (quantities[variant.id] > 0 ? 'plus ' : '') + others + ' in cart';
+  }
+
+  /* What the cart holds of a colour in this format, in the words of its button
+     and line: "1 in cart, plus 1 outer of 9 in cart". '' for none. */
+  function inCartText(variant, quantities) {
+    var quantity = quantities[variant.id] || 0;
+    return [quantity ? quantity + ' in cart' : '', othersText(variant, quantities)].filter(Boolean).join(', ');
+  }
+
   /* Everything a colour in stock shows in this format. {kind: 'add', quantity,
-     name, maxed, message}: the button, its accessible name starting with what
-     it shows (WCAG 2.5.3), and a reason under it after a refused add. Or
-     {kind: 'note', label}: why there is no button ("Sold out", "Tube only").
-     options: {format, formats: [{key, only}], wantOuter, line}. failure is the
-     last UnikaColour.addFailure() for this variant, or undefined. */
+     others, name, maxed, message}: the button, showing how many of the variant
+     it adds are in the cart; the line for other packs; the button's accessible
+     name, starting with what it shows (WCAG 2.5.3); and a reason under it after
+     a refused add. Or {kind: 'note', label, others}: why there is no button
+     ("Sold out", "Tube only"). options: {format, formats: [{key, only}],
+     wantOuter, line}. failure is the last UnikaColour.addFailure() for this
+     variant, or undefined. */
   function cellView(colour, options, quantities, failure) {
     var variant = variantFor(colour, options.format, options.wantOuter);
     if (!variant) {
       var other = options.formats.filter(function (entry) {
         return entry.key !== options.format && variantFor(colour, entry.key, options.wantOuter);
       })[0];
-      return { kind: 'note', label: other ? other.only : 'Sold out', message: '' };
+      return { kind: 'note', label: other ? other.only : 'Sold out', others: '', message: '' };
     }
-    if (!variant.available) return { kind: 'note', label: 'Sold out', message: '' };
+    var others = othersText(variant, quantities);
+    if (!variant.available) return { kind: 'note', label: 'Sold out', others: others, message: '' };
 
-    var quantity = variant.ids.reduce(function (sum, id) {
-      return sum + (quantities[id] || 0);
-    }, 0);
     var maxed = Boolean(variant.maxed);
-    var parts = quantity ? [quantity + ' in cart'] : [];
+    var held = inCartText(variant, quantities);
+    var parts = held ? [held] : [];
     parts.push(maxed ? 'no more in stock,' : 'add');
     var name = parts.join(', ') + ' ' + options.line + ' ' + colour.name + ', ' + variant.code;
     var message = maxed ? 'No more in stock' : failure ? failure.message : '';
     return {
       kind: 'add',
-      quantity: quantity,
+      quantity: quantities[variant.id] || 0,
+      others: others,
       name: name.charAt(0).toUpperCase() + name.slice(1),
       maxed: maxed,
       message: message,
@@ -92,6 +124,11 @@
       });
   }
 
+  /* A setting in the shop's currency ("250", "19.99") in cents. */
+  function toCents(amount) {
+    return Math.round(Number(amount) * 100);
+  }
+
   /* {variant id: quantity} from the cart's lines, summed per variant. */
   function cartQuantities(items) {
     var out = {};
@@ -107,6 +144,47 @@
       return entry.key === stored;
     });
     return known ? stored : fallback;
+  }
+
+  /* Whether an add went through. A reply can be lost (no answer, a server error)
+     after the cart took the item; the count going up shows that it did. A 422
+     is the cart's own refusal and stands. */
+  function wasAdded(result, before, after) {
+    return result.ok || (result.status !== 422 && after > before);
+  }
+
+  /* "No more in stock" holds until the cart has fewer than when it was said. */
+  function stillMaxed(variant, quantities) {
+    return Boolean(variant.maxed) && (quantities[variant.id] || 0) >= variant.maxedAt;
+  }
+
+  /* A JSON request that always resolves, to {status, ok, body}. status is 0 when
+     nothing came back within timeout ms, the body included; body is null when
+     it is not JSON. */
+  function request(fetcher, url, options, timeout) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () {
+      controller.abort();
+    }, timeout);
+    return fetcher(url, Object.assign({}, options, { signal: controller.signal }))
+      .then(function (response) {
+        return response
+          .json()
+          .catch(function (error) {
+            if (controller.signal.aborted) throw error;
+            return null;
+          })
+          .then(function (body) {
+            return { status: response.status, ok: response.ok, body: body };
+          });
+      })
+      .catch(function () {
+        return { status: 0, ok: false, body: null };
+      })
+      .then(function (result) {
+        clearTimeout(timer);
+        return result;
+      });
   }
 
   /* Cart requests run one at a time. Each task is chained after the last and
@@ -135,6 +213,11 @@
     shippingLine: shippingLine,
     cartQuantities: cartQuantities,
     storedFormat: storedFormat,
+    inCartText: inCartText,
+    wasAdded: wasAdded,
+    stillMaxed: stillMaxed,
+    request: request,
+    toCents: toCents,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
@@ -143,6 +226,10 @@
   if (typeof customElements === 'undefined' || customElements.get('colour-range')) return;
 
   var FORMAT_KEY = 'unika-range-format';
+  // One request that hangs must not hold up the presses queued behind it.
+  var REQUEST_TIMEOUT = 12000;
+  // Switching between tabs reads the cart no more often than this.
+  var REREAD_AFTER = 5000;
 
   // Storage can be missing or blocked; the choice then lasts for the page only.
   function readFormat() {
@@ -182,6 +269,10 @@
         this.query = '';
         this.failures = {};
         this.quantities = {};
+        this.lastRead = 0;
+        var cartbar = this.querySelector('[data-u-range-cartbar]');
+        // What the header showed when the page was made.
+        this.itemCount = cartbar ? Number(cartbar.dataset.itemCount) : 0;
         // Cart requests run one after another, so a count read before an add
         // can never overwrite the count read after it.
         this.queue = Promise.resolve();
@@ -218,6 +309,7 @@
       disconnectedCallback() {
         if (this.sizes) this.sizes.disconnect();
         window.removeEventListener('pageshow', this.onPageShow);
+        document.removeEventListener('visibilitychange', this.onVisible);
         this.removeEventListener('input', this.onInput);
         this.removeEventListener('click', this.onClick);
         this.removeEventListener('submit', this.onSubmit);
@@ -256,38 +348,43 @@
           var colour = this.inStock.find((entry) => entry.cell.contains(form));
           if (colour) this.add(colour, form.querySelector('button'));
         };
-        // Back from the cart with the page kept in memory: quantities may have
-        // gone down, so a "No more in stock" may no longer hold.
+        // Back from the cart with the page kept in memory.
         this.onPageShow = (event) => {
           if (!event.persisted) return;
           this.failures = {};
-          this.inStock.forEach((colour) => {
-            Object.keys(colour.variants).forEach((key) => delete colour.variants[key].maxed);
-          });
+          this.refreshCart();
+        };
+        // Back from another tab, where the cart may have changed.
+        this.onVisible = () => {
+          if (document.visibilityState !== 'visible' || Date.now() - this.lastRead < REREAD_AFTER) return;
           this.refreshCart();
         };
         this.addEventListener('input', this.onInput);
         this.addEventListener('click', this.onClick);
         this.addEventListener('submit', this.onSubmit);
         window.addEventListener('pageshow', this.onPageShow);
+        document.addEventListener('visibilitychange', this.onVisible);
+      }
+
+      // What sticks under the header: the whole filter bar, or on a phone, where
+      // that has no box of its own, the field and the pills (assets/unika.css).
+      stickyBar() {
+        var bar = this.querySelector('[data-u-range-controls]');
+        return bar.offsetHeight ? bar : this.querySelector('[data-u-range-filters]');
       }
 
       // The heights of the two bars that stick over the page, for the scroll
       // margins that keep a focused control clear of them (assets/unika.css).
       measure() {
-        if (!('ResizeObserver' in window)) return;
-        var bars = [
-          ['--u-range-filters-height', this.querySelector('[data-u-range-controls]')],
-          ['--u-range-cartbar-height', this.querySelector('[data-u-range-cartbar]')],
-        ];
+        var cartbar = this.querySelector('[data-u-range-cartbar]');
+        if (!('ResizeObserver' in window) || !cartbar) return;
         this.sizes = new ResizeObserver(() => {
-          bars.forEach((bar) => {
-            if (bar[1]) this.style.setProperty(bar[0], bar[1].offsetHeight + 'px');
-          });
+          this.style.setProperty('--u-range-filters-height', this.stickyBar().offsetHeight + 'px');
+          this.style.setProperty('--u-range-cartbar-height', cartbar.offsetHeight + 'px');
         });
-        bars.forEach((bar) => {
-          if (bar[1]) this.sizes.observe(bar[1]);
-        });
+        this.querySelectorAll('[data-u-range-controls], [data-u-range-filters], [data-u-range-cartbar]').forEach((bar) =>
+          this.sizes.observe(bar),
+        );
       }
 
       options() {
@@ -373,6 +470,7 @@
         var view = cellView(colour, this.options(), this.quantities, variant && this.failures[variant.id]);
         var isNote = view.kind === 'note';
         var price = cell.querySelector('[data-u-colour-price]');
+        var others = cell.querySelector('[data-u-colour-others]');
         var message = cell.querySelector('[data-u-colour-message]');
 
         setText(cell.querySelector('[data-u-colour-code]'), variant ? variant.code : colour.codes[0]);
@@ -384,6 +482,8 @@
             : '';
         setText(price, ownPrice);
         setHidden(price, !ownPrice);
+        setText(others, view.others);
+        setHidden(others, !view.others);
         setText(message, view.message);
         setHidden(message, !view.message);
 
@@ -397,7 +497,7 @@
         button.classList.toggle('u-range__add--filled', view.quantity > 0);
         setText(button.querySelector('[data-u-colour-quantity]'), view.quantity ? String(view.quantity) : '');
         button.setAttribute('aria-label', view.name);
-        if (view.quantity) button.setAttribute('aria-describedby', this.dataset.hint);
+        if (view.quantity || view.others) button.setAttribute('aria-describedby', this.dataset.hint);
         else button.removeAttribute('aria-describedby');
         if (view.maxed || button.dataset.state === 'busy') button.setAttribute('aria-disabled', 'true');
         else button.removeAttribute('aria-disabled');
@@ -407,7 +507,7 @@
       // bar; bring its start back below the bar.
       showResults() {
         var body = this.querySelector('[data-u-range-results]');
-        var bar = this.querySelector('[data-u-range-controls]');
+        var bar = this.stickyBar();
         var gap = body.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
         if (gap < 0) window.scrollBy(0, gap);
       }
@@ -428,18 +528,34 @@
 
       // Rejects when the cart cannot be read; the caller decides what to show.
       readCart() {
-        return fetch(this.root + 'cart.js', { headers: { Accept: 'application/json' }, cache: 'no-store' })
-          .then((response) => {
-            if (!response.ok) throw new Error('cart.js returned ' + response.status);
-            return response.json();
-          })
-          .then((cart) => {
-            this.quantities = cartQuantities(cart.items);
-            this.renderCart(cart);
+        this.lastRead = Date.now();
+        var options = { headers: { Accept: 'application/json' }, cache: 'no-store' };
+        return request(window.fetch.bind(window), this.root + 'cart.js', options, REQUEST_TIMEOUT).then((result) => {
+          if (!result.ok || !result.body) throw new Error('cart.js returned ' + result.status);
+          var cart = result.body;
+          this.quantities = cartQuantities(cart.items);
+          this.inStock.forEach((colour) => {
+            Object.keys(colour.variants).forEach((key) => {
+              var variant = colour.variants[key];
+              if (!variant.maxed || stillMaxed(variant, this.quantities)) return;
+              variant.maxed = false;
+              delete this.failures[variant.id];
+            });
           });
+          this.renderCart(cart);
+          if (cart.item_count !== this.itemCount) this.refreshHeader();
+          this.itemCount = cart.item_count;
+        });
+      }
+
+      // The header count listens for this (assets/colour-matcher-cart.js).
+      refreshHeader() {
+        document.dispatchEvent(new CustomEvent('colour-matcher:added', { detail: {} }));
       }
 
       refreshCart() {
+        // Claimed now, not when its turn comes, so two events make one read.
+        this.lastRead = Date.now();
         this.queue = enqueue(
           this.queue,
           () => this.readCart().then(() => this.renderColours()),
@@ -459,7 +575,7 @@
         var shipping = bar.querySelector('[data-u-range-shipping]');
         if (shipping) {
           var applies = cart.currency === shipping.dataset.currency;
-          var threshold = applies ? Number(shipping.dataset.threshold) * 100 : 0;
+          var threshold = applies ? toCents(shipping.dataset.threshold) : 0;
           setText(
             shipping,
             shippingLine(
@@ -493,28 +609,29 @@
 
         this.queue = enqueue(
           this.queue,
-          () =>
-            fetch(this.root + 'cart/add.js', {
+          () => {
+            var before = this.quantities[variant.id] || 0;
+            var options = {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
               body: JSON.stringify({ items: [{ id: variant.id, quantity: 1 }] }),
-            })
-              .then((response) =>
-                response
-                  .json()
-                  .catch(() => null)
-                  .then((body) => ({ status: response.status, ok: response.ok, body: body })),
-              )
-              .catch(() => ({ status: 0, ok: false, body: null }))
-              .then((result) =>
+            };
+            return request(window.fetch.bind(window), this.root + 'cart/add.js', options, REQUEST_TIMEOUT).then(
+              (result) =>
                 // After a refusal too: the cart may hold more than this page knew.
                 this.readCart()
                   .catch((error) => {
                     console.error('[colour-range] cart could not be read', error);
-                    if (result.ok) this.quantities[variant.id] = (this.quantities[variant.id] || 0) + 1;
+                    if (!result.ok) return;
+                    this.quantities[variant.id] = before + 1;
+                    this.refreshHeader();
                   })
-                  .then(() => this.settle(result, variant, who, finish)),
-              ),
+                  .then(() => {
+                    var added = wasAdded(result, before, this.quantities[variant.id] || 0);
+                    this.settle(added, result, variant, who, finish);
+                  }),
+            );
+          },
           (error) => {
             console.error('[colour-range] add to cart failed', error);
             finish();
@@ -523,19 +640,20 @@
         );
       }
 
-      settle(result, variant, who, finish) {
-        if (result.ok) {
+      settle(added, result, variant, who, finish) {
+        if (added) {
           delete this.failures[variant.id];
           finish();
-          this.announce('Added ' + who + '. ' + (this.quantities[variant.id] || 1) + ' in cart.');
-          // The header count listens for this (assets/colour-matcher-cart.js).
-          document.dispatchEvent(new CustomEvent('colour-matcher:added', { detail: { variantId: variant.id } }));
+          this.announce('Added ' + who + '. ' + inCartText(variant, this.quantities) + '.');
           return;
         }
         var failure = window.UnikaColour.addFailure(result.status, result.body);
         console.error('[colour-range] add to cart refused', result.status, failure.message);
         if (failure.kind === 'soldout') variant.available = false;
-        if (failure.kind === 'maxed') variant.maxed = true;
+        if (failure.kind === 'maxed') {
+          variant.maxed = true;
+          variant.maxedAt = this.quantities[variant.id] || 0;
+        }
         this.failures[variant.id] = failure;
         finish();
         this.announce(who + ': ' + failure.message);
