@@ -134,8 +134,15 @@
         "document_shipping": {
           "type": "document",
           "settings": {
-            "name": "Shipping and returns",
-            "link": "shopify://policies/shipping-policy"
+            "name": "Shipping",
+            "link": "shopify://pages/shipping"
+          }
+        },
+        "document_returns": {
+          "type": "document",
+          "settings": {
+            "name": "Returns",
+            "link": "shopify://pages/returns"
           }
         }
       },
@@ -155,6 +162,7 @@
         "document_feature",
         "document_technical",
         "document_shipping",
+        "document_returns",
         "collapsible-row-0",
         "collapsible-row-2",
         "share"
@@ -168,6 +176,7 @@
         "gallery_layout": "thumbnail",
         "media_position": "left",
         "image_zoom": "lightbox",
+        "gallery_skip_alt": "colour swatch",
         "mobile_thumbnails": "hide",
         "hide_variants": true,
         "enable_video_looping": false,

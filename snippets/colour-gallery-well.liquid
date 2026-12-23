@@ -9,6 +9,8 @@
   swatch away. Here the swatch stays until the buyer picks a photo. A photo in
   the well opens the same lightbox (snippets/product-media-modal.liquid).
 
+  A photo loads when its thumbnail is pointed at or focused, before the press.
+
   Without scripts the swatch and every photo are shown, one under the other.
   A product with no photos has no thumbnails. A colour with no hex gets the
   blank Surface card.
@@ -18,6 +20,12 @@
   - name: {String} the colour's name, e.g. "Light Stone"
   - section_id: {String} id of the section, for the lightbox
   - has_matches: {Boolean} whether the page lists laminates, for the caption
+  - skip_alt: {String} leave out photos whose alt text ends with this, in any
+    case (optional). The template passes "colour swatch": those are flat colour
+    pictures that repeat the swatch. The lightbox still holds every photo.
+
+  In the quick view the thumbnails go, and so does the caption's mention of the
+  laminates, which that view leaves out.
 
   Never render this inside another paginate tag.
 
@@ -48,7 +56,19 @@
       break
     endif
   endfor
+
+  # Positions of the photos to show, as "0,2,". Alt text decides (skip_alt).
   assign photos = product.media | where: 'media_type', 'image'
+  assign skip_end = skip_alt | strip | downcase | append: '|~|'
+  assign shown = ''
+  for media in photos
+    assign alt_end = media.alt | strip | downcase | append: '|~|'
+    if skip_alt != blank and alt_end contains skip_end
+      continue
+    endif
+    assign shown = shown | append: forloop.index0 | append: ','
+  endfor
+  assign shown_photos = shown | split: ','
 -%}
 
 <colour-gallery class="u-gallery" role="group" aria-label="{{ name | escape }}, colour sample and photos">
@@ -56,7 +76,9 @@
     <div class="u-gallery__slide u-gallery__slide--swatch" data-gallery-slide>
       {% render 'swatch-card', hex: colour_hex, name: name, code: colour_code, size: 'lg', label: true, on: 'slate' %}
     </div>
-    {%- for media in photos -%}
+    {%- for position in shown_photos -%}
+      {%- assign photo_index = position | plus: 0 -%}
+      {%- assign media = photos[photo_index] -%}
       <div class="u-gallery__slide u-gallery__slide--photo" data-gallery-slide hidden>
         <modal-opener data-modal="#ProductModal-{{ section_id }}">
           <button type="button" class="u-gallery__zoom" aria-haspopup="dialog" data-media-id="{{ media.id }}">
@@ -78,7 +100,7 @@
     {%- endfor -%}
   </div>
 
-  {%- if photos.size > 0 -%}
+  {%- if shown_photos.size > 0 -%}
     <ul class="u-gallery__thumbs quick-add-hidden" role="list">
       <li>
         <button
@@ -94,7 +116,9 @@
           <span class="visually-hidden">Show the colour sample</span>
         </button>
       </li>
-      {%- for media in photos -%}
+      {%- for position in shown_photos -%}
+        {%- assign photo_index = position | plus: 0 -%}
+        {%- assign media = photos[photo_index] -%}
         <li>
           <button
             type="button"
@@ -116,7 +140,9 @@
 
   <p class="u-gallery__caption">
     Screen colours vary. Order by code
-    {%- if has_matches %}, or check against the laminates listed{% endif -%}
+    {%- if has_matches -%}
+      <span class="quick-add-hidden">, or check against the laminates listed</span>
+    {%- endif -%}
     .
   </p>
 </colour-gallery>

@@ -1138,6 +1138,41 @@ html body .u-product-section .u-product__title {
   }
 }
 
+/* Quick view: a small swatch beside the buy column, above it on a phone.
+   quick-add.css sizes the two columns for Dawn's flex row; this is a grid. */
+quick-add-modal .u-colour-page .u-finish {
+  display: none;
+}
+
+quick-add-modal .u-colour-page .product__info-container > .product__view-details {
+  margin-top: 16px;
+}
+
+@media screen and (min-width: 750px) {
+  quick-add-modal .u-colour-page .u-product.product:not(.product--no-media) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+    grid-template-rows: auto;
+    gap: 0 40px;
+  }
+
+  quick-add-modal .u-colour-page .u-product.product:not(.product--no-media) > .grid__item {
+    grid-row: 1;
+    width: auto;
+    max-width: none;
+    padding: 0;
+  }
+}
+
+@media screen and (max-width: 749px) {
+  quick-add-modal .u-colour-page .u-gallery__slide {
+    aspect-ratio: 2;
+  }
+
+  quick-add-modal .u-colour-page .u-gallery__slide--swatch {
+    --swatch-w: 26%;
+  }
+}
+
 /* The colour sample on Slate, or one photo on Surface. */
 .u-gallery {
   display: block;

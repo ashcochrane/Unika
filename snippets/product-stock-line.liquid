@@ -26,18 +26,7 @@
 -%}
 <p class="u-stock u-stock--{{ stock }}">
   {%- if stock == 'in' -%}
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="3"
-    >
-      <path d="M5 12.5l4.5 4.5L19 7.5"/>
-    </svg>
+    {%- render 'icon-tick-line', size: 18 -%}
   {%- endif -%}
   {{- stock_text -}}
   {%- if stock == 'in' and promise != blank -%}

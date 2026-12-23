@@ -4,13 +4,20 @@
   range. The colour being viewed comes first with an Ink outline; the rest are
   in name order, as on the range page.
 
-  "In stock" means what it means in the home page's fan: this buyer can add the
-  colour now, as the variant snippets/variant-code-map picks for its code (the
-  Single, or the Outer for an AU trade buyer).
+  "In stock" means this buyer can add the colour now, in any format or pack. The
+  variant is the first available one, tube before boxed kit, that
+  snippets/variant-code-map picks for its code (the Single, or the Outer for an
+  AU trade buyer). When none of those is available it is the first available
+  variant the buyer may add. An AU trade buyer is never given a Single.
 
   Each cell carries what an Add needs, for the "Closest colours in stock" block
-  of a sold-out colour: data-code, data-hex, data-name, data-url,
-  data-variant-id and data-price, inside [data-colours-in-stock].
+  of a sold-out colour, inside [data-colours-in-stock]:
+  - data-code: the colour's own code (its tube code, where it has a tube). It
+    names the colour, not the variant, which may be the boxed kit.
+  - data-hex, data-name, data-url
+  - data-variant-id: always available to this buyer
+  - data-price: that variant's price
+  - data-format, data-pack: that variant's options, e.g. "Tube 25g" and "Single"
 
   Renders nothing when no colour is in stock.
 
@@ -25,6 +32,7 @@
 {% endcomment %}
 
 {%- assign range = collections.colorfill -%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
 {%- capture variant_map -%}{%- render 'variant-code-map', collection_handle: 'colorfill', compact: true -%}{%- endcapture -%}
 {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
 {%- assign hex_map = hex_map | strip -%}
@@ -52,13 +60,31 @@
         endif
 
         assign add_variant = null
-        assign map_key = code | json | append: ':{"id":'
-        assign map_tail = variant_map | split: map_key
-        if map_tail.size > 1
-          assign add_id = map_tail[1] | split: ',' | first | plus: 0
-          assign add_variant = colour.variants | where: 'id', add_id | first
+        assign spare_variant = null
+        for variant in colour.variants
+          unless variant.available
+            continue
+          endunless
+          assign pack = variant.options | last
+          if au_trade contains 'true'
+            if colour.has_only_default_variant or pack == 'Single' or pack == '1'
+              continue
+            endif
+          endif
+          if spare_variant == null
+            assign spare_variant = variant
+          endif
+          assign variant_code = variant.sku | split: '-' | slice: 1 | first | strip | upcase
+          assign map_key = variant_code | json | append: ':{"id":' | append: variant.id | append: ','
+          if variant_map contains map_key
+            assign add_variant = variant
+            break
+          endif
+        endfor
+        if add_variant == null
+          assign add_variant = spare_variant
         endif
-        if add_variant == null or add_variant.available == false
+        if add_variant == null
           continue
         endif
 
@@ -84,6 +110,8 @@
           data-url="{{ colour.url }}"
           data-variant-id="{{ add_variant.id }}"
           data-price="{{ add_variant.price | money_with_currency | strip_html | escape }}"
+          data-format="{{ add_variant.option1 | escape }}"
+          data-pack="{{ add_variant.options | last | escape }}"
         >
           <a
             href="{{ colour.url }}"

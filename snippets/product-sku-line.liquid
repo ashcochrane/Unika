@@ -1,0 +1,48 @@
+{% comment %}
+  The selected variant's code, as "Code CF402". Of a SKU like "71101338-CF402"
+  only the part after the number shows; other SKUs show as they are.
+
+  product-info.js swaps the contents of the element with the Sku- id on every
+  variant change, and that element is a live region. With a lede the id sits on
+  the code alone, so the sentence is not read out again on each change, and it
+  stays when a variant has no SKU.
+
+  Accepts:
+  - product: {Product}
+  - block: {Block} the sku block, for its settings text_style and lede (a
+    sentence before the code; optional)
+  - section_id: {String}
+
+  Usage:
+  {% render 'product-sku-line', product: product, block: block, section_id: section.id %}
+{% endcomment %}
+{%- liquid
+  assign sku = product.selected_or_first_available_variant.sku
+  assign code = sku | split: '-' | slice: 1 | first | default: sku
+  assign style_class = ''
+  if block.settings.text_style == 'uppercase'
+    assign style_class = ' caption-with-letter-spacing'
+  elsif block.settings.text_style == 'subtitle'
+    assign style_class = ' subtitle'
+  endif
+-%}
+{%- if block.settings.lede != blank -%}
+  <p class="product__sku{{ style_class }}" {{ block.shopify_attributes }}>
+    {{ block.settings.lede | escape }}
+    <span id="Sku-{{ section_id }}" role="status">
+      {%- if sku != blank -%}
+        Code <strong>{{ code | escape }}</strong>
+      {%- endif -%}
+    </span>
+  </p>
+{%- else -%}
+  <p
+    class="product__sku{{ style_class }}{% if sku.size == 0 %} visibility-hidden{% endif %}"
+    id="Sku-{{ section_id }}"
+    role="status"
+    {{ block.shopify_attributes }}
+  >
+    {{- 'Code' }}
+    <strong>{{ code | escape }}</strong>
+  </p>
+{%- endif -%}

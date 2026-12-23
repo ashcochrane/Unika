@@ -1,0 +1,26 @@
+{% comment %}
+  The line tick of the stock line and the tick lines under the Add button. It
+  takes the colour of the text around it and is hidden from screen readers.
+
+  Accepts:
+  - size: {Number} width and height in px
+  - class: {String} (optional)
+
+  Usage:
+  {% render 'icon-tick-line', size: 16, class: 'u-ticks__icon' %}
+{% endcomment %}
+<svg
+  {% if class != blank %}
+    class="{{ class }}"
+  {% endif %}
+  aria-hidden="true"
+  focusable="false"
+  width="{{ size }}"
+  height="{{ size }}"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="3"
+>
+  <path d="M5 12.5l4.5 4.5L19 7.5"/>
+</svg>

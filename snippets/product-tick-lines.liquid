@@ -7,7 +7,8 @@
   - block: {Block} the buy buttons block, for its settings:
     - shipping_note, shown only to visitors in the country shipping_note_country
       names (blank for everyone)
-    - matched_note, shown only when the page lists a laminate
+    - matched_note, shown only when the page lists a laminate, and not in the
+      quick view, which leaves the laminates out
   - has_matches: {Boolean} whether the page lists a laminate
 
   Usage:
@@ -28,27 +29,13 @@
     assign show_login = true
   endif
 -%}
-{%- capture tick -%}
-  <svg
-    class="u-ticks__icon"
-    aria-hidden="true"
-    focusable="false"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="3"
-  >
-    <path d="M5 12.5l4.5 4.5L19 7.5"/>
-  </svg>
-{%- endcapture -%}
+{%- capture tick -%}{%- render 'icon-tick-line', size: 16, class: 'u-ticks__icon' -%}{%- endcapture -%}
 {%- capture lines -%}
   {%- if show_shipping -%}
     <li>{{ tick }}<span>{{ block.settings.shipping_note | escape }}</span></li>
   {%- endif -%}
   {%- if has_matches and block.settings.matched_note != blank -%}
-    <li>{{ tick }}<span>{{ block.settings.matched_note | escape }}</span></li>
+    <li class="quick-add-hidden">{{ tick }}<span>{{ block.settings.matched_note | escape }}</span></li>
   {%- endif -%}
   {%- if show_login -%}
     <li>

@@ -133,7 +133,8 @@
             product: product,
             name: u_crumb_name,
             section_id: section.id,
-            has_matches: u_has_matches
+            has_matches: u_has_matches,
+            skip_alt: section.settings.gallery_skip_alt
           %}
         {%- else -%}
           {% render 'product-media-gallery', variant_images: variant_images %}
@@ -289,20 +290,7 @@
                   {%- assign u_details = u_details | append: u_block -%}
                 {%- endif -%}
               {%- when 'sku' -%}
-                <p
-                  class="product__sku{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}{% if product.selected_or_first_available_variant.sku.size == 0 %} visibility-hidden{% endif %}"
-                  id="Sku-{{ section.id }}"
-                  role="status"
-                  {{ block.shopify_attributes }}
-                >
-                  {%- # The code after the part number ("71101338-CF402" reads CF402); other SKUs as they are. -%}
-                  {%- assign u_sku = product.selected_or_first_available_variant.sku -%}
-                  {%- if block.settings.lede != blank -%}
-                    <span class="u-product__lede">{{ block.settings.lede | escape }}</span>
-                    {{- ' ' -}}
-                  {%- endif -%}
-                  Code <strong>{{ u_sku | split: '-' | slice: 1 | first | default: u_sku | escape }}</strong>
-                </p>
+                {% render 'product-sku-line', product: product, block: block, section_id: section.id %}
               {%- when 'custom_liquid' -%}
                 {{ block.settings.custom_liquid }}
               {%- when 'collapsible_tab' -%}
@@ -2424,6 +2412,12 @@
       "default": "lightbox",
       "label": "t:sections.main-product.settings.image_zoom.label",
       "info": "t:sections.main-product.settings.image_zoom.info"
+    },
+    {
+      "type": "text",
+      "id": "gallery_skip_alt",
+      "label": "Colour pages: leave out photos whose alt text ends with",
+      "info": "For flat colour pictures that repeat the swatch. Blank shows every photo."
     },
     {
       "type": "select",
