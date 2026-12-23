@@ -1,6 +1,7 @@
 /* A ColorFill colour that is sold out in every pack
    (snippets/colour-sold-out.liquid): fills "Closest colours in stock" from the
-   colours in stock listed lower on the page (snippets/colorfill-siblings.liquid),
+   colours in stock listed lower on the page (snippets/colorfill-siblings.liquid)
+   that are close enough (data-max-distance, a setting of the section),
    and takes the buyer to the answer after the email form comes back.
 
    Each card's Add is a colour-matcher-add button. The page has no
@@ -21,10 +22,11 @@
     return map;
   }
 
-  /* What Add adds, with its price, when it is not a single tube. */
+  /* What Add adds, with its price, when it is not a single tube. "25g" reads
+     "25 g", by the same rule as snippets/colour-sold-out.liquid. */
   function packNote(colour) {
     if (/^tube\b/i.test(colour.format) && colour.pack === 'Single') return '';
-    return [colour.format.replace(/(\d)g\b/, '$1 g'), colour.pack, colour.price].filter(Boolean).join(', ');
+    return [colour.format.replace(/(\d)(?=[a-z])/gi, '$1 '), colour.pack, colour.price].filter(Boolean).join(', ');
   }
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -66,8 +68,8 @@
     return item;
   }
 
-  /* What the shared script leaves to the card after a refused add. Sold out: the
-     card stops saying "in stock". No answer from the cart: the button says "Try
+  /* What the shared script leaves to the card after a refused add. Sold out, or
+     no more to be had: the card stops saying "in stock". No answer from the cart: the button says "Try
      again" and the reason is only read out, but the buyer may already have the
      colour in the cart, so the card says it too, until the next press. */
   function followRefusals(list) {
@@ -77,7 +79,7 @@
     document.addEventListener('colour-matcher:refused', function (event) {
       const item = cardOf(event.detail.code);
       const kind = event.detail.failure.kind;
-      if (item && kind === 'soldout') item.querySelector('.u-closest__meta').textContent = event.detail.code;
+      if (item && (kind === 'soldout' || kind === 'maxed')) item.querySelector('.u-closest__meta').textContent = event.detail.code;
       if (!item || kind !== 'retry') return;
       const lost = line(item) || item.appendChild(element('p', 'u-closest__lost'));
       lost.textContent = event.detail.failure.message;
@@ -91,8 +93,13 @@
   function fill(block) {
     const cells = document.querySelectorAll('[data-colours-in-stock] > li');
     const inStock = Array.from(cells, (cell) => Object.assign({}, cell.dataset));
-    const closest = window.UnikaColour.nearest(block.dataset.hex, inStock, SHOWN, block.dataset.code);
+    const data = block.dataset;
+    const maxDistance = Number(data.maxDistance);
+    const closest = window.UnikaColour.nearest(data.hex, inStock, SHOWN, maxDistance, data.code);
     if (!closest.length) {
+      const heading = block.querySelector('[data-closest-heading]');
+      // Without a hex nothing was compared, so "no close colour" would be a guess.
+      if (data.hex) heading.textContent = heading.dataset.noneText;
       block.setAttribute('data-none', '');
       return;
     }

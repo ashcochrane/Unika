@@ -33,29 +33,11 @@
   {% render 'colour-gallery-well', product: product, name: 'Light Stone', section_id: section.id, has_matches: true %}
 {% endcomment %}
 
-{%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+{%- capture code_hex -%}{%- render 'colour-code-hex', product: product -%}{%- endcapture -%}
 {%- liquid
-  # The colour's code is its tube code: boxed kit CB codes use their CF twin,
-  # because the laminate data is keyed on tube codes.
-  assign hex_map = hex_map | strip
-  assign colour_hex = ''
-  assign colour_code = ''
-  for variant in product.variants
-    assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
-    if code == blank
-      continue
-    endif
-    if colour_code == blank
-      assign colour_code = code
-    endif
-    assign needle = ';' | append: code | append: '='
-    assign tail = hex_map | split: needle
-    if tail.size > 1
-      assign colour_hex = tail[1] | split: ';' | first
-      assign colour_code = code
-      break
-    endif
-  endfor
+  assign code_hex = code_hex | strip | split: '|'
+  assign colour_code = code_hex[0]
+  assign colour_hex = code_hex[1]
 
   # Positions of the photos to show, as "0,2,". Alt text decides (skip_alt).
   assign photos = product.media | where: 'media_type', 'image'

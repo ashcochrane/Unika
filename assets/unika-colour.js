@@ -107,10 +107,11 @@
 
   /* The n candidates ({hex, code, ...}) nearest to hex by CIE76, the straight
      line between two colours in Lab, nearest first and in the order given
-     where they tie. Candidates without a #rrggbb hex are left out, and so is
-     the colour itself, named by its code: another colour may share its hex and
-     is then the best match there is. A hex that is not #rrggbb has none. */
-  function nearest(hex, candidates, n, code) {
+     where they tie. With maxDistance, none further than that is given. Those
+     without a #rrggbb hex are left out, and so is the colour itself when its
+     code is given: another colour may share its hex and is then the best match
+     there is. A hex that is not #rrggbb has none. */
+  function nearest(hex, candidates, n, maxDistance, code) {
     if (!isHex(hex)) return [];
     var from = hexToLab(hex);
     return candidates
@@ -120,6 +121,9 @@
       .map(function (candidate) {
         var to = hexToLab(candidate.hex);
         return { candidate: candidate, distance: Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) };
+      })
+      .filter(function (entry) {
+        return maxDistance === undefined || entry.distance <= maxDistance;
       })
       .sort(function (one, two) {
         return one.distance - two.distance;

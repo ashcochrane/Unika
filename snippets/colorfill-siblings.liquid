@@ -32,7 +32,6 @@
 {% endcomment %}
 
 {%- assign range = collections.colorfill -%}
-{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
 {%- capture variant_map -%}{%- render 'variant-code-map', collection_handle: 'colorfill', compact: true -%}{%- endcapture -%}
 {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
 {%- assign hex_map = hex_map | strip -%}
@@ -46,6 +45,7 @@
       {%- unless colour.available -%}
         {%- continue -%}
       {%- endunless -%}
+      {%- capture may_add -%}{%- render 'buyer-variants', product: colour -%}{%- endcapture -%}
       {%- liquid
         assign code = ''
         for variant in colour.variants
@@ -65,12 +65,10 @@
           unless variant.available
             continue
           endunless
-          assign pack = variant.options | last
-          if au_trade contains 'true'
-            if colour.has_only_default_variant or pack == 'Single' or pack == '1'
-              continue
-            endif
-          endif
+          assign needle = ';' | append: variant.id | append: ';'
+          unless may_add contains needle
+            continue
+          endunless
           if spare_variant == null
             assign spare_variant = variant
           endif

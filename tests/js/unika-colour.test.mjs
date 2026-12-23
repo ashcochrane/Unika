@@ -241,7 +241,7 @@ test('nearest leaves out the colour itself, but not another colour with the same
     { code: 'TWIN', hex: '#808080' },
     { code: 'FAR', hex: '#101010' },
   ];
-  assert.deepEqual(codes(nearest('#808080', list, 3, 'SELF')), ['TWIN', 'FAR']);
+  assert.deepEqual(codes(nearest('#808080', list, 3, undefined, 'SELF')), ['TWIN', 'FAR']);
 });
 
 test('nearest skips blank and malformed hexes, and has no answer for one', () => {
@@ -249,4 +249,19 @@ test('nearest skips blank and malformed hexes, and has no answer for one', () =>
   assert.deepEqual(codes(nearest('#808080', list, 4)), ['B']);
   assert.equal(nearest('#808080', list, 4)[0], greys[1]);
   for (const hex of ['', undefined, '#12', 'grey']) assert.deepEqual(nearest(hex, greys, 4), []);
+});
+
+const distance = (one, two) => Math.hypot(...lab(one).map((value, i) => value - lab(two)[i]));
+
+test('nearest keeps a colour exactly at the maximum distance and drops one above it', () => {
+  const atC = distance('#808080', '#909090');
+  assert.deepEqual(codes(nearest('#808080', greys, 4, atC)), ['D', 'B', 'C']);
+  assert.deepEqual(codes(nearest('#808080', greys, 4, atC - 0.001)), ['D', 'B']);
+  assert.deepEqual(codes(nearest('#808080', greys, 1, atC)), ['D']);
+});
+
+test('nearest gives none when every colour is past the maximum distance', () => {
+  assert.deepEqual(nearest('#808080', greys, 4, 0.5), []);
+  // 0 is a limit, not "no limit".
+  assert.deepEqual(nearest('#808080', greys, 4, 0), []);
 });

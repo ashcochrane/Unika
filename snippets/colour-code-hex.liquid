@@ -1,0 +1,38 @@
+{% comment %}
+  A ColorFill colour's own code and its hex, as "CF436|#D2D0C6". The code is the
+  tube code: boxed kit CB codes use their CF twin, because the laminate data is
+  keyed on tube codes. A colour with no hex gives "CF436|", one with no code "|".
+
+  Accepts:
+  - product: {Product} the colour
+
+  Never render this inside another paginate tag.
+
+  Usage:
+  {%- capture code_hex -%}{%- render 'colour-code-hex', product: product -%}{%- endcapture -%}
+  {%- assign code_hex = code_hex | strip | split: '|' -%}
+  code_hex[0] is the code, code_hex[1] the hex
+{% endcomment %}
+{%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+{%- liquid
+  assign hex_map = hex_map | strip
+  assign colour_hex = ''
+  assign colour_code = ''
+  for variant in product.variants
+    assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
+    if code == blank
+      continue
+    endif
+    if colour_code == blank
+      assign colour_code = code
+    endif
+    assign needle = ';' | append: code | append: '='
+    assign tail = hex_map | split: needle
+    if tail.size > 1
+      assign colour_hex = tail[1] | split: ';' | first | strip
+      assign colour_code = code
+      break
+    endif
+  endfor
+-%}
+{{- colour_code }}|{{ colour_hex -}}

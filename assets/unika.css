@@ -1500,7 +1500,11 @@ quick-add-modal .u-colour-page .product__info-container > .product__view-details
   padding: 22px 20px 20px;
   border-radius: var(--u-radius-l);
   background: var(--u-surface);
-  scroll-margin-top: 160px;
+}
+
+/* The return from the form lands here, clear of the header. */
+.u-restock__form {
+  scroll-margin-top: 180px;
 }
 
 html body .u-restock__heading,
@@ -1606,28 +1610,45 @@ html body .u-closest__heading {
   font-size: 1.5rem;
 }
 
-/* Keeps the height of four cards before the script fills them in. Dawn hides
-   an empty list, so :empty is named too. */
-.u-closest__list,
-.u-closest__list:empty {
+/* Until the script fills it, the list keeps the height of the four cards most
+   colours have; then it takes the height of the cards there are. Dawn hides an
+   empty list, hence the display. An outer adds a line to every card, two in
+   the narrower cards of two columns. */
+.u-closest__list {
+  --closest-card: 68px;
   display: grid;
   gap: 12px;
-  align-content: start;
-  min-height: 308px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.u-closest--outers .u-closest__list {
+  --closest-card: 84px;
+}
+
+.u-closest__list:empty {
+  display: block;
+  height: calc(4 * var(--closest-card) + 36px);
+}
+
 @container (min-width: 500px) {
   .u-closest__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 148px;
+  }
+
+  .u-closest--outers .u-closest__list {
+    --closest-card: 104px;
+  }
+
+  .u-closest__list:empty {
+    height: calc(2 * var(--closest-card) + 12px);
   }
 }
 
 .u-closest__fallback,
-.u-closest[data-none] .u-closest__list {
+.u-closest[data-none] .u-closest__list,
+.u-closest[data-none] .u-closest__check {
   display: none;
 }
 

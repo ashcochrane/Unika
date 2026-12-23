@@ -1,0 +1,28 @@
+{% comment %}
+  The ids of the variants of a ColorFill colour that this buyer may add, as
+  ";123;;456;", in stock or not. An AU trade buyer buys outers only, so for that
+  buyer Singles, and a product with no options, are left out.
+
+  A colour page's sold-out state (snippets/colour-sold-out.liquid) and the band
+  of colours in stock (snippets/colorfill-siblings.liquid) both read it, so they
+  cannot disagree. sections/colour-range.liquid has its own copy of the rule,
+  because it also needs the Singles listed for other buyers.
+
+  Accepts:
+  - product: {Product}
+
+  Usage:
+  {%- capture may_add -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
+  {%- assign needle = ';' | append: variant.id | append: ';' -%}
+  {%- if may_add contains needle -%} … {%- endif -%}
+{% endcomment %}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- for variant in product.variants -%}
+  {%- if au_trade contains 'true' -%}
+    {%- assign pack = variant.options | last -%}
+    {%- if product.has_only_default_variant or pack == 'Single' or pack == '1' -%}
+      {%- continue -%}
+    {%- endif -%}
+  {%- endif -%}
+  ;{{ variant.id }};
+{%- endfor -%}

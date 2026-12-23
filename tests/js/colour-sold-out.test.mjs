@@ -33,3 +33,11 @@ test('any other format or pack is named with its price', () => {
     'Tube 25 g, Outer of 9, $104.87 NZD',
   );
 });
+
+test('a number is set apart from its unit, whatever the size', () => {
+  assert.equal(
+    packNote({ format: 'Tube 290ml', pack: 'Outer of 12', price: '$90.00 NZD' }),
+    'Tube 290 ml, Outer of 12, $90.00 NZD',
+  );
+  assert.equal(packNote({ format: 'Kit 2.5kg', pack: 'Single', price: '$9.00 NZD' }), 'Kit 2.5 kg, Single, $9.00 NZD');
+});

@@ -11,15 +11,18 @@
 
   The panel is a Shopify contact form: the request reaches the store's customer
   email address with the colour, its code and the page, and staff write back by
-  hand. It returns to the panel (#BackInStock).
+  hand. Shopify brings the buyer back to the form's
+  id, #BackInStock, which it puts in the form's action.
 
   "Expected back" is the product metafield custom.expected_back when it is set:
   text as written, or a date from today on as "Expected back 14 January 2027".
-  Otherwise it is the block setting expected_back; blank leaves it out.
+  Any other type of metafield is ignored. Otherwise it is expected_back as
+  passed in; blank leaves it out.
 
   The closest colours are filled in by assets/colour-sold-out.js from the
-  colours in stock lower on the page. The list keeps its height until then.
-  Without scripts, or with nothing to compare, a link to the range shows.
+  colours in stock lower on the page, and only those within max_distance. The
+  list keeps its height until then. Without scripts, or with none close enough,
+  a link to the range shows.
 
   The quick view keeps the price, the panel's first line and the prices by
   format, and its own link to this page.
@@ -27,55 +30,36 @@
   Accepts:
   - product: {Product} the ColorFill colour
   - name: {String} the colour's name, e.g. "Light Stone"
-  - block: {Block} the buy buttons block, for its setting expected_back
+  - block: {Block} the buy buttons block it stands in for, so the theme editor
+    can select the panel (optional)
+  - expected_back: {String} when sold-out colours are due, e.g. "Date to be
+    confirmed" (optional)
+  - max_distance: {Number} the largest colour difference (CIE76) a suggestion may have
   - section_id: {String}
 
   Never render this inside another paginate tag.
 
   Usage:
-  {% render 'colour-sold-out', product: product, name: 'Light Stone', block: block, section_id: section.id %}
+  {% render 'colour-sold-out', product: product, name: 'Light Stone', block: block, expected_back: 'Date to be confirmed', max_distance: 8, section_id: section.id %}
 {% endcomment %}
-{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- capture buyer_variants -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
 {%- liquid
   assign can_buy = false
-  assign buyer_variants = ''
   for variant in product.variants
-    if au_trade contains 'true'
-      assign pack = variant.options | last
-      if product.has_only_default_variant or pack == 'Single' or pack == '1'
-        continue
-      endif
-    endif
-    if variant.available
+    assign needle = ';' | append: variant.id | append: ';'
+    if variant.available and buyer_variants contains needle
       assign can_buy = true
       break
     endif
-    assign buyer_variants = buyer_variants | append: ';' | append: variant.id | append: ';'
   endfor
 -%}
 {%- unless can_buy -%}
-  {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
+  {%- capture code_hex -%}{%- render 'colour-code-hex', product: product -%}{%- endcapture -%}
+  {%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
   {%- liquid
-    # The colour's code is its tube code, as in snippets/colour-gallery-well.
-    assign hex_map = hex_map | strip
-    assign colour_hex = ''
-    assign colour_code = ''
-    for variant in product.variants
-      assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
-      if code == blank
-        continue
-      endif
-      if colour_code == blank
-        assign colour_code = code
-      endif
-      assign needle = ';' | append: code | append: '='
-      assign tail = hex_map | split: needle
-      if tail.size > 1
-        assign colour_hex = tail[1] | split: ';' | first | strip
-        assign colour_code = code
-        break
-      endif
-    endfor
+    assign code_hex = code_hex | strip | split: '|'
+    assign colour_code = code_hex[0]
+    assign colour_hex = code_hex[1]
 
     # The lowest price of each format: "Tube 25 g from $13.38 NZD, boxed kit from
     # $17.35 NZD". A later format drops the size when it is the first one's.
@@ -114,42 +98,54 @@
         assign format_prices = format_prices | append: ', '
       endif
       assign money = format_price | money_with_currency | strip_html
-      assign format_name = format_name | replace: '25g', '25 g'
-      assign format_prices = format_prices | append: format_name | append: ' from ' | append: money
+      # "25g" reads "25 g": a space between a digit and a letter, as packNote does
+      # in assets/colour-sold-out.js.
+      assign spaced_name = ''
+      assign after_digit = false
+      assign characters = format_name | split: ''
+      for character in characters
+        assign lower = character | downcase
+        if after_digit and 'abcdefghijklmnopqrstuvwxyz' contains lower
+          assign spaced_name = spaced_name | append: ' '
+        endif
+        assign spaced_name = spaced_name | append: character
+        assign after_digit = false
+        if '0123456789' contains character
+          assign after_digit = true
+        endif
+      endfor
+      assign format_prices = format_prices | append: spaced_name | append: ' from ' | append: money
     endfor
-    if lowest_price == null
-      assign lowest_price = product.price
-    endif
 
-    assign expected_back = block.settings.expected_back
+    # Only plain text and dates: any other type could print raw data.
     assign expected_field = product.metafields.custom.expected_back
     if expected_field.value != blank
-      if expected_field.type contains 'date'
+      if expected_field.type == 'date' or expected_field.type == 'date_time'
         assign expected_day = expected_field.value | date: '%Y%m%d' | plus: 0
         assign today = 'now' | date: '%Y%m%d' | plus: 0
         if expected_day >= today
           assign expected_back = expected_field.value | date: '%-d %B %Y' | prepend: 'Expected back '
         endif
-      elsif expected_field.type contains 'text'
+      elsif expected_field.type == 'single_line_text_field' or expected_field.type == 'multi_line_text_field'
         assign expected_back = expected_field.value
       endif
     endif
     assign expected_back = expected_back | strip | append: '|~|' | replace: '.|~|', '' | remove: '|~|'
 
-    assign form_id = 'BackInStockForm-' | append: section_id
     assign field_id = 'BackInStockEmail-' | append: section_id
-    assign return_url = product.url | append: '#BackInStock'
   -%}
-  <div class="u-price-block" data-colour-sold-out>
-    <div class="u-price-block__row">
-      <span class="price-item">{{ lowest_price | money_with_currency }}</span>
-      {%- render 'price-tax-note', class: 'u-price-block__tax' -%}
+  {%- if lowest_price != null -%}
+    <div class="u-price-block">
+      <div class="u-price-block__row">
+        <span class="price-item">{{ lowest_price | money_with_currency }}</span>
+        {%- render 'price-tax-note', class: 'u-price-block__tax' -%}
+      </div>
     </div>
-  </div>
+  {%- endif -%}
 
-  <div class="u-restock" id="BackInStock">
-    <h2 class="u-restock__heading">Sold out in every pack</h2>
-    {%- form 'contact', id: form_id, class: 'u-restock__form', return_to: return_url -%}
+  <div class="u-restock" data-colour-sold-out {{ block.shopify_attributes }}>
+    {%- form 'contact', id: 'BackInStock', class: 'u-restock__form' -%}
+      <h2 class="u-restock__heading">Sold out in every pack</h2>
       {%- if form.posted_successfully? -%}
         <p class="u-restock__text" tabindex="-1" data-back-in-stock-focus>
           Thanks. We will email you the day {{ colour_code | default: name | escape }} lands.
@@ -206,16 +202,19 @@
   </div>
 
   <div
-    class="u-closest quick-add-hidden"
+    class="u-closest{% if au_trade contains 'true' %} u-closest--outers{% endif %} quick-add-hidden"
     data-closest-colours
     data-hex="{{ colour_hex | escape }}"
     data-code="{{ colour_code | escape }}"
+    data-max-distance="{{ max_distance }}"
     {% if colour_hex == blank %}
       data-none
     {% endif %}
   >
     <div class="u-closest__top">
-      <h2 class="u-closest__heading">Closest colours in stock</h2>
+      <h2 class="u-closest__heading" data-closest-heading data-none-text="No close colour in stock">
+        Closest colours in stock
+      </h2>
       <p class="u-closest__check">Check against your laminate before ordering</p>
     </div>
     <ul class="u-closest__list" role="list" data-closest-list></ul>
