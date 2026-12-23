@@ -58,7 +58,7 @@
           "type": "line",
           "settings": {
             "collection": "colorfill",
-            "description": "Colour-matched joint sealant and laminate repair, 41 colours."
+            "description": "Colour-matched joint sealant and laminate repair, in [count] colours."
           }
         },
         "topseal": {
@@ -72,7 +72,7 @@
           "type": "line",
           "settings": {
             "collection": "mitrebond",
-            "description": "Two-part rapid adhesive for mitres, bonds in seconds."
+            "description": "Two-part rapid adhesive for mitres. Bonds in seconds."
           }
         },
         "bolts_and_rods": {
@@ -102,6 +102,38 @@
         "heading": "Shop by product"
       }
     },
+    "steps": {
+      "type": "home-steps",
+      "blocks": {
+        "laminate": {
+          "type": "step",
+          "settings": {
+            "title": "Look up the laminate",
+            "text": "By name, range or code, on this page or in the full colour matcher."
+          }
+        },
+        "codes": {
+          "type": "step",
+          "settings": {
+            "title": "Get both codes",
+            "text": "Each laminate lists its ColorFill for the joint and its TopSeal for the upstand."
+          }
+        },
+        "cart": {
+          "type": "step",
+          "settings": {
+            "title": "Add them to the cart",
+            "text": "Or type the codes straight into the quick order pad."
+          }
+        }
+      },
+      "block_order": ["laminate", "codes", "cart"],
+      "settings": {
+        "heading": "One joint, three steps",
+        "guide_label": "How to use ColorFill",
+        "guide_page": "about-colorfill"
+      }
+    },
     "trade": {
       "type": "home-trade-band",
       "blocks": {
@@ -123,7 +155,7 @@
           "type": "benefit",
           "settings": {
             "title": "Order by code",
-            "text": "Type the codes you already know into the quick order pad and add a whole job to the cart in one go."
+            "text": "Type the codes you already know into the quick order pad and add a whole job in one go."
           }
         }
       },
@@ -133,5 +165,5 @@
       }
     }
   },
-  "order": ["matcher", "trust", "lines", "trade"]
+  "order": ["matcher", "trust", "lines", "steps", "trade"]
 }

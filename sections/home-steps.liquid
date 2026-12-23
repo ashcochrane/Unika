@@ -1,0 +1,267 @@
+{% comment %}
+  Home "One joint, three steps": a short numbered sequence with a link to the
+  how-to page beside the heading. A step's title becomes a link when the step
+  has one set. The how-to link needs its page to exist; a step without a title
+  does not show, and the section renders nothing without steps.
+{% endcomment %}
+
+{%- capture steps -%}
+  {%- assign number = 0 -%}
+  {%- for block in section.blocks -%}
+    {%- if block.settings.title == blank -%}
+      {%- continue -%}
+    {%- endif -%}
+    {%- assign number = number | plus: 1 -%}
+    <li class="u-steps__step" {{ block.shopify_attributes }}>
+      <span class="u-steps__number">{{ number }}</span>
+      <div class="u-steps__body">
+        <h3 class="u-steps__name">
+          {%- if block.settings.link != blank -%}
+            <a class="u-steps__link" href="{{ block.settings.link }}">{{ block.settings.title | escape }}</a>
+          {%- else -%}
+            {{- block.settings.title | escape -}}
+          {%- endif -%}
+        </h3>
+        {%- if block.settings.text != blank -%}
+          <p class="u-steps__text">{{ block.settings.text | escape }}</p>
+        {%- endif -%}
+      </div>
+    </li>
+  {%- endfor -%}
+{%- endcapture -%}
+
+{%- if steps != blank -%}
+  {%- assign guide = section.settings.guide_page -%}
+  <div class="u-steps">
+    <div class="u-wrap u-steps__inner">
+      <div class="u-steps__top">
+        <h2 class="u-steps__title">{{ section.settings.heading | escape }}</h2>
+        {%- if guide != blank and section.settings.guide_label != blank -%}
+          <a class="u-link u-steps__guide" href="{{ guide.url }}">{{ section.settings.guide_label | escape }}</a>
+        {%- endif -%}
+      </div>
+      <ol class="u-steps__list" role="list">
+        {{ steps }}
+      </ol>
+    </div>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .u-steps {
+    border-top: 1px solid var(--u-rule);
+  }
+
+  .u-wrap.u-steps__inner {
+    padding-top: 74px;
+    padding-bottom: 74px;
+  }
+
+  .u-steps__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 24px;
+    margin-bottom: 24px;
+  }
+
+  .u-steps__title {
+    margin: 0;
+    font-weight: 800;
+    font-size: 3.1rem;
+    line-height: 1.2;
+  }
+
+  .u-steps__guide {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .u-steps__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .u-steps__step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .u-steps__number {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    border: 1.5px solid var(--u-ink);
+    border-radius: 50%;
+    color: var(--u-ink);
+    font-family: var(--font-heading-family);
+    font-weight: 700;
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  .u-steps__body {
+    min-width: 0;
+  }
+
+  /* Two classes: headings are Montserrat by default (assets/unika.css). */
+  .u-steps .u-steps__name {
+    margin: 0;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 1.8rem;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  /* A 44px target without pushing the title off its line. */
+  .u-steps__link {
+    display: inline-block;
+    margin: -10px 0;
+    padding: 10px 0;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .u-steps__link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .u-steps__link:focus-visible {
+    outline: 3px solid var(--u-ink);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  .u-steps__text {
+    margin: 0;
+    color: var(--u-muted);
+    line-height: 1.43;
+  }
+
+  @media screen and (max-width: 989px) {
+    .u-wrap.u-steps__inner {
+      padding-top: 56px;
+      padding-bottom: 56px;
+    }
+
+    .u-steps__list {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .u-wrap.u-steps__inner {
+      padding-top: 40px;
+      padding-bottom: 44px;
+    }
+
+    .u-steps__top {
+      margin-bottom: 16px;
+    }
+
+    .u-steps__title {
+      font-size: 2.6rem;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Home steps",
+  "tag": "section",
+  "class": "u-home-steps",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 3,
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "One joint, three steps"
+    },
+    {
+      "type": "text",
+      "id": "guide_label",
+      "label": "How-to link text",
+      "default": "How to use ColorFill"
+    },
+    {
+      "type": "page",
+      "id": "guide_page",
+      "label": "How-to page",
+      "info": "The link does not show without a page."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "step",
+      "name": "Step",
+      "settings": [
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Link",
+          "info": "Optional. Makes the title a link."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Home steps",
+      "settings": {
+        "guide_page": "about-colorfill"
+      },
+      "blocks": [
+        {
+          "type": "step",
+          "settings": {
+            "title": "Look up the laminate",
+            "text": "By name, range or code, on this page or in the full colour matcher."
+          }
+        },
+        {
+          "type": "step",
+          "settings": {
+            "title": "Get both codes",
+            "text": "Each laminate lists its ColorFill for the joint and its TopSeal for the upstand."
+          }
+        },
+        {
+          "type": "step",
+          "settings": {
+            "title": "Add them to the cart",
+            "text": "Or type the codes straight into the quick order pad."
+          }
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

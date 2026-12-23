@@ -1,9 +1,11 @@
 {% comment %}
-  Home "Shop by product": one tile per product line, linking to its collection.
-  A tile shows the block's image (else the collection's first product image),
-  the collection title, a one-line description and "From" the lowest price in
-  the collection with the tax note. A block whose collection is missing or has
-  no products is skipped; with none left the section renders nothing.
+  Home "Shop by product": one card per product line, linking to its collection.
+  A card shows the block's image (else the collection's first product image),
+  the collection title, "From" the lowest price in the collection and a one-line
+  description; [count] in a description is the number of products in the
+  collection. The tax basis of every price is said once, beside the heading.
+  A block whose collection is missing or has no products is skipped; with none
+  left the section renders nothing.
 {% endcomment %}
 
 {%- liquid
@@ -19,8 +21,11 @@
 {%- if shown > 0 -%}
   <div class="u-lines">
     <div class="u-wrap u-lines__inner">
-      <h2 class="u-lines__title">{{ section.settings.heading | escape }}</h2>
-      <ul class="u-lines__grid" role="list">
+      <div class="u-lines__top">
+        <h2 class="u-lines__title">{{ section.settings.heading | escape }}</h2>
+        <p class="u-lines__tax">{% render 'price-tax-note', form: 'sentence' %}</p>
+      </div>
+      <ul class="u-lines__grid{% if shown == 4 %} u-lines__grid--four{% endif %}" role="list">
         {%- for block in section.blocks -%}
           {%- assign line = block.settings.collection -%}
           {%- if line == blank or line.products_count == 0 -%}
@@ -41,25 +46,29 @@
           -%}
           <li {{ block.shopify_attributes }}>
             <a class="u-line" href="{{ line.url }}">
-              <span class="u-line__image">
+              <span class="u-line__well">
                 {%- if image != blank -%}
                   {{
                     image
-                    | image_url: width: 300
-                    | image_tag: alt: '', loading: 'lazy', width: 112, height: 132, sizes: '112px'
+                    | image_url: width: 800
+                    | image_tag:
+                      alt: '',
+                      loading: 'lazy',
+                      class: 'u-line__image',
+                      widths: '200, 300, 400, 600, 800',
+                      sizes: '(min-width: 750px) 240px, 45vw'
                   }}
                 {%- endif -%}
               </span>
-              <span class="u-line__text">
+              <span class="u-line__row">
                 <span class="u-line__name">{{ line.title | escape }}</span>
-                {%- if block.settings.description != blank -%}
-                  <span class="u-line__what">{{ block.settings.description | escape }}</span>
-                {%- endif -%}
-                <span class="u-line__from">
-                  From <span class="u-line__price">{{ lowest | money_with_currency }}</span>
-                  {% render 'price-tax-note', class: 'u-line__tax' %}
-                </span>
+                <span class="u-line__from">From {{ lowest | money_with_currency }}</span>
               </span>
+              {%- if block.settings.description != blank -%}
+                <span class="u-line__what">
+                  {{- block.settings.description | replace: '[count]', line.products_count | escape -}}
+                </span>
+              {%- endif -%}
             </a>
           </li>
         {%- endfor -%}
@@ -74,139 +83,167 @@
   }
 
   .u-wrap.u-lines__inner {
-    padding-top: 56px;
-    padding-bottom: 64px;
+    padding-top: 80px;
+    padding-bottom: 80px;
+  }
+
+  .u-lines__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 24px;
+    margin-bottom: 32px;
   }
 
   .u-lines__title {
-    margin: 0 0 28px;
+    margin: 0;
     font-weight: 800;
-    font-size: 3rem;
+    font-size: 3.1rem;
+    line-height: 1.2;
+  }
+
+  .u-lines__tax {
+    margin: 0;
+    color: var(--u-muted);
+    font-size: 1.5rem;
   }
 
   .u-lines__grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
+    gap: 40px 28px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  /* Four cards sit in one row, not three and a stray. */
+  .u-lines__grid--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .u-line {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 16px;
-    border: 1px solid var(--u-rule);
-    border-radius: var(--u-radius-l);
+    display: block;
+    border-radius: var(--u-radius-m);
     color: var(--u-ink);
     text-decoration: none;
   }
 
-  .u-line:hover {
-    border-color: var(--u-ink);
-  }
-
   .u-line:hover .u-line__name {
     text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
   }
 
   .u-line:focus-visible {
     outline: 3px solid var(--u-ink);
-    outline-offset: 2px;
+    outline-offset: 4px;
+    box-shadow: none;
   }
 
+  .u-line__well {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 8 / 5;
+    border-radius: var(--u-radius-m);
+    background: var(--u-surface);
+  }
+
+  /* The photos are cut out on white; multiply lets the well show through it. */
   .u-line__image {
-    flex: none;
-    width: 112px;
-    height: 132px;
-    border-radius: var(--u-radius-s);
-    background: var(--u-ground);
-  }
-
-  .u-line__image img {
     display: block;
-    width: 100%;
-    height: 100%;
+    width: 90%;
+    height: 76%;
     object-fit: contain;
+    mix-blend-mode: multiply;
   }
 
-  .u-line__text {
-    min-width: 0;
-  }
-
-  .u-line__name,
-  .u-line__what,
-  .u-line__from {
-    display: block;
+  .u-line__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 12px;
+    margin-top: 18px;
   }
 
   .u-line__name {
     font-family: var(--font-heading-family);
-    font-weight: 700;
-    font-size: 2rem;
-    line-height: 1.25;
-  }
-
-  .u-line__what {
-    margin-top: 4px;
-    color: var(--u-muted);
-    font-size: 1.6rem;
+    font-weight: 800;
+    font-size: 1.9rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
   }
 
   .u-line__from {
-    margin-top: 10px;
     font-weight: 700;
-  }
-
-  .u-line__price {
+    font-size: 1.6rem;
     font-variant-numeric: tabular-nums;
   }
 
-  /* The tax note sits on its own line so the price line never wraps mid-phrase. */
-  .u-line .u-line__tax {
+  .u-line__what {
     display: block;
-    margin-top: 2px;
-    color: var(--u-muted-2);
-    font-size: 1.5rem;
-    font-weight: 400;
-    line-height: 1.35;
-    letter-spacing: 0;
+    margin-top: 4px;
+    color: var(--u-muted);
+    font-size: 1.6rem;
+    line-height: 1.5;
+  }
+
+  @media screen and (max-width: 1199px) {
+    .u-lines__grid--four {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media screen and (max-width: 989px) {
+    .u-wrap.u-lines__inner {
+      padding-top: 56px;
+      padding-bottom: 56px;
+    }
+
     .u-lines__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 36px 24px;
     }
   }
 
   @media screen and (max-width: 749px) {
     .u-wrap.u-lines__inner {
       padding-top: 40px;
-      padding-bottom: 48px;
+      padding-bottom: 44px;
+    }
+
+    .u-lines__top {
+      margin-bottom: 20px;
     }
 
     .u-lines__title {
-      margin-bottom: 20px;
       font-size: 2.6rem;
     }
 
     .u-lines__grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
+      gap: 28px 14px;
     }
 
-    .u-line {
-      gap: 16px;
-      padding: 12px;
+    .u-line__well {
+      aspect-ratio: 1;
     }
 
-    .u-line__image {
-      width: 88px;
-      height: 104px;
+    /* Two narrow cards a row: the price always goes under the name. */
+    .u-line__row {
+      flex-direction: column;
+      margin-top: 12px;
+    }
+
+    .u-line__name {
+      font-size: 1.7rem;
+    }
+
+    .u-line__what {
+      font-size: 1.5rem;
+      line-height: 1.4;
     }
   }
 {% endstylesheet %}
@@ -241,7 +278,8 @@
         {
           "type": "text",
           "id": "description",
-          "label": "One-line description"
+          "label": "One-line description",
+          "info": "[count] is the number of products in the collection."
         },
         {
           "type": "image_picker",
@@ -260,7 +298,7 @@
           "type": "line",
           "settings": {
             "collection": "colorfill",
-            "description": "Colour-matched joint sealant and laminate repair, 41 colours."
+            "description": "Colour-matched joint sealant and laminate repair, in [count] colours."
           }
         },
         {
@@ -274,7 +312,7 @@
           "type": "line",
           "settings": {
             "collection": "mitrebond",
-            "description": "Two-part rapid adhesive for mitres, bonds in seconds."
+            "description": "Two-part rapid adhesive for mitres. Bonds in seconds."
           }
         },
         {
