@@ -537,9 +537,10 @@ test('a change by click or arrow is not held: the next click acts', () => {
   assert.equal(intent.held(50, 50), false);
 });
 
-test('a card the lean carries under a resting pointer is pointed at: the rest starts again on it', () => {
-  // The pointer stops on a; the deck is still leaning toward it and 40 ms on
-  // has carried b under the same spot. The check after the rest finds b.
+test('another card under a resting pointer is pointed at: the rest starts again on it', () => {
+  // The pointer stops on a; the page lays itself out again and b is under the
+  // same spot. The check after the rest finds b. (The deck's own turns, a
+  // scroll and the opening are held off by changed(), below.)
   const intent = hoverIntent();
   intent.enter('a', 100, 100, 0);
   assert.equal(intent.move('b', 100, 100, 90), null);

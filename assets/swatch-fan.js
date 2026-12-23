@@ -166,10 +166,8 @@
      key to bring forward once the pointer has rested on it for restMs without
      straying more than slopPx, else null. After changed(x, y) nothing fires
      until the pointer has moved rearmPx from there, so the deck cannot run
-     away as new cards arrive under a still pointer. (A card the lean carries
-     under a resting pointer is another matter: the rest starts again on it.)
-     changed(x, y, true) says the change was hover's own: until the pointer has
-     moved that far,
+     away as new cards arrive under a still pointer. changed(x, y, true) says
+     the change was hover's own: until the pointer has moved that far,
      held(x, y) is true, and a click belongs to the card hover brought forward
      and not to whichever card has since slid under the pointer. */
   // (settling() below is the same hold, for the first moments after the change.)
@@ -283,10 +281,6 @@
   const CAST_DEPTH = 1.5; // and the shadow it casts on the top card between the two
   const RING_DEPTH = 1.25; // and, under both, the ring where it will show over the top card
   const NOTE_MS = 6000; // how long a refusal for a colour no longer in front stays up
-  const LEAN_DEG = 3;
-  const LEAN_PX_X = 5; // together at most 6 px
-  const LEAN_PX_Y = 3;
-  const LEAN_MS = 110; // time constant of the lean's ease
   const DRAG_PX = 56; // touch drag per position
   const DRAG_START_PX = 6;
   const SWALLOW_MS = 400; // how long after a drag its own click may still arrive
@@ -402,7 +396,6 @@
 
         this.indexOf = new Map(this.cards.map((card, index) => [card.el, index]));
         this.stage = this.querySelector('[data-fan-stage]');
-        this.deck = this.querySelector('[data-fan-deck]');
         this.nameEl = this.querySelector('[data-fan-name]');
         this.codeEl = this.querySelector('[data-fan-code]');
         this.priceEl = this.querySelector('[data-fan-price]');
@@ -431,9 +424,6 @@
         this.opening = false;
         this.openClock = 0;
 
-        this.lean = { x: 0, y: 0, toX: 0, toY: 0 };
-        this.deckTransform = '';
-        this.box = null; // the stage in page coordinates, measured on pointerenter
         this.pointer = { x: 0, y: 0 };
         this.intent = hoverIntent();
         this.hoverTimer = 0;
@@ -498,7 +488,6 @@
         this.size = new ResizeObserver(() => {
           const before = this.visible;
           this.readVisible();
-          this.box = null;
           if (this.visible !== before) this.render();
         });
         this.size.observe(this);
@@ -659,21 +648,8 @@
           else moving = true;
         }
 
-        if (this.easeLean(dt)) moving = true;
-
         this.render();
         if (moving && this.onScreen && !document.hidden) this.schedule();
-      }
-
-      easeLean(dt) {
-        const lean = this.lean;
-        if (lean.x === lean.toX && lean.y === lean.toY) return false;
-        const k = 1 - Math.exp(-dt / LEAN_MS);
-        lean.x += (lean.toX - lean.x) * k;
-        lean.y += (lean.toY - lean.y) * k;
-        if (Math.abs(lean.toX - lean.x) < 0.002) lean.x = lean.toX;
-        if (Math.abs(lean.toY - lean.y) < 0.002) lean.y = lean.toY;
-        return lean.x !== lean.toX || lean.y !== lean.toY;
       }
 
       /* Writes transform and opacity only, and only where they changed. A card
@@ -761,17 +737,6 @@
             if (arriving.opacity !== ring.opacity) ring.el.style.opacity = ring.opacity = arriving.opacity;
           }
         }
-
-        const lean = this.lean;
-        const deckTransform =
-          'translate3d(' +
-          (lean.x * LEAN_PX_X).toFixed(2) +
-          'px, ' +
-          (lean.y * LEAN_PX_Y).toFixed(2) +
-          'px, 0) rotate(' +
-          (0 - lean.x * LEAN_DEG).toFixed(3) +
-          'deg)';
-        if (deckTransform !== this.deckTransform) this.deck.style.transform = this.deckTransform = deckTransform;
       }
 
       /* How many cards show each side: the stylesheet's number for this width,
@@ -786,14 +751,15 @@
         if (!this.motion.matches) return;
         this.opened = true;
         this.opening = false;
-        this.lean.x = this.lean.toX = 0;
-        this.lean.y = this.lean.toY = 0;
         this.pause();
         this.arrive();
         this.render();
       }
 
-      /* ---------- Mouse: hover with intent, lean, click ---------- */
+      /* ---------- Mouse: hover with intent, click ----------
+         The deck does not follow the pointer: over a resting fan no card moves
+         until a rest brings one forward, so the card aimed at is the card
+         that is there when the pointer arrives. */
 
       /* The card under an event target, as its index; null for none, for the
          chosen card, and while it is out of view. */
@@ -803,28 +769,8 @@
         return index === undefined || index === this.index ? null : index;
       }
 
-      measure() {
-        const rect = this.stage.getBoundingClientRect();
-        this.box = {
-          x: rect.left + window.scrollX + rect.width / 2,
-          y: rect.top + window.scrollY + rect.height / 2,
-          halfWidth: rect.width / 2 || 1,
-          halfHeight: rect.height / 2 || 1,
-        };
-      }
-
-      leanToward(event) {
-        if (this.motion.matches) return;
-        if (!this.box) this.measure();
-        this.lean.toX = clamp((event.pageX - this.box.x) / this.box.halfWidth, -1, 1);
-        this.lean.toY = clamp((event.pageY - this.box.y) / this.box.halfHeight, -1, 1);
-        this.kick();
-      }
-
       onPointerEnter(event) {
         if (event.pointerType !== 'mouse') return;
-        // Once per visit, outside the frame loop: the page may have moved the fan.
-        this.measure();
         this.pointer.x = event.clientX;
         this.pointer.y = event.clientY;
         // Arriving over the fan is not pointing at a card: the pointer may have
@@ -832,7 +778,6 @@
         // it has travelled a little inside.
         this.intent.changed(this.pointer.x, this.pointer.y);
         window.clearTimeout(this.hoverTimer);
-        this.leanToward(event);
       }
 
       onPointerMove(event) {
@@ -842,7 +787,6 @@
         }
         this.pointer.x = event.clientX;
         this.pointer.y = event.clientY;
-        this.leanToward(event);
         if (this.opening) {
           // The deck is fanning out under the pointer: keep hover off from here.
           this.intent.changed(this.pointer.x, this.pointer.y);
@@ -863,11 +807,8 @@
 
       onPointerLeave(event) {
         if (event.pointerType !== 'mouse') return;
-        this.lean.toX = 0;
-        this.lean.toY = 0;
         this.intent.leave();
         window.clearTimeout(this.hoverTimer);
-        this.kick();
       }
 
       hover(key, time) {
