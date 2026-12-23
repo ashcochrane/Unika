@@ -1052,7 +1052,6 @@ html body .u-product-section .u-product__title {
   list-style: none;
 }
 
-/* Scoped to the list: the home matcher's result rows are .u-match too. */
 .u-match-list > .u-match {
   display: flex;
   justify-content: space-between;
@@ -2582,7 +2581,6 @@ html body .u-footer__heading {
 :where(
     .u-header__logo,
     .u-header__account,
-    .u-hero__more .u-link,
     .colorfill-siblings__top .u-link,
     .u-crumbs a,
     .u-details__doc-body li > a,
@@ -2599,7 +2597,6 @@ html body .u-footer__heading {
 
 .u-header__logo,
 .u-header__account,
-.u-hero__more .u-link,
 .colorfill-siblings__top .u-link,
 .u-crumbs a,
 .u-details__doc-body li > a,

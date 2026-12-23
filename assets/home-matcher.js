@@ -1,28 +1,167 @@
 /**
  * Home colour matcher: search every laminate as the customer types and show up
- * to three matches, each with its ColorFill and TopSeal code and an Add button
- * when that ColorFill is stocked.
+ * to five matches under the field, each with its ColorFill and TopSeal code and
+ * an Add button when that ColorFill is stocked.
  *
  * The laminate data is fetched from /?section_id=laminate-data on the field's
- * first focus. Until it has loaded, or if the request fails, the form submits
- * to the colour matcher page as it does without scripts.
+ * first focus, or when a "Try" pill or Find match needs it. If the request
+ * fails, Find match submits the form to the colour matcher page as it does
+ * without scripts.
  *
  * Add buttons carry the class colour-matcher-add; assets/colour-matcher-cart.js
- * adds them to the cart by event delegation. Result text is set with
- * textContent only.
+ * adds them to the cart by event delegation. Resting on an in-stock row, or
+ * focusing it, brings its colour to the front of the swatch fan. Result text is
+ * set with textContent only.
+ *
+ * The functions down to `api` are pure and run under node --test
+ * (tests/js/home-matcher.test.mjs).
  */
 (function () {
   'use strict';
 
-  var root = document.querySelector('[data-u-matcher]');
-  if (!root || !window.UnikaColour) return;
+  var LIMIT = 5;
+  var MIN_TYPED = 2;
+  var BRANDS_NAMED = 5;
+  var NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
-  var LIMIT = 3;
+  // Ranges in the laminate data that are not simply one brand's name.
+  var RANGE_BRANDS = {
+    'Formica-laminex': ['Formica', 'Laminex'],
+    'ASD-Motivi': ['Motivi'],
+  };
+
+  function own(object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  }
+
+  /* {range: laminates in it} to [{name, count}], one entry per brand. */
+  function brandsFromRanges(ranges) {
+    var brands = [];
+    Object.keys(ranges).forEach(function (range) {
+      var name = range.trim();
+      if (!name) return;
+      (own(RANGE_BRANDS, name) ? RANGE_BRANDS[name] : [name]).forEach(function (brand) {
+        var known = brands.find(function (entry) {
+          return entry.name === brand;
+        });
+        if (known) known.count += ranges[range];
+        else brands.push({ name: brand, count: ranges[range] });
+      });
+    });
+    return brands;
+  }
+
+  /* The brands with the most laminates, then how many more there are. */
+  function brandLine(brands) {
+    var names = brands
+      .slice()
+      .sort(function (a, b) {
+        return b.count - a.count || a.name.localeCompare(b.name);
+      })
+      .map(function (brand) {
+        return brand.name;
+      });
+    var more = names.length - BRANDS_NAMED;
+    if (more > 0) {
+      var count = NUMBER_WORDS[more] || String(more);
+      return names.slice(0, BRANDS_NAMED).join(', ') + ' and ' + count + ' more ' + (more === 1 ? 'brand' : 'brands');
+    }
+    if (names.length < 2) return names.join('');
+    return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+
+  /* The in-stock strip's sentence. The page gets it from
+     snippets/colorfill-stock-line.liquid, so it stands without scripts; this is
+     the same rule, kept here where it can be tested. Change both together. */
+  function inStockLine(inStock, total, tail) {
+    if (total < 1) return '';
+    if (inStock >= total) return 'All ' + total + ' ColorFill colours in stock today.';
+    var lead = (inStock > 0 ? inStock + ' of ' + total : 'No') + ' ColorFill colours in stock today.';
+    var rest = String(tail || '').trim();
+    // With none in stock there is nothing for the rest to be "more" than.
+    if (inStock < 1) rest = rest.replace('[count] more', '[count]');
+    rest = rest.split('[count]').join(String(total - inStock));
+    return rest ? lead + ' ' + rest : lead;
+  }
+
+  /* Typing searches from two characters; asking outright, from one. */
+  function shouldSearch(query, asked) {
+    return query.trim().length >= (asked ? 1 : MIN_TYPED);
+  }
+
+  function matcherLink(url, query) {
+    var text = query.trim();
+    if (!text) return url;
+    return url + (url.indexOf('?') === -1 ? '?' : '&') + 'q=' + encodeURIComponent(text);
+  }
+
+  /* Which row the pointer has settled on. Feed it every pointer position with
+     the row's colour under it (null for none), and again from a timer while
+     waiting(); move returns the colour once, when the pointer has stayed on
+     that row within slopPx for restMs. A pointer passing over picks nothing.
+     The fan's own hover rule (hoverIntent, assets/swatch-fan.js) without the
+     parts a list that holds still does not need. */
+  function restIntent(opts) {
+    var restMs = (opts && opts.restMs) || 90;
+    var slopPx = (opts && opts.slopPx) || 6;
+    var key = null;
+    var anchor = null;
+    var fired = false;
+
+    return {
+      restMs: restMs,
+      move: function (nextKey, x, y, time) {
+        var strayed = anchor && Math.hypot(x - anchor.x, y - anchor.y) > slopPx;
+        if (nextKey !== key || !anchor || strayed) {
+          // Straying about a row already picked does not pick it again.
+          fired = fired && nextKey === key;
+          key = nextKey;
+          anchor = { x: x, y: y, time: time };
+          return null;
+        }
+        if (key === null || fired || time - anchor.time < restMs) return null;
+        fired = true;
+        return key;
+      },
+      leave: function () {
+        key = null;
+        anchor = null;
+        fired = false;
+      },
+      waiting: function () {
+        return key !== null && !fired;
+      },
+    };
+  }
+
+  var api = {
+    brandsFromRanges: brandsFromRanges,
+    brandLine: brandLine,
+    inStockLine: inStockLine,
+    shouldSearch: shouldSearch,
+    matcherLink: matcherLink,
+    restIntent: restIntent,
+  };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+    return;
+  }
+
+  var root = document.querySelector('[data-u-matcher]');
+  if (!root) return;
+
+  var brandsEl = root.querySelector('[data-u-brands]');
+  if (brandsEl) brandsEl.textContent = brandLine(brandsFromRanges(JSON.parse(brandsEl.dataset.ranges)));
+
+  if (!window.UnikaColour) return;
+
   var HEX = /^#[0-9a-f]{6}$/i;
 
   var form = root.querySelector('[data-u-match-form]');
   var input = root.querySelector('[data-u-match-input]');
+  var panel = root.querySelector('[data-u-match-panel]');
   var list = root.querySelector('[data-u-match-results]');
+  var more = root.querySelector('[data-u-match-more]');
   var none = root.querySelector('[data-u-match-none]');
   var failed = root.querySelector('[data-u-match-failed]');
   var status = root.querySelector('[data-u-match-status]');
@@ -42,6 +181,7 @@
     }
   }
 
+  /* Resolves to whether the laminates are here. Never rejects. */
   function load() {
     if (loading) return loading;
     loading = fetch(root.dataset.src, { headers: { Accept: 'text/html' } })
@@ -64,18 +204,13 @@
           row.soldOut = Boolean(variant && !variant.available);
           return row;
         });
-        failed.hidden = true;
-        render();
+        return true;
       })
       .catch(function (error) {
-        // Leave rows null so the form keeps submitting to the colour matcher
-        // page, and clear loading so the next keystroke tries again.
+        // Clear loading so the next keystroke tries again.
         console.error('[home-matcher] could not load laminates', error);
         loading = null;
-        list.replaceChildren();
-        none.hidden = true;
-        failed.hidden = false;
-        status.textContent = "Couldn't load the laminate list.";
+        return false;
       });
     return loading;
   }
@@ -88,33 +223,35 @@
   }
 
   function codeLine(label, code) {
-    var line = el('div');
-    line.appendChild(el('span', 'u-match__key', label));
+    var line = el('span', 'u-find__code');
+    line.appendChild(el('span', 'u-find__key', label));
     line.appendChild(document.createTextNode(' '));
     line.appendChild(el('strong', null, code));
     return line;
   }
 
   function resultRow(row) {
-    var item = el('li', 'u-match');
+    var item = el('li', 'u-find__row');
+    item.tabIndex = -1; // Find match moves focus here
+    if (row.stocked) item.dataset.fanCode = row.cf;
 
     var chip = el('span', 'u-chip');
     chip.setAttribute('aria-hidden', 'true');
     if (HEX.test(row.cfh || '')) chip.style.setProperty('--chip', row.cfh);
     item.appendChild(chip);
 
-    var text = el('div');
-    text.appendChild(el('div', 'u-match__name', row.n));
+    var text = el('div', 'u-find__what');
+    text.appendChild(el('div', 'u-find__name', row.n));
     text.appendChild(
       el(
         'div',
-        'u-match__range',
+        'u-find__range',
         [row.r, row.c].filter(Boolean).join(', ')
       )
     );
     item.appendChild(text);
 
-    var codes = el('div', 'u-match__codes');
+    var codes = el('div', 'u-find__codes');
     if (row.cf) codes.appendChild(codeLine('ColorFill', row.cf));
     if (row.ts) codes.appendChild(codeLine('TopSeal', row.ts));
     item.appendChild(codes);
@@ -126,37 +263,113 @@
       button.setAttribute('aria-label', 'Add ColorFill ' + row.cf + ' for ' + row.n);
       item.appendChild(button);
     } else {
-      item.appendChild(el('span', 'u-match__none-stocked', row.soldOut ? 'Sold out' : 'Not stocked'));
+      item.appendChild(el('span', 'u-find__no-add', row.soldOut ? 'Sold out' : 'Not stocked'));
     }
 
     return item;
   }
 
-  function render() {
-    if (!rows) return;
+  /* asked: the visitor pressed Find match, Enter or a "Try" pill. */
+  function render(asked) {
     var query = input.value;
-    var hits = window.UnikaColour.matchLaminates(rows, query, LIMIT);
+    var searching = shouldSearch(query, asked);
+    var hits = searching && rows ? window.UnikaColour.matchLaminates(rows, query, LIMIT) : [];
 
+    stopRest();
     list.replaceChildren.apply(list, hits.map(resultRow));
-    var noMatch = hits.length === 0 && query.trim() !== '';
-    none.hidden = !noMatch;
+    list.hidden = hits.length === 0;
+    failed.hidden = !searching || rows !== null;
+    none.hidden = !searching || rows === null || hits.length > 0;
+    more.href = matcherLink(more.dataset.url, hits.length > 0 ? query : '');
+    panel.hidden = !searching;
 
-    if (query.trim() === '') status.textContent = '';
-    else if (noMatch) status.textContent = 'No laminate matches that.';
+    if (!searching) status.textContent = '';
+    else if (!rows) status.textContent = failed.textContent;
+    else if (hits.length === 0) status.textContent = none.textContent;
     else status.textContent = hits.length === 1 ? '1 laminate shown' : hits.length + ' laminates shown';
 
     // colour-matcher-cart.js puts each Add button's state back on this event.
     document.dispatchEvent(new Event('draw.dt'));
   }
 
-  input.addEventListener('focus', load, { once: true });
-  input.addEventListener('input', function () {
-    if (rows) render();
-    else load();
+  function search() {
+    load().then(function () {
+      render(false);
+    });
+  }
+
+  /* ---------- Rows and the swatch fan ---------- */
+
+  var rest = restIntent();
+  var restTimer = 0;
+
+  // The fan is not on the page when no colour is in stock.
+  function showInFan(code) {
+    var fan = document.querySelector('swatch-fan');
+    if (fan && typeof fan.showCode === 'function') fan.showCode(code);
+  }
+
+  function rowCode(target) {
+    var row = target.closest('[data-fan-code]');
+    return row ? row.dataset.fanCode : null;
+  }
+
+  function stopRest() {
+    window.clearTimeout(restTimer);
+    rest.leave();
+  }
+
+  function track(code, x, y) {
+    window.clearTimeout(restTimer);
+    var settled = rest.move(code, x, y, performance.now());
+    if (settled) showInFan(settled);
+    else if (rest.waiting()) {
+      // A pointer at rest sends no events, so look again when the rest is due.
+      restTimer = window.setTimeout(function () {
+        track(code, x, y);
+      }, rest.restMs);
+    }
+  }
+
+  list.addEventListener('pointermove', function (event) {
+    if (event.pointerType !== 'touch') track(rowCode(event.target), event.clientX, event.clientY);
+  });
+  list.addEventListener('pointerleave', stopRest);
+  list.addEventListener('focusin', function (event) {
+    var code = rowCode(event.target);
+    if (code) showInFan(code);
   });
 
+  /* ---------- Asking ---------- */
+
+  input.addEventListener('focus', load, { once: true });
+  input.addEventListener('input', search);
+
   form.addEventListener('submit', function (event) {
-    // With the laminates loaded the results are already on the page.
-    if (rows) event.preventDefault();
+    event.preventDefault();
+    if (!shouldSearch(input.value, true)) {
+      input.focus();
+      return;
+    }
+    load().then(function (loaded) {
+      if (!loaded) {
+        form.submit();
+        return;
+      }
+      render(true);
+      if (list.firstElementChild) list.firstElementChild.focus();
+    });
+  });
+
+  // Each pill is a link to the full matcher; here it searches in place.
+  root.querySelectorAll('[data-u-try]').forEach(function (pill) {
+    pill.addEventListener('click', function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      input.value = pill.textContent.trim();
+      load().then(function () {
+        render(true);
+      });
+    });
   });
 })();

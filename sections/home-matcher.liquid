@@ -1,12 +1,16 @@
 {% comment %}
   Home hero, a full-width Slate band: search every laminate and add the
   matching ColorFill, beside the swatch fan of the ColorFill colours in stock
-  (snippets/swatch-fan.liquid, assets/swatch-fan.js).
+  (snippets/swatch-fan.liquid, assets/swatch-fan.js), over a strip that says how
+  many colours are in stock.
 
   The laminate data is not rendered here: assets/home-matcher.js fetches
-  /?section_id=laminate-data the first time the field gets focus. Until then, or
-  if that request fails or scripts are off, the form submits to the colour
-  matcher page.
+  /?section_id=laminate-data the first time the field gets focus. If that request
+  fails or scripts are off, the form submits to the colour matcher page, and the
+  "Try" pills are links to it. What the page shows of the data is worked out
+  here in one pass: which "Try" terms find a laminate, how many laminates have a
+  ColorFill, and how many are in each range (the script makes the brand line of
+  those).
 
   Add buttons carry the class colour-matcher-add, so assets/colour-matcher-cart.js
   adds them to the cart from the #ColourMatcherVariants map below. The map reads
@@ -17,7 +21,8 @@
   bought now, so the fan's Add adds what the result rows' Add would: the Single,
   or the Outer for an AU trade buyer. The price beside it is that variant's.
   When no colour qualifies (or the collection is empty) the fan is omitted and
-  the search column takes the full width.
+  the search column takes the full width. The strip counts the fan's cards, so
+  "in stock" there means what it means in the fan: this buyer can add it now.
 {% endcomment %}
 
 {%- liquid
@@ -131,6 +136,69 @@
   endif
 -%}
 
+{%- comment -%}
+  One "name range code" line per laminate, as matchLaminates() in
+  assets/unika-colour.js searches them, and the range of each that has a
+  ColorFill. A sibling of the paginates above, never nested.
+{%- endcomment -%}
+{%- assign range_mark = '|~|' -%}
+{%- capture laminate_records -%}
+  {% # theme-check-disable PaginationSize %}
+  {%- paginate shop.metaobjects.laminates.values by 300 -%}
+    {%- for laminate in shop.metaobjects.laminates.values -%}
+      {%- assign laminate_range = laminate.range.value | strip -%}
+      {%- assign laminate_cf = laminate.reference.value.colorfill_code | strip -%}
+      {{- laminate.name.value | strip }} {{ laminate_range }} {{ laminate.code.value | strip -}}
+      |#|
+      {%- if laminate_cf != blank -%}{{- range_mark -}}{{- laminate_range -}}{{- range_mark -}}{%- endif -%}
+      |##|
+    {%- endfor -%}
+  {%- endpaginate -%}
+  {% # theme-check-enable PaginationSize %}
+{%- endcapture -%}
+{%- liquid
+  assign laminate_text = ''
+  assign matched_ranges = ''
+  assign laminate_rows = laminate_records | strip | split: '|##|'
+  for row in laminate_rows
+    assign row_parts = row | split: '|#|'
+    assign laminate_text = laminate_text | append: row_parts[0] | append: '|'
+    if row_parts.size > 1
+      assign matched_ranges = matched_ranges | append: row_parts[1] | append: ';'
+    endif
+  endfor
+  assign laminate_text = laminate_text | downcase
+  assign matched_list = matched_ranges | split: ';'
+  assign matched_count = matched_list.size
+  assign range_names = matched_list | uniq
+
+  assign try_terms = section.settings.try_terms | split: ','
+-%}
+{%- capture range_counts -%}
+  {
+  {%- for range_name in range_names -%}
+    {%- assign without = matched_ranges | split: range_name -%}
+    {{- range_name | remove: range_mark | json }}:{{ without.size | minus: 1 -}}
+    {%- unless forloop.last -%},{%- endunless -%}
+  {%- endfor -%}
+  }
+{%- endcapture -%}
+{%- capture try_items -%}
+  {%- for try_term in try_terms -%}
+    {%- assign term = try_term | strip -%}
+    {%- assign needle = term | downcase -%}
+    {%- if needle != blank and laminate_text contains needle -%}
+      <li>
+        <a class="u-find__try-link" href="{{ matcher_url }}?q={{ term | url_encode }}" data-u-try>
+          {{- '' -}}
+          <span class="u-find__pill">{{ term | escape }}</span>
+          {{- '' -}}
+        </a>
+      </li>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+
 <div class="u-hero-band">
   <div id="match" class="u-wrap u-hero{% unless show_fan %} u-hero--solo{% endunless %}">
     <div class="u-hero__search" data-u-matcher data-src="{{ routes.root_url | append: '?section_id=laminate-data' }}">
@@ -140,30 +208,72 @@
       {%- endif -%}
 
       <form action="{{ matcher_url }}" method="get" role="search" data-u-match-form>
-        <label class="u-hero__label" for="HomeMatcherInput-{{ section.id }}">Laminate name or code</label>
-        <input
-          id="HomeMatcherInput-{{ section.id }}"
-          class="u-input u-hero__input"
-          type="text"
-          name="q"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Try concrete, oak or F274"
-          aria-describedby="HomeMatcherStatus-{{ section.id }}"
-          data-u-match-input
-        >
+        <label class="visually-hidden" for="HomeMatcherInput-{{ section.id }}">Laminate name or code</label>
+        <div class="u-find__field">
+          <svg
+            class="u-find__icon"
+            aria-hidden="true"
+            focusable="false"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <circle cx="11" cy="11" r="7"/><path d="M16.2 16.2L21 21"/>
+          </svg>
+          <input
+            id="HomeMatcherInput-{{ section.id }}"
+            class="u-find__input"
+            type="text"
+            name="q"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            placeholder="Laminate name or code"
+            aria-describedby="HomeMatcherStatus-{{ section.id }}"
+            data-u-match-input
+          >
+          <button type="submit" class="u-button u-find__submit">Find match</button>
+        </div>
       </form>
 
-      <ul class="u-matches" role="list" data-u-match-results></ul>
-      <p class="u-matches__none" hidden data-u-match-none>
-        No laminate matches that. Check the spelling, or open the full matcher to browse by brand.
-      </p>
-      <p class="u-matches__none" hidden data-u-match-failed>
-        Couldn't load the laminate list. <a class="u-link" href="{{ matcher_url }}">Open the full colour matcher</a>.
-      </p>
+      <div class="u-find__panel" hidden data-u-match-panel>
+        <ul class="u-find__rows" role="list" data-u-match-results></ul>
+        <p class="u-find__foot">
+          <span hidden data-u-match-none>No laminate matches that.</span>
+          <span hidden data-u-match-failed>Couldn't load the laminate list.</span>
+          <a class="u-link u-find__more" href="{{ matcher_url }}" data-url="{{ matcher_url }}" data-u-match-more>
+            {{- 'Open the full colour matcher' -}}
+          </a>
+        </p>
+      </div>
       <p id="HomeMatcherStatus-{{ section.id }}" class="visually-hidden" aria-live="polite" data-u-match-status></p>
 
-      <p class="u-hero__more"><a class="u-link" href="{{ matcher_url }}">Open the full colour matcher</a></p>
+      {%- if try_items != blank -%}
+        <div class="u-find__try">
+          <span id="HomeMatcherTry-{{ section.id }}">Try</span>
+          <ul class="u-find__try-list" role="list" aria-labelledby="HomeMatcherTry-{{ section.id }}">
+            {{ try_items }}
+          </ul>
+        </div>
+      {%- endif -%}
+
+      {%- if matched_count > 0 -%}
+        <div class="u-find__stat">
+          <span class="u-find__count">{{ matched_count }}</span>
+          <p class="u-find__about">
+            <strong>laminates matched</strong>
+            <span
+              class="u-find__brands"
+              data-u-brands
+              data-ranges="{{ range_counts | strip_newlines | escape }}"
+            ></span>
+          </p>
+        </div>
+      {%- endif -%}
     </div>
 
     {%- if show_fan -%}
@@ -176,6 +286,22 @@
       </div>
     {%- endif -%}
   </div>
+
+  {%- if has_colours -%}
+    <div class="u-stock-strip">
+      <div class="u-wrap u-stock-strip__row">
+        <p class="u-stock-strip__line">
+          {%- render 'colorfill-stock-line',
+            in_stock: fan_cards.size,
+            total: colorfill.products_count,
+            tail: section.settings.stock_tail,
+            tail_one: section.settings.stock_tail_one
+          -%}
+        </p>
+        <a class="u-link u-stock-strip__link" href="{{ colorfill.url }}">See the whole range</a>
+      </div>
+    </div>
+  {%- endif -%}
 </div>
 
 <script src="{{ 'unika-colour.js' | asset_url }}" defer="defer"></script>
@@ -209,7 +335,7 @@
 
   .u-hero__search {
     min-width: 0;
-    padding-top: 28px;
+    padding-top: 12px;
   }
 
   .u-hero__fan {
@@ -227,99 +353,300 @@
   }
 
   .u-hero__lede {
-    max-width: 34em;
-    margin: 20px 0 28px;
+    max-width: 25em;
+    margin: 14px 0 24px;
     color: rgb(255 255 255 / 0.85);
-    font-size: 1.9rem;
+    font-size: 1.8rem;
   }
 
-  .u-hero__label {
-    display: block;
-    margin-bottom: 8px;
-    font-weight: 600;
-  }
+  /* ---------- Search ---------- */
 
-  .u-hero__input.u-input {
-    min-height: 56px;
-    padding: 0 16px;
-    border-color: var(--u-ground);
-    border-radius: var(--u-radius-m);
-    font-size: 1.9rem;
-  }
-
-  .u-hero--solo .u-hero__input.u-input,
-  .u-hero--solo .u-matches {
+  .u-hero--solo :is(.u-find__field, .u-find__panel) {
     max-width: 760px;
   }
 
-  .u-matches {
-    margin: 16px 0 0;
+  .u-find__field {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 6px;
+    border-radius: var(--u-radius-m);
+    background: var(--u-ground);
+    color: var(--u-ink);
+  }
+
+  .u-find__icon {
+    flex: none;
+    margin-left: 12px;
+  }
+
+  .u-find__input {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--u-ink);
+    font: inherit;
+    font-size: 1.7rem;
+    text-overflow: ellipsis;
+  }
+
+  .u-find__input::placeholder {
+    color: var(--u-muted-2);
+    opacity: 1;
+  }
+
+  /* The whole field takes the ring, white on Slate. */
+  .u-find__input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .u-find__field:has(.u-find__input:focus-visible) {
+    outline: 3px solid var(--u-ground);
+    outline-offset: 3px;
+  }
+
+  .u-find__submit.u-button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 1.6rem;
+  }
+
+  /* ---------- Results ---------- */
+
+  .u-find__panel {
+    margin-top: 12px;
+    padding: 0 16px;
+    border-radius: var(--u-radius-m);
+    background: var(--u-ground);
+    color: var(--u-ink);
+  }
+
+  .u-find__rows {
+    margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .u-matches:not(:empty) {
-    border-top: 1px solid rgb(255 255 255 / 0.16);
-  }
-
-  .u-match {
+  .u-find__row {
     display: grid;
-    grid-template-columns: 42px minmax(0, 1fr) auto 92px;
+    grid-template-columns: 42px minmax(0, 1fr) 92px;
     align-items: center;
-    gap: 16px;
-    padding: 14px 0;
-    border-bottom: 1px solid rgb(255 255 255 / 0.16);
+    column-gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--u-rule);
+    line-height: 1.35;
   }
 
-  .u-match__name {
+  .u-find__row .u-chip {
+    grid-row: span 2;
+  }
+
+  .u-find__row:focus-visible,
+  .u-find__more:focus-visible {
+    outline: 3px solid var(--u-ink);
+    outline-offset: 2px;
+  }
+
+  .u-find__what {
+    align-self: end;
+  }
+
+  .u-find__name {
     font-weight: 700;
+    font-size: 1.6rem;
   }
 
-  .u-match__range,
-  .u-match__key,
-  .u-match__none-stocked,
-  .u-matches__none {
-    color: rgb(255 255 255 / 0.8);
+  .u-find__range,
+  .u-find__codes,
+  .u-find__no-add {
+    font-size: 1.4rem;
   }
 
-  .u-match__range,
-  .u-match__codes,
-  .u-match__none-stocked {
-    font-size: 1.5rem;
+  .u-find__range,
+  .u-find__key,
+  .u-find__no-add {
+    color: var(--u-muted);
   }
 
-  .u-match__codes {
-    text-align: right;
+  .u-find__codes {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    gap: 0 14px;
   }
 
-  html body .u-match .colour-matcher-add {
+  .u-find__code {
+    white-space: nowrap;
+  }
+
+  html body .u-find__row .colour-matcher-add,
+  .u-find__no-add {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  html body .u-find__row .colour-matcher-add {
     width: 92px;
     padding: 0;
   }
 
-  .u-match__none-stocked {
+  .u-find__no-add {
     text-align: center;
   }
 
   /* Why an add was refused (colour-matcher-cart.js), on a line of its own. */
-  .u-match .colour-matcher-message {
+  .u-find__row .colour-matcher-message {
     grid-column: 2 / -1;
+  }
+
+  .u-find__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    margin: 0;
+    padding: 4px 0;
+    font-size: 1.6rem;
+  }
+
+  .u-find__more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* ---------- Try pills ---------- */
+
+  .u-find__try {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    color: rgb(255 255 255 / 0.8);
+    font-size: 1.4rem;
+  }
+
+  .u-find__try-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The link is the 44px target; the pill drawn inside it is 36px. */
+  .u-find__try-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--u-ground);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .u-find__pill {
+    box-sizing: border-box;
+    min-width: 44px;
+    padding: 0 14px;
+    border: 1px solid rgb(255 255 255 / 0.4);
+    border-radius: 18px;
+    line-height: 34px;
+    text-align: center;
+  }
+
+  .u-find__try-link:hover .u-find__pill {
+    border-color: var(--u-ground);
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .u-find__try-link:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .u-find__try-link:focus-visible .u-find__pill {
+    outline: 3px solid var(--u-ground);
+    outline-offset: -1px;
+  }
+
+  /* ---------- Laminates matched ---------- */
+
+  .u-find__stat {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+  }
+
+  .u-find__count {
+    font-family: var(--font-heading-family);
+    font-weight: 800;
+    font-size: 2.8rem;
+    line-height: 1;
+  }
+
+  .u-find__about {
+    margin: 0;
+    font-size: 1.4rem;
+    line-height: 1.4;
+  }
+
+  /* The script writes this line, so its height is held for it: one line, or
+     two where the column is narrow. */
+  .u-find__brands {
+    display: block;
+    min-height: 1.4em;
+    color: rgb(255 255 255 / 0.8);
+  }
+
+  /* ---------- In-stock strip ---------- */
+
+  .u-stock-strip {
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+  }
+
+  .u-wrap.u-stock-strip__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 24px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    font-size: 1.5rem;
+  }
+
+  .u-stock-strip__line {
+    margin: 0;
+    color: rgb(255 255 255 / 0.8);
+  }
+
+  .u-stock-strip__line strong {
     color: var(--u-ground);
   }
 
-  .u-matches__none,
-  .u-hero__more {
-    margin: 16px 0 0;
-  }
-
-  .u-hero__search .u-link {
+  .u-stock-strip__link.u-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: var(--u-ground);
   }
 
-  /* Focus rings on Slate are white. */
-  .u-hero__input.u-input:focus-visible,
-  .u-hero__search .u-link:focus-visible,
-  html body .u-match .colour-matcher-add:focus-visible {
+  .u-stock-strip__link.u-link:focus-visible {
     outline-color: var(--u-ground);
   }
 
@@ -659,6 +986,14 @@
       --fan-half: 1.17;
       --fan-rise: 0.5;
     }
+
+    .u-hero__title {
+      font-size: 4rem;
+    }
+
+    .u-find__brands {
+      min-height: 2.8em;
+    }
   }
 
   @media screen and (max-width: 989px) {
@@ -669,6 +1004,10 @@
 
     .u-hero__search {
       padding-top: 0;
+    }
+
+    .u-find__brands {
+      min-height: 1.4em;
     }
 
     .u-hero__fan {
@@ -698,29 +1037,17 @@
       font-size: 1.7rem;
     }
 
-    /* The codes move under the name so the name keeps room on a phone. */
-    .u-match {
-      grid-template-columns: 42px minmax(0, 1fr) 92px;
-      gap: 4px 12px;
+    .u-wrap.u-stock-strip__row {
+      padding-top: 12px;
     }
 
-    .u-match .u-chip {
-      grid-row: span 2;
-    }
-
-    .u-match__codes {
-      grid-column: 2;
-      grid-row: 2;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 12px;
-      text-align: left;
-    }
-
-    .u-match > .colour-matcher-add,
-    .u-match > .u-match__none-stocked {
-      grid-column: 3;
-      grid-row: 1 / span 2;
+    /* The pills scroll sideways, out to the edges of the screen. */
+    .u-find__try-list {
+      flex-wrap: nowrap;
+      margin-right: -16px;
+      padding-right: 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
   }
 
@@ -758,6 +1085,10 @@
   }
 
   @media screen and (max-width: 479px) {
+    .u-find__brands {
+      min-height: 2.8em;
+    }
+
     .u-fan {
       --fan-card-w: 150px;
     }
@@ -777,13 +1108,34 @@
       "type": "text",
       "id": "heading",
       "label": "Heading",
-      "default": "Find the ColorFill that matches your laminate"
+      "default": "ColorFill to match any laminate"
     },
     {
       "type": "textarea",
       "id": "lede",
       "label": "Supporting line",
-      "default": "Laminates from Formica, Laminex, Prime, Wilsonart, Duropal, Egger, Fenix, Arborite and Motivi, matched to their ColorFill and TopSeal colours."
+      "default": "Type the laminate you are fitting. Get its ColorFill and TopSeal colour, ready to order."
+    },
+    {
+      "type": "text",
+      "id": "try_terms",
+      "label": "Searches to try",
+      "info": "Laminate names or codes, separated by commas. One that finds no laminate is not shown.",
+      "default": "Halifax Oak, White Cement, F274"
+    },
+    {
+      "type": "text",
+      "id": "stock_tail",
+      "label": "In-stock strip, second sentence",
+      "info": "[count] is the number of ColorFill colours not in stock. Leave blank to show only how many are in stock.",
+      "default": "[count] more are due back."
+    },
+    {
+      "type": "text",
+      "id": "stock_tail_one",
+      "label": "In-stock strip, second sentence for one colour",
+      "info": "Used when a single colour is not in stock.",
+      "default": "[count] more is due back."
     },
     {
       "type": "text",

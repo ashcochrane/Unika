@@ -3,8 +3,11 @@
     "matcher": {
       "type": "home-matcher",
       "settings": {
-        "heading": "Find the ColorFill that matches your laminate",
-        "lede": "Laminates from Formica, Laminex, Prime, Wilsonart, Duropal, Egger, Fenix, Arborite and Motivi, matched to their ColorFill and TopSeal colours."
+        "heading": "ColorFill to match any laminate",
+        "lede": "Type the laminate you are fitting. Get its ColorFill and TopSeal colour, ready to order.",
+        "try_terms": "Halifax Oak, White Cement, F274",
+        "stock_tail": "[count] more are due back.",
+        "stock_tail_one": "[count] more is due back."
       }
     },
     "trust": {
