@@ -8,8 +8,17 @@ import vm from 'node:vm';
 // are exported.
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/swatch-fan.js', import.meta.url), 'utf8'), sandbox);
-const { wrapOffset, cardState, shortestTarget, springStep, openProgress, throwTo, splitShadows, hoverIntent } =
-  sandbox.module.exports;
+const {
+  wrapOffset,
+  cardState,
+  shortestTarget,
+  springStep,
+  openProgress,
+  throwTo,
+  splitShadows,
+  hoverIntent,
+  clickOutcome,
+} = sandbox.module.exports;
 
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, message || `${actual} is not within ${tolerance} of ${expected}`);
@@ -144,6 +153,58 @@ test('the deck turns as one: 11 degrees a position all the way through the front
   near(cardState(0.4).rotate, -4.4, 1e-9);
 });
 
+/* The visible cards of an n-card deck at `position`, nearest first, as the
+   element stacks them: by depth, the top card one position nearer. */
+function stack(position, n) {
+  const cards = [];
+  for (let i = 0; i < n; i++) {
+    const d = wrapOffset(i, position, n);
+    const state = cardState(d);
+    if (state.opacity > 0) cards.push({ i, z: state.depth + (state.top ? 1 : 0) });
+  }
+  return cards.sort((a, b) => b.z - a.z).map((card) => card.i);
+}
+
+test('at rest depth falls with distance, and the left card wins only a tie', () => {
+  // Front to back: 0, -1, 1, -2, 2 ... A left card never lies over a right
+  // card nearer the front, so no corner of one pokes out beside the front card.
+  const n = 22;
+  const offsets = stack(0, n).map((i) => (i > n / 2 ? i - n : i));
+  assert.deepEqual(offsets, [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5]);
+  for (let k = 1; k <= 5; k++) {
+    assert.ok(cardState(-k).depth > cardState(k).depth, `left ${k} is not over right ${k}`);
+    assert.ok(cardState(k).depth > cardState(-k - 1).depth, `right ${k} is not over left ${k + 1}`);
+  }
+});
+
+test('nothing changes places in the last 200 ms of a settle', () => {
+  const n = 22;
+  for (const [from, to] of [
+    [1, 0],
+    [0, 1],
+    [5, 0],
+    [0, 5],
+    [0.4, 0],
+    [21, 22],
+  ]) {
+    let state = { x: from, v: 0, atRest: false };
+    const frames = [];
+    for (let frame = 0; frame < 240 && !state.atRest; frame++) {
+      state = springStep(state, to, 1000 / 60);
+      frames.push(stack(((state.x % n) + n) % n, n).join(' '));
+    }
+    assert.ok(frames.length > 12, `${from} to ${to} settled in ${frames.length} frames`);
+    // A card fading out past the last position may still be in an earlier
+    // frame; the order of the cards that stay is what must hold.
+    const last = frames[frames.length - 1];
+    const stays = new Set(last.split(' '));
+    for (let back = 1; back <= 12; back++) {
+      const then = frames[frames.length - 1 - back].split(' ').filter((card) => stays.has(card));
+      assert.equal(then.join(' '), last, `${from} to ${to}: order changed ${back} frames from rest`);
+    }
+  }
+});
+
 test('exactly one card is on top, and lifted clear of the rest', () => {
   const n = 22;
   for (let position = 0; position < n; position += 0.013) {
@@ -161,8 +222,9 @@ test('exactly one card is on top, and lifted clear of the rest', () => {
     }
     assert.equal(tops, 1, `${tops} cards on top at ${position}`);
     // The element draws the top card one whole position nearer, so the order
-    // in front never rests on two depths being a hair apart.
-    assert.ok(topDepth + 1 - nextDepth >= 0.99, `top card only ${topDepth + 1 - nextDepth} clear at ${position}`);
+    // in front never rests on two depths being a hair apart: at the closest,
+    // just before the swap, it is still half a position (4 px of Z) clear.
+    assert.ok(topDepth + 1 - nextDepth >= 0.5, `top card only ${topDepth + 1 - nextDepth} clear at ${position}`);
   }
   assert.equal(cardState(0).top, true);
   assert.equal(cardState(1).top, false);
@@ -475,22 +537,38 @@ test('a change by click or arrow is not held: the next click acts', () => {
   assert.equal(intent.held(50, 50), false);
 });
 
-test('a card that arrives under a pointer that has not moved is not pointed at', () => {
+test('a card the lean carries under a resting pointer is pointed at: the rest starts again on it', () => {
+  // The pointer stops on a; the deck is still leaning toward it and 40 ms on
+  // has carried b under the same spot. The check after the rest finds b.
   const intent = hoverIntent();
-  // Over the fan but on no card; then the page scrolls, or the deck turns.
-  intent.enter(null, 100, 100, 0);
+  intent.enter('a', 100, 100, 0);
+  assert.equal(intent.move('b', 100, 100, 90), null);
+  assert.equal(intent.waiting(), true);
+  assert.equal(intent.move('b', 100, 100, 179), null);
+  assert.equal(intent.move('b', 100, 100, 180), 'b');
+  // The same from no card at all (the edge of the front card, a gap).
+  const edge = hoverIntent();
+  edge.enter(null, 100, 100, 0);
+  assert.equal(edge.waiting(), false);
+  assert.equal(edge.move('a', 100, 100, 50), null);
+  assert.equal(edge.move('a', 100, 100, 140), 'a');
+  // And a rest timed from a timer, same place, same card, fires as ever.
+  const again = hoverIntent();
+  again.enter('a', 10, 10, 0);
+  assert.equal(again.move('a', 10, 10, 90), 'a');
+});
+
+test('a still pointer is held only by changed(): the opening, arriving over the fan, a colour change, a scroll', () => {
+  const intent = hoverIntent();
+  intent.changed(100, 100);
   assert.equal(intent.move('a', 100, 100, 50), null);
-  assert.equal(intent.move('a', 100, 100, 400), null);
-  assert.equal(intent.move('b', 100, 100, 900), null);
-  // It takes real travel to point: 8 px, then the usual rest.
+  assert.equal(intent.move('b', 100, 100, 400), null);
+  assert.equal(intent.waiting(), false);
+  // It takes real travel to point again: 8 px, then the usual rest.
   assert.equal(intent.move('b', 103, 100, 1000), null);
   assert.equal(intent.move('b', 103, 100, 1400), null);
   assert.equal(intent.move('b', 109, 100, 1500), null);
   assert.equal(intent.move('b', 109, 100, 1590), 'b');
-  // A rest timed from a timer reports the same place and the same card: it still fires.
-  const again = hoverIntent();
-  again.enter('a', 10, 10, 0);
-  assert.equal(again.move('a', 10, 10, 90), 'a');
 });
 
 test('while the card hover chose is still arriving, a click is not yet a click on the front card', () => {
@@ -508,4 +586,39 @@ test('while the card hover chose is still arriving, a click is not yet a click o
   assert.equal(intent.settling(108, 100, 300), false);
   intent.changed(100, 100, false, 1000);
   assert.equal(intent.settling(100, 100, 1100), false);
+});
+
+/* ---------- clickOutcome ---------- */
+
+const click = (over) =>
+  JSON.parse(
+    JSON.stringify(clickOutcome(Object.assign({ byKey: false, front: 3, held: false, settling: false }, over))),
+  );
+
+test('a click on the front card follows its link; on any other card it brings that card forward', () => {
+  assert.deepEqual(click({ pressed: null, under: null }), { follow: true, goTo: null });
+  assert.deepEqual(click({ pressed: 5, under: 5 }), { follow: false, goTo: 5 });
+  // The card is the one the button went down on, wherever the deck has turned to since.
+  assert.deepEqual(click({ pressed: 5, under: 6 }), { follow: false, goTo: 5 });
+  assert.deepEqual(click({ pressed: 5, under: null }), { follow: false, goTo: 5 });
+  // Pressed on the front card, let go over another: neither a link nor a choice.
+  assert.deepEqual(click({ pressed: null, under: 6 }), { follow: false, goTo: null });
+  // The card pressed has become the front card since: it is chosen, not opened.
+  assert.deepEqual(click({ pressed: 3, under: 4 }), { follow: false, goTo: null });
+});
+
+test('a click while hover holds the card it chose confirms that card and does nothing else', () => {
+  assert.deepEqual(click({ pressed: 6, under: 6, held: true, settling: true }), { follow: false, goTo: null });
+  // The chosen card has slid under the pointer already: not yet a click on its link.
+  assert.deepEqual(click({ pressed: null, under: null, held: true, settling: true }), { follow: false, goTo: null });
+  // Once it has had time to arrive, a click on it opens it.
+  assert.deepEqual(click({ pressed: null, under: null, held: true, settling: false }), { follow: true, goTo: null });
+});
+
+test('Enter on the focused front card always follows its link', () => {
+  // A keyboard click has no press and reports no pointer; hover's hold is not about it.
+  assert.deepEqual(click({ byKey: true, under: null, held: true, settling: true }), { follow: true, goTo: null });
+  assert.deepEqual(click({ byKey: true, under: 3, settling: true }), { follow: true, goTo: null });
+  // A press left over from the mouse does not redirect it.
+  assert.deepEqual(click({ byKey: true, pressed: 5, under: null }), { follow: true, goTo: null });
 });

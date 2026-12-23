@@ -32,9 +32,10 @@
   // HAND_TO, where the arriving card itself takes the top.
   const HAND_FROM = 0.26;
   const HAND_TO = 0.76;
-  // A left card is this much nearer than a right card as far out, which is
-  // what puts the swap at HAND_TO: (1 - k) * HAND_TO = (1 + k) * (1 - HAND_TO).
-  const LEFT_OVER_RIGHT = 2 * HAND_TO - 1;
+  // Depth falls with distance from the front. This only breaks the tie: of two
+  // cards as far out, the left one is nearer. Small, so a left card never
+  // comes over a right card that is a whole position closer to the front.
+  const LEFT_OVER_RIGHT = 0.04;
   const LABEL_REACH = 1 - HAND_TO; // a label is gone before its card stops being on top
 
   const OMEGA = 15; // spring rate, rad/s: one step rests in about 640 ms
@@ -56,7 +57,8 @@
 
   /* How a card at offset d sits. rotate is CSS degrees about the ring: colours
      after the front one hang to the right, which is anticlockwise (negative).
-     depth is 0 at the front and falls away behind it, faster on the right.
+     depth is 0 at the front and falls away behind it, a touch faster on the
+     right.
      shade is the opacity of the black over the card, opacity the card's own
      (1 anywhere in the fan; it only takes a card away past the last visible
      position), labelOpacity its name's.
@@ -164,9 +166,10 @@
      key to bring forward once the pointer has rested on it for restMs without
      straying more than slopPx, else null. After changed(x, y) nothing fires
      until the pointer has moved rearmPx from there, so the deck cannot run
-     away as new cards arrive under a still pointer; a card that arrives under
-     a pointer that has not moved at all holds it the same way. changed(x, y, true) says
-     the change was hover's own: until the pointer has moved that far,
+     away as new cards arrive under a still pointer. (A card the lean carries
+     under a resting pointer is another matter: the rest starts again on it.)
+     changed(x, y, true) says the change was hover's own: until the pointer has
+     moved that far,
      held(x, y) is true, and a click belongs to the card hover brought forward
      and not to whichever card has since slid under the pointer. */
   // (settling() below is the same hold, for the first moments after the change.)
@@ -178,7 +181,6 @@
     let key = null;
     let anchor = null; // where and when the present rest began
     let hold = null; // where the pointer was at the last change
-    let last = null; // where it was at the last report
     let fired = false;
 
     function far(x, y, from, limit) {
@@ -188,21 +190,10 @@
     }
 
     function move(nextKey, x, y, time) {
-      const still = last !== null && last.x === x && last.y === y;
-      last = { x: x, y: y };
       if (hold) {
         if (!far(x, y, hold, rearmPx)) return null;
         hold = null;
         anchor = null;
-      }
-      // Another card under a pointer that has not moved: the card came to the
-      // pointer (the deck turned, the page scrolled), so it is not pointed at.
-      if (still && nextKey !== key) {
-        hold = { x: x, y: y, byHover: false, time: time };
-        key = null;
-        anchor = null;
-        fired = false;
-        return null;
       }
       if (nextKey !== key || !anchor || far(x, y, anchor, slopPx + 0.001)) {
         key = nextKey;
@@ -246,6 +237,30 @@
     };
   }
 
+  /* What a click on the stage does. Cards are named by index, null for none.
+     pressed is the card the button went down on (the deck may have turned
+     since) and under the card the click landed on; a click made from the
+     keyboard (byKey) has no press and always lands on the front card's link.
+     held and settling are hoverIntent's, for where the click landed.
+     Returns { follow, goTo }: follow false stops the link under the click,
+     goTo is the card to bring forward, or null. */
+  function clickOutcome(click) {
+    const under = click.under === click.front ? null : click.under;
+    let key = !click.byKey && click.pressed !== undefined ? click.pressed : under;
+    if (key === click.front) key = null;
+    if (key === null) {
+      // The chosen card is a link to its colour. Never follow the link of any
+      // other card; nor the chosen one's while hover is still bringing it to
+      // the pointer, since that click was aimed at a card to bring forward and
+      // it is coming. Enter on the focused link always follows it.
+      return { follow: under === null && !(click.settling && !click.byKey), goTo: null };
+    }
+    // Hover has just brought a card forward and the pointer has not moved: the
+    // click is for that card, already chosen, not for the one that has slid
+    // under the pointer since.
+    return { follow: false, goTo: click.held ? null : key };
+  }
+
   const api = {
     wrapOffset: wrapOffset,
     cardState: cardState,
@@ -255,6 +270,7 @@
     throwTo: throwTo,
     splitShadows: splitShadows,
     hoverIntent: hoverIntent,
+    clickOutcome: clickOutcome,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -454,6 +470,7 @@
         this.querySelectorAll('[data-fan-prev]').forEach((button) => on(button, 'click', () => this.step(-1)));
         this.querySelectorAll('[data-fan-next]').forEach((button) => on(button, 'click', () => this.step(1)));
         on(document, 'visibilitychange', () => this.kick());
+        on(window, 'scroll', this.onScroll, { passive: true });
         on(document, 'colour-matcher:added', () => this.note(''));
         on(document, 'colour-matcher:refused', this.onRefused);
         on(this.motion, 'change', this.onMotionChange);
@@ -836,6 +853,14 @@
         this.hover(this.keyAt(event.target), event.timeStamp);
       }
 
+      /* The page moved under the pointer: the card there now came to it and is
+         not pointed at. Hover starts again once the pointer moves. */
+      onScroll() {
+        if (!this.onScreen) return;
+        this.intent.changed(this.pointer.x, this.pointer.y);
+        window.clearTimeout(this.hoverTimer);
+      }
+
       onPointerLeave(event) {
         if (event.pointerType !== 'mouse') return;
         this.lean.toX = 0;
@@ -868,29 +893,19 @@
           event.preventDefault();
           return;
         }
-        // The card clicked is the one the button went down on: the deck may
-        // have turned since. A click made from the keyboard has no press.
-        const under = this.keyAt(event.target);
-        let key = event.detail > 0 && press ? press.key : under;
-        if (key === this.index) key = null;
-        // The chosen card is a link to its colour; any other card comes forward.
-        if (key === null) {
-          // Never follow the link of a card that is not the chosen one. Nor the
-          // chosen one's while hover is still bringing it to the pointer: that
-          // click was aimed at a card to bring forward, and it is coming.
-          if (under !== null || this.intent.settling(event.clientX, event.clientY, event.timeStamp)) {
-            event.preventDefault();
-          }
-          return;
-        }
-        event.preventDefault();
-        // Hover has just brought a card forward and the pointer has not moved:
-        // the click is for that card, already chosen, not for the one that has
-        // slid under the pointer since.
-        if (this.intent.held(event.clientX, event.clientY)) return;
+        const outcome = clickOutcome({
+          byKey: event.detail === 0,
+          pressed: press ? press.key : undefined,
+          under: this.keyAt(event.target),
+          front: this.index,
+          held: this.intent.held(event.clientX, event.clientY),
+          settling: this.intent.settling(event.clientX, event.clientY, event.timeStamp),
+        });
+        if (!outcome.follow) event.preventDefault();
+        if (outcome.goTo === null) return;
         this.pointer.x = event.clientX;
         this.pointer.y = event.clientY;
-        this.goTo(key);
+        this.goTo(outcome.goTo);
       }
 
       /* ---------- Touch: drag to scrub ---------- */

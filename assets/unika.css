@@ -1704,7 +1704,7 @@ html body .cart-notification__links .link {
 /* The panel stays away until there are results to show. The sheet that says so
    (component-predictive-search.css) is loaded by script, so without scripts,
    or before it arrives, this is the rule that hides it. */
-.u-search:not([open], [loading]) .predictive-search {
+predictive-search:not([open], [loading]) .predictive-search {
   display: none;
 }
 

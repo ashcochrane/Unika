@@ -51,8 +51,9 @@
 
 {%- comment -%}
   The fan's cards, built before the hero opens: whether the fan shows depends on
-  the loop. Each record starts with a key that sorts light to dark. The variant
-  map, the hex map and this paginate are siblings, never nested.
+  the loop. Each record starts with a key that sorts light to dark, and the
+  ring is laid out from that order below. The variant map, the hex map and this
+  paginate are siblings, never nested.
 {%- endcomment -%}
 {%- assign fan_cards = '' | split: '' -%}
 {%- if has_colours -%}
@@ -127,7 +128,25 @@
     {%- endpaginate -%}
     {% # theme-check-enable PaginationSize %}
   {%- endcapture -%}
-  {%- assign fan_cards = fan_records | strip | split: '|#|' | sort -%}
+  {%- liquid
+    # Round the ring the colours run up the odd ranks of lightness and back
+    # down the even ones (1, 3, 5 ... 6, 4, 2), so no two neighbours are more
+    # than two ranks apart, the darkest never meets the lightest, and the fan
+    # shades outward evenly on both sides of whichever card is in front. Equal
+    # keys fall in code order, so the ring is the same on every render.
+    assign fan_ranked = fan_records | strip | split: '|#|' | sort
+    assign fan_up = ''
+    assign fan_down = ''
+    for record in fan_ranked
+      assign odd_rank = forloop.index | modulo: 2
+      if odd_rank == 1
+        assign fan_up = fan_up | append: record | append: '|#|'
+      else
+        assign fan_down = record | append: '|#|' | append: fan_down
+      endif
+    endfor
+    assign fan_cards = fan_up | append: fan_down | split: '|#|'
+  -%}
 {%- endif -%}
 {%- liquid
   assign show_fan = false
@@ -712,8 +731,8 @@
      11 degrees a position, 5 more once past the last visible card, where the
      opacity is 0 and the card is scaled to nothing so it cannot be pointed at
      or painted. Nearer cards are in front, a left card above the right card as
-     far out (depth falls 0.48 a position on the left, 1.52 on the right), and
-     the front card a whole position nearer still. */
+     far out and no other (depth falls 0.96 a position on the left, 1.04 on the
+     right), and the front card a whole position nearer still. */
   .u-fan__card {
     --fan-turn-max: calc(var(--fan-v) * 11deg + 5deg);
     transform-origin: 50% 14%;
@@ -722,7 +741,7 @@
           clamp(calc(var(--fan-turn-max) * -1), calc(var(--fan-d) * -11deg), var(--fan-turn-max)) * var(--fan-spread, 1)
         )
       )
-      translateZ(calc(((var(--fan-v) + 1) * 1.52 + 1 + var(--fan-lift, 0) - var(--fan-a) - var(--fan-d) * 0.52) * 8px))
+      translateZ(calc(((var(--fan-v) + 1) * 1.04 + 1 + var(--fan-lift, 0) - var(--fan-a) - var(--fan-d) * 0.04) * 8px))
       scale(clamp(0, calc(var(--fan-v) + 1 - var(--fan-a)), 1));
     opacity: clamp(0, calc(var(--fan-v) + 1 - var(--fan-a)), 1);
   }
@@ -804,12 +823,12 @@
 
   .u-fan__top {
     aspect-ratio: 3 / 4;
-    transform: translateZ(calc(((var(--fan-v) + 1) * 1.52 + 4) * 8px));
+    transform: translateZ(calc(((var(--fan-v) + 1) * 1.04 + 4) * 8px));
     pointer-events: none;
   }
 
-  /* Behind the top card (depth 0.6 to 1, cardState() in assets/swatch-fan.js),
-     in front of the rest (-0.36 and below): it shows above the top edge. */
+  /* Behind the top card (depth 0.27 to 1, cardState() in assets/swatch-fan.js),
+     in front of the rest (-0.25 and below): it shows above the top edge. */
   .u-fan__ring {
     position: absolute;
     top: calc(var(--fan-card-w) * -0.299667);
@@ -819,7 +838,7 @@
     height: calc(var(--fan-card-w) * 0.226);
     border: max(2px, calc(var(--fan-card-w) * 0.01)) solid var(--u-rule);
     border-radius: 50%;
-    transform: translateZ(calc(((var(--fan-v) + 1) * 1.52 + 1.3) * 8px));
+    transform: translateZ(calc(((var(--fan-v) + 1) * 1.04 + 1) * 8px));
     pointer-events: none;
   }
 
