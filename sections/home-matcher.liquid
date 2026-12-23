@@ -156,8 +156,8 @@
 -%}
 
 {%- comment -%}
-  One "name range code" line per laminate, as matchLaminates() in
-  assets/unika-colour.js searches them, and the range of each that has a
+  One "name range code" line per laminate, for the "Try" terms (whatever is
+  found in it matchLaminates() in assets/unika-colour.js finds too), and the range of each that has a
   ColorFill. A sibling of the paginates above, never nested.
 {%- endcomment -%}
 {%- assign range_mark = '|~|' -%}
@@ -255,7 +255,7 @@
             aria-describedby="HomeMatcherStatus-{{ section.id }}"
             data-u-match-input
           >
-          <button type="submit" class="u-button u-find__submit">Find match</button>
+          <button type="submit" class="u-button u-find__submit" data-u-match-submit>Find match</button>
         </div>
       </form>
 
@@ -458,7 +458,8 @@
     grid-template-columns: 42px minmax(0, 1fr) 92px;
     align-items: center;
     column-gap: 14px;
-    padding: 12px 0;
+    margin: 0 -8px;
+    padding: 12px 8px;
     border-bottom: 1px solid var(--u-rule);
     line-height: 1.35;
   }
@@ -467,10 +468,17 @@
     grid-row: span 2;
   }
 
-  .u-find__row:focus-visible,
   .u-find__more:focus-visible {
     outline: 3px solid var(--u-ink);
     outline-offset: 2px;
+  }
+
+  /* Inside the row: outside it the first row's ring would be ink on Slate. */
+  .u-find__row:focus-visible {
+    border-radius: var(--u-radius-m);
+    outline: 3px solid var(--u-ink);
+    outline-offset: -3px;
+    box-shadow: none;
   }
 
   .u-find__what {
@@ -533,7 +541,7 @@
     align-items: center;
     gap: 0 6px;
     margin: 0;
-    padding: 4px 0;
+    padding: 8px 0;
     font-size: 1.6rem;
   }
 
@@ -545,13 +553,15 @@
 
   /* ---------- Try pills ---------- */
 
+  /* Lines are 44px so "Try" stays level with the first when the pills wrap. */
   .u-find__try {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     margin-top: 10px;
     color: rgb(255 255 255 / 0.8);
     font-size: 1.4rem;
+    line-height: 44px;
   }
 
   .u-find__try-list {
@@ -1060,13 +1070,8 @@
       padding-top: 12px;
     }
 
-    /* The pills scroll sideways, out to the edges of the screen. */
-    .u-find__try-list {
-      flex-wrap: nowrap;
-      margin-right: -16px;
-      padding-right: 16px;
-      overflow-x: auto;
-      scrollbar-width: none;
+    .u-find__pill {
+      padding: 0 12px;
     }
   }
 
@@ -1139,8 +1144,8 @@
       "type": "text",
       "id": "try_terms",
       "label": "Searches to try",
-      "info": "Laminate names or codes, separated by commas. One that finds no laminate is not shown.",
-      "default": "Halifax Oak, White Cement, F274"
+      "info": "Laminate names, separated by commas. Choose laminates whose ColorFill is in stock, so each ends at an Add button. One that finds no laminate is not shown.",
+      "default": "Halifax Oak, Limed Concrete, Black Velvet"
     },
     {
       "type": "text",

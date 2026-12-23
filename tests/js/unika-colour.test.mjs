@@ -48,6 +48,39 @@ test('matches name, range and code, case-insensitively', () => {
   );
   assert.deepEqual(matchLaminates(rows, 'zzz', 3), []);
 });
+const coded = [
+  { n: 'Antique White', r: 'Prime', c: '', cf: 'CF070', ts: 'TS290114' },
+  { n: 'White Cement', r: 'Formica', c: '1027', cf: 'CF436', ts: 'TS290114' },
+  { n: 'Off White Oak', r: 'Prime', c: 'F040', cf: 'CF081', ts: 'TS290014' },
+  { n: 'White', r: 'Formica', c: '200', cf: 'CF081' },
+  { n: 'Stone F0405', r: 'Egger', c: 'H1', cf: 'CF012' },
+];
+const names = (query, limit = 5) => matchLaminates(coded, query, limit).map((r) => r.n);
+test('matches ColorFill and TopSeal codes', () => {
+  assert.deepEqual(names('cf081'), ['Off White Oak', 'White']);
+  assert.deepEqual(names('TS290014'), ['Off White Oak']);
+});
+test('matches words in any order, and every word must be there', () => {
+  assert.deepEqual(names('oak  white'), ['Off White Oak']);
+  assert.deepEqual(names('cement formica'), ['White Cement']);
+  assert.deepEqual(names('oak cement'), []);
+});
+test('best matches first: the exact name or code, then names that start with the query', () => {
+  assert.deepEqual(names('white'), ['White', 'White Cement', 'Antique White', 'Off White Oak']);
+  assert.deepEqual(names('f040'), ['Off White Oak', 'Stone F0405']);
+  // The limit is applied after the ordering.
+  assert.deepEqual(names('white', 1), ['White']);
+});
+test('the words together come before the words apart', () => {
+  const rows2 = [
+    { n: 'Oak Natural', r: 'Prime', c: '' },
+    { n: 'Rustic Natural Oak', r: 'Prime', c: '' },
+  ];
+  assert.deepEqual(
+    matchLaminates(rows2, 'natural oak', 5).map((r) => r.n),
+    ['Rustic Natural Oak', 'Oak Natural'],
+  );
+});
 test('blank query returns stocked rows only, up to the limit', () => {
   assert.deepEqual(
     matchLaminates(rows, '', 2).map((r) => r.c),

@@ -44,20 +44,44 @@
     return 'black';
   }
 
-  /* Rows are {n: name, r: range, c: code, stocked: boolean}. A blank query
-     lists the stocked rows; otherwise any row whose name, range or code
-     contains the query. */
+  /* How well a laminate answers a lower-case query, 0 best, or -1 for not at
+     all: 0 the exact name or code, 1 a name that starts with it, 2 the query
+     as typed within "name range code", 3 every word of it somewhere, the
+     ColorFill and TopSeal codes included, in any order. */
+  function matchRank(row, needle) {
+    var fields = [row.n, row.r, row.c, row.cf, row.ts].map(function (field) {
+      return String(field || '').toLowerCase();
+    });
+    var name = fields[0];
+    var isExact = [name].concat(fields.slice(2)).indexOf(needle) !== -1;
+    if (isExact) return 0;
+    if (name.indexOf(needle) === 0) return 1;
+    if (fields.slice(0, 3).join(' ').indexOf(needle) !== -1) return 2;
+    var text = fields.join(' ');
+    var hasAll = needle.split(/\s+/).every(function (word) {
+      return text.indexOf(word) !== -1;
+    });
+    return hasAll ? 3 : -1;
+  }
+
+  /* Rows are {n: name, r: range, c: code, cf: ColorFill code, ts: TopSeal code,
+     stocked: boolean}. A blank query lists the stocked rows; otherwise the best
+     matches (matchRank) come first, in the rows' own order where they tie. */
   function matchLaminates(rows, query, limit) {
     var needle = String(query).trim().toLowerCase();
-    var out = [];
-    for (var i = 0; i < rows.length && out.length < limit; i++) {
-      var row = rows[i];
-      var hit = needle
-        ? [row.n, row.r, row.c].join(' ').toLowerCase().indexOf(needle) !== -1
-        : row.stocked === true;
-      if (hit) out.push(row);
+    if (!needle) {
+      return rows
+        .filter(function (row) {
+          return row.stocked === true;
+        })
+        .slice(0, limit);
     }
-    return out;
+    var ranks = [[], [], [], []];
+    rows.forEach(function (row) {
+      var rank = matchRank(row, needle);
+      if (rank !== -1) ranks[rank].push(row);
+    });
+    return [].concat.apply([], ranks).slice(0, limit);
   }
 
   function escapeText(value) {

@@ -70,20 +70,6 @@
     return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
   }
 
-  /* The in-stock strip's sentence. The page gets it from
-     snippets/colorfill-stock-line.liquid, so it stands without scripts; this is
-     the same rule, kept here where it can be tested. Change both together. */
-  function inStockLine(inStock, total, tail) {
-    if (total < 1) return '';
-    if (inStock >= total) return 'All ' + total + ' ColorFill colours in stock today.';
-    var lead = (inStock > 0 ? inStock + ' of ' + total : 'No') + ' ColorFill colours in stock today.';
-    var rest = String(tail || '').trim();
-    // With none in stock there is nothing for the rest to be "more" than.
-    if (inStock < 1) rest = rest.replace('[count] more', '[count]');
-    rest = rest.split('[count]').join(String(total - inStock));
-    return rest ? lead + ' ' + rest : lead;
-  }
-
   /* Typing searches from two characters; asking outright, from one. */
   function shouldSearch(query, asked) {
     return query.trim().length >= (asked ? 1 : MIN_TYPED);
@@ -93,6 +79,17 @@
     var text = query.trim();
     if (!text) return url;
     return url + (url.indexOf('?') === -1 ? '?' : '&') + 'q=' + encodeURIComponent(text);
+  }
+
+  /* What the results panel shows. The link always carries the query: the full
+     matcher searches other columns and may find what this search did not. */
+  function panelState(url, query, searching, loaded, found) {
+    return {
+      open: searching,
+      none: searching && loaded && found === 0,
+      failed: searching && !loaded,
+      href: matcherLink(url, query),
+    };
   }
 
   /* Which row the pointer has settled on. Feed it every pointer position with
@@ -137,9 +134,9 @@
   var api = {
     brandsFromRanges: brandsFromRanges,
     brandLine: brandLine,
-    inStockLine: inStockLine,
     shouldSearch: shouldSearch,
     matcherLink: matcherLink,
+    panelState: panelState,
     restIntent: restIntent,
   };
   if (typeof module !== 'undefined' && module.exports) {
@@ -159,6 +156,7 @@
 
   var form = root.querySelector('[data-u-match-form]');
   var input = root.querySelector('[data-u-match-input]');
+  var submit = root.querySelector('[data-u-match-submit]');
   var panel = root.querySelector('[data-u-match-panel]');
   var list = root.querySelector('[data-u-match-results]');
   var more = root.querySelector('[data-u-match-more]');
@@ -232,7 +230,7 @@
 
   function resultRow(row) {
     var item = el('li', 'u-find__row');
-    item.tabIndex = -1; // Find match moves focus here
+    item.tabIndex = -1; // Find match and the pills move focus here
     if (row.stocked) item.dataset.fanCode = row.cf;
 
     var chip = el('span', 'u-chip');
@@ -277,15 +275,16 @@
 
     stopRest();
     list.replaceChildren.apply(list, hits.map(resultRow));
+    var state = panelState(more.dataset.url, query, searching, rows !== null, hits.length);
     list.hidden = hits.length === 0;
-    failed.hidden = !searching || rows !== null;
-    none.hidden = !searching || rows === null || hits.length > 0;
-    more.href = matcherLink(more.dataset.url, hits.length > 0 ? query : '');
-    panel.hidden = !searching;
+    failed.hidden = !state.failed;
+    none.hidden = !state.none;
+    more.href = state.href;
+    panel.hidden = !state.open;
 
     if (!searching) status.textContent = '';
-    else if (!rows) status.textContent = failed.textContent;
-    else if (hits.length === 0) status.textContent = none.textContent;
+    else if (state.failed) status.textContent = failed.textContent;
+    else if (state.none) status.textContent = none.textContent;
     else status.textContent = hits.length === 1 ? '1 laminate shown' : hits.length + ' laminates shown';
 
     // colour-matcher-cart.js puts each Add button's state back on this event.
@@ -345,30 +344,64 @@
   input.addEventListener('focus', load, { once: true });
   input.addEventListener('input', search);
 
+  /* Find match says it is working until the laminates are here. It stays
+     focusable, so focus is not lost to the page. */
+  function setPending(on) {
+    ['aria-busy', 'aria-disabled'].forEach(function (name) {
+      if (on) submit.setAttribute(name, 'true');
+      else submit.removeAttribute(name);
+    });
+  }
+
+  /* Search for what is in the field now. done(loaded) runs once the rows are
+     drawn, and only if the visitor is still where they asked, inside `asker`,
+     with the same query: nobody's focus is taken while they type or read on. */
+  function ask(asker, done) {
+    var query = input.value;
+    setPending(rows === null);
+    load().then(function (loaded) {
+      setPending(false);
+      var same = input.value === query;
+      render(same);
+      if (same && asker.contains(document.activeElement)) done(loaded);
+    });
+  }
+
+  function focusFirstRow() {
+    if (list.firstElementChild) list.firstElementChild.focus();
+  }
+
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     if (!shouldSearch(input.value, true)) {
       input.focus();
       return;
     }
-    load().then(function (loaded) {
-      if (!loaded) {
-        form.submit();
-        return;
-      }
-      render(true);
-      if (list.firstElementChild) list.firstElementChild.focus();
+    // Safari does not focus a button that is clicked.
+    if (!form.contains(document.activeElement)) submit.focus();
+    ask(form, function (loaded) {
+      if (loaded) focusFirstRow();
+      else form.submit();
     });
   });
 
-  // Each pill is a link to the full matcher; here it searches in place.
+  // Each pill is a link to the full matcher; here it is a button that searches
+  // in place. The results open above it, so from the keyboard focus goes to
+  // them; a pointer is left where it is.
   root.querySelectorAll('[data-u-try]').forEach(function (pill) {
+    pill.setAttribute('role', 'button');
+    pill.addEventListener('keydown', function (event) {
+      if (event.key !== ' ') return;
+      event.preventDefault();
+      if (!event.repeat) pill.click();
+    });
     pill.addEventListener('click', function (event) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      var byKeyboard = event.detail === 0;
       input.value = pill.textContent.trim();
-      load().then(function () {
-        render(true);
+      ask(pill, function () {
+        if (byKeyboard) focusFirstRow();
       });
     });
   });

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // Theme script, run as a classic script (see unika-colour.test.mjs).
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/home-matcher.js', import.meta.url), 'utf8'), sandbox);
-const { brandsFromRanges, brandLine, inStockLine, shouldSearch, matcherLink, restIntent } = sandbox.module.exports;
+const { brandsFromRanges, brandLine, shouldSearch, matcherLink, panelState, restIntent } = sandbox.module.exports;
 
 const brand = (name, count) => ({ name, count });
 // Objects made inside the sandbox have another realm's prototype; copy them out.
@@ -64,32 +64,6 @@ test('five or fewer brands are all named', () => {
   assert.equal(brandLine([]), '');
 });
 
-/* ---------- inStockLine ---------- */
-
-const TAIL = '[count] more are due back.';
-
-test('some colours in stock: the count, then the tail with the rest', () => {
-  assert.equal(inStockLine(22, 41, TAIL), '22 of 41 ColorFill colours in stock today. 19 more are due back.');
-  assert.equal(
-    inStockLine(40, 41, '[count] more is due back.'),
-    '40 of 41 ColorFill colours in stock today. 1 more is due back.',
-  );
-});
-
-test('every colour in stock: no tail', () => {
-  assert.equal(inStockLine(41, 41, TAIL), 'All 41 ColorFill colours in stock today.');
-});
-
-test('no colour in stock: none are "more"', () => {
-  assert.equal(inStockLine(0, 41, TAIL), 'No ColorFill colours in stock today. 41 are due back.');
-});
-
-test('a blank tail is left off, and no colours at all is no line', () => {
-  assert.equal(inStockLine(22, 41, ''), '22 of 41 ColorFill colours in stock today.');
-  assert.equal(inStockLine(22, 41, '  '), '22 of 41 ColorFill colours in stock today.');
-  assert.equal(inStockLine(0, 0, TAIL), '');
-});
-
 /* ---------- Searching ---------- */
 
 test('typing searches from two characters, Find match from one', () => {
@@ -104,6 +78,32 @@ test('the link to the full matcher carries the query', () => {
   assert.equal(matcherLink('/pages/colour-matcher', ' B&Q oak '), '/pages/colour-matcher?q=B%26Q%20oak');
   assert.equal(matcherLink('/pages/colour-matcher?view=x', 'oak'), '/pages/colour-matcher?view=x&q=oak');
   assert.equal(matcherLink('/pages/colour-matcher', ' '), '/pages/colour-matcher');
+});
+
+test('the panel: its link carries the query whatever the search found, or if there was nothing to search', () => {
+  const url = '/pages/colour-matcher';
+  const link = '/pages/colour-matcher?q=zzzz';
+  assert.deepEqual(plain(panelState(url, 'zzzz', true, true, 0)), {
+    open: true,
+    none: true,
+    failed: false,
+    href: link,
+  });
+  assert.deepEqual(plain(panelState(url, 'zzzz', true, false, 0)), {
+    open: true,
+    none: false,
+    failed: true,
+    href: link,
+  });
+  const found = plain(panelState(url, 'zzzz', true, true, 5));
+  assert.equal(found.href, link);
+  assert.equal(found.none || found.failed, false);
+  assert.deepEqual(plain(panelState(url, 'z', false, true, 0)), {
+    open: false,
+    none: false,
+    failed: false,
+    href: '/pages/colour-matcher?q=z',
+  });
 });
 
 /* ---------- restIntent ---------- */
