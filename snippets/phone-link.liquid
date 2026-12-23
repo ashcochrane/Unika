@@ -1,0 +1,22 @@
+{% comment %}
+  A phone number as a tel: link, shown as typed. The href keeps the digits and a
+  leading +, so "+64 9 431 8184" dials +6494318184.
+
+  Accepts:
+  - phone: {String} the number
+  - class: {String} class for the link
+
+  Usage:
+  {% render 'phone-link', phone: settings.u_phone, class: 'u-footer__link' %}
+{% endcomment %}
+{%- liquid
+  assign tel = ''
+  assign phone_chars = phone | strip | split: ''
+  for char in phone_chars
+    if '0123456789' contains char or char == '+' and tel == blank
+      assign tel = tel | append: char
+    endif
+  endfor
+-%}
+<a href="tel:{{ tel }}" class="{{ class }}">{{ phone | strip | escape }}</a>
+{%- comment -%} Ends without a space, so a comma can follow the number. {%- endcomment -%}

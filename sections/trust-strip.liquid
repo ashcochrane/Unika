@@ -5,30 +5,40 @@
 
   Two items also read the "Unika store facts" theme settings:
   - truck: a blank title or text falls back to the dispatch promise or detail
-  - phone: the phone hours follow the text, as ", weekdays 8 am to 4.30 pm"
+  - phone: a blank text becomes the phone number, as a link, then the phone hours
+    when set: "+64 9 123 4567, weekdays 8 am to 4.30 pm"
+
+  An item can be limited to visitors in one country, for offers that hold there only.
 {% endcomment %}
 
 {%- capture items -%}
   {%- for block in section.blocks -%}
     {%- liquid
       assign title = block.settings.title | strip
-      assign text = block.settings.text | strip
-      case block.settings.icon
-        when 'truck'
-          if title == blank
-            assign title = settings.u_dispatch_promise | strip
-          endif
-          if text == blank
-            assign text = settings.u_dispatch_detail | strip
-          endif
-        when 'phone'
-          assign phone_hours = settings.u_phone_hours | strip
-          if text != blank and phone_hours != blank
-            assign text = text | append: ', weekdays ' | append: phone_hours
-          endif
-      endcase
+      assign text = block.settings.text | strip | escape
+      if block.settings.icon == 'truck'
+        assign title = title | default: settings.u_dispatch_promise | strip
+        if text == blank
+          assign text = settings.u_dispatch_detail | strip | escape
+        endif
+      endif
+
+      assign only_country = block.settings.only_country | strip | upcase
+      assign visitor_country = localization.country.iso_code | upcase
+      assign show_item = true
+      if title == blank
+        assign show_item = false
+      elsif only_country != blank and only_country != visitor_country
+        assign show_item = false
+      endif
     -%}
-    {%- if title != blank -%}
+    {%- if block.settings.icon == 'phone' and text == blank and settings.u_phone != blank -%}
+      {%- capture text -%}
+        {%- render 'phone-link', phone: settings.u_phone, class: 'u-trust__phone' -%}
+        {%- if settings.u_phone_hours != blank -%}, weekdays {{ settings.u_phone_hours | strip | escape }}{%- endif -%}
+      {%- endcapture -%}
+    {%- endif -%}
+    {%- if show_item -%}
       <li class="u-trust__item" {{ block.shopify_attributes }}>
         <svg
           class="u-trust__icon"
@@ -57,7 +67,7 @@
         <div class="u-trust__body">
           <p class="u-trust__title">{{ title | escape }}</p>
           {%- if text != blank -%}
-            <p class="u-trust__text">{{ text | escape }}</p>
+            <p class="u-trust__text">{{ text }}</p>
           {%- endif -%}
         </div>
       </li>
@@ -109,7 +119,13 @@
           "type": "textarea",
           "id": "text",
           "label": "Text",
-          "info": "A truck item left blank uses the dispatch detail in Theme settings. A phone item adds the phone hours set there."
+          "info": "Left blank, a truck item uses the dispatch detail in Theme settings, and a phone item uses the phone number and hours set there."
+        },
+        {
+          "type": "text",
+          "id": "only_country",
+          "label": "Show only to visitors in this country",
+          "info": "ISO code, blank for everyone."
         }
       ]
     }
@@ -127,15 +143,15 @@
           "settings": {
             "icon": "shield",
             "title": "The New Zealand distributor",
-            "text": "Genuine Unika stock, held and supported in NZ"
+            "text": "Genuine Unika stock, held and supported in NZ",
+            "only_country": "NZ"
           }
         },
         {
           "type": "item",
           "settings": {
             "icon": "phone",
-            "title": "Talk to a person",
-            "text": "+64 9 431 8184"
+            "title": "Talk to a person"
           }
         },
         {
@@ -143,7 +159,8 @@
           "settings": {
             "icon": "card",
             "title": "Free NZ shipping over $250",
-            "text": "Courier rate calculated at checkout below that"
+            "text": "Courier rate calculated at checkout below that",
+            "only_country": "NZ"
           }
         }
       ]

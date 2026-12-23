@@ -122,6 +122,8 @@
     "show_vendor": false,
     "show_cart_note": false,
     "cart_drawer_collection": "",
+    "u_phone": "+64 9 431 8184",
+    "u_phone_hours": "8 am to 4.30 pm",
     "sections": {
       "main-password-header": {
         "type": "main-password-header",

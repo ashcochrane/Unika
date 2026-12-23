@@ -383,7 +383,7 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   position: absolute;
   top: 14%;
   left: 50%;
-  width: 12%;
+  width: 16%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
@@ -410,6 +410,11 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
 
 .u-swatch--label-white .u-swatch__label {
   color: #ffffff;
+}
+
+/* Mid tones, where neither Ink nor white reaches 4.5:1. */
+.u-swatch--label-black .u-swatch__label {
+  color: #000000;
 }
 
 /* ---------- Trust strip (sections/trust-strip.liquid) ---------- */
@@ -465,6 +470,22 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
 
 .u-trust__text {
   color: var(--u-muted);
+}
+
+.u-trust__phone {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.u-trust__phone:hover {
+  text-decoration-thickness: 2px;
+}
+
+.u-trust__phone:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 @media screen and (max-width: 989px) {

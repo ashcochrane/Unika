@@ -1,24 +1,15 @@
 {% comment %}
   Site footer on Ground: a brand column (logo and who distributes Unika), a
   column per menu block (Shop, Trade, Help), then a Contact column that renders
-  only once the owner has filled in a phone number or an email. Its hours line
-  comes from the "Unika store facts" theme settings. Last row: copyright and the
-  store's policies.
+  only once the owner has filled in a phone number or an email. The number (unless
+  the section has its own) and the hours line come from the "Unika store facts"
+  theme settings. Last row: copyright and the store's policies.
 {% endcomment %}
 
 {%- liquid
-  assign contact_phone = section.settings.contact_phone | strip
+  assign contact_phone = section.settings.contact_phone | default: settings.u_phone | strip
   assign contact_email = section.settings.contact_email | strip
   assign phone_hours = settings.u_phone_hours | strip
-
-  # tel: href keeps digits and a leading +, so "+64 9 431 8184" dials +6494318184.
-  assign contact_tel = ''
-  assign phone_chars = contact_phone | split: ''
-  for char in phone_chars
-    if '0123456789' contains char or char == '+' and contact_tel == blank
-      assign contact_tel = contact_tel | append: char
-    endif
-  endfor
 -%}
 
 <footer class="u-footer" data-u-footer>
@@ -72,9 +63,7 @@
         <ul class="u-footer__list" role="list">
           {%- if contact_phone != blank -%}
             <li>
-              <a href="tel:{{ contact_tel }}" class="u-footer__link">
-                {{- contact_phone | escape -}}
-              </a>
+              {% render 'phone-link', phone: contact_phone, class: 'u-footer__link' %}
             </li>
           {%- endif -%}
           {%- if contact_email != blank -%}
@@ -158,7 +147,7 @@
       "type": "text",
       "id": "contact_phone",
       "label": "Phone number",
-      "info": "Enter it in international form, e.g. +64 9 123 4567, so it dials from a phone."
+      "info": "Leave blank to use the number in Theme settings, Unika store facts."
     },
     {
       "type": "text",

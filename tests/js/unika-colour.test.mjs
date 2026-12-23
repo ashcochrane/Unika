@@ -58,15 +58,98 @@ test('escapes text for HTML', () => {
   assert.equal(escapeText(`B&Q <"'>`), 'B&amp;Q &lt;&quot;&#39;&gt;');
 });
 
+// Every ColorFill and TopSeal chip colour on the two range pages, December 2026.
+const catalogueHexes = [
+  '#3D3D3D',
+  '#403F3E',
+  '#4C5052',
+  '#525252',
+  '#535151',
+  '#575456',
+  '#5E5D5D',
+  '#60707C',
+  '#63514A',
+  '#65686C',
+  '#686764',
+  '#6C6D6E',
+  '#6D6A67',
+  '#716058',
+  '#797B7C',
+  '#837E79',
+  '#886D52',
+  '#8D8D8A',
+  '#96948E',
+  '#987C6A',
+  '#A3A29E',
+  '#A8A7A1',
+  '#ACB1B4',
+  '#AE9782',
+  '#AF8F6E',
+  '#B09B85',
+  '#B18E6C',
+  '#B3B1AC',
+  '#B5A089',
+  '#BDA992',
+  '#BEB8B0',
+  '#C1AA8F',
+  '#C1C1BA',
+  '#C8BDA8',
+  '#CCCFD0',
+  '#CFD0C9',
+  '#D2D0C6',
+  '#D3CEBF',
+  '#D6C5AE',
+  '#D9D3C9',
+  '#D9DAD3',
+  '#D9DBDA',
+  '#DADDD7',
+  '#DCDBD3',
+  '#DEDCD6',
+  '#E3D7C8',
+  '#E3DACC',
+  '#E5E3DA',
+  '#E5E9E2',
+  '#E7E3D7',
+  '#F2EEE6',
+  '#F2F0EB',
+  '#F6F7F4',
+];
+// WCAG contrast, worked out here rather than shared with the code under test.
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5]
+    .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (one, two) => {
+  const [dark, light] = [luminance(one), luminance(two)].sort((x, y) => x - y);
+  return (light + 0.05) / (dark + 0.05);
+};
+const toneHex = { ink: '#1a1c22', white: '#ffffff', black: '#000000' };
+
 test('label tone: white on dark swatches, ink on light ones', () => {
   assert.equal(labelTone('#3d3d3d'), 'white'); // Black
   assert.equal(labelTone('#63514A'), 'white'); // Walnut
   assert.equal(labelTone('#e8e4da'), 'ink'); // Soft White
   assert.equal(labelTone('#A3A29E'), 'ink'); // Grey Dust
 });
-test('label tone turns at a brightness of 125', () => {
-  assert.equal(labelTone('#7c7c7c'), 'white');
-  assert.equal(labelTone('#7d7d7d'), 'ink');
+test('label tone is black on mid tones where ink and white both fall short', () => {
+  assert.equal(labelTone('#797B7C'), 'black'); // Stardust CF086
+  assert.equal(labelTone('#837e79'), 'black'); // Grey Oak CF153
+  assert.equal(labelTone('#987C6A'), 'black'); // Brown CF416
+});
+test('label tone reaches 4.5:1 on every catalogue colour', () => {
+  assert.equal(catalogueHexes.length, 53);
+  for (const hex of catalogueHexes) {
+    const ratio = contrast(hex, toneHex[labelTone(hex)]);
+    assert.ok(ratio >= 4.5, `${hex} ${labelTone(hex)} ${ratio.toFixed(2)}`);
+  }
+});
+test('label tone reaches 4.5:1 on every grey', () => {
+  for (let v = 0; v < 256; v++) {
+    const hex = `#${v.toString(16).padStart(2, '0').repeat(3)}`;
+    assert.ok(contrast(hex, toneHex[labelTone(hex)]) >= 4.5, hex);
+  }
 });
 test('label tone is ink for a blank or malformed hex', () => {
   for (const hex of ['', undefined, null, '#000', '3d3d3d', '#zzzzzz', '#3d3d3d00']) {

@@ -153,7 +153,8 @@
           "settings": {
             "icon": "shield",
             "title": "The New Zealand distributor",
-            "text": "Genuine Unika stock, held and supported in NZ"
+            "text": "Genuine Unika stock, held and supported in NZ",
+            "only_country": "NZ"
           }
         },
         "phone": {
@@ -161,7 +162,7 @@
           "settings": {
             "icon": "phone",
             "title": "Talk to a person",
-            "text": "+64 9 431 8184"
+            "text": ""
           }
         },
         "shipping": {
@@ -169,7 +170,8 @@
           "settings": {
             "icon": "card",
             "title": "Free NZ shipping over $250",
-            "text": "Courier rate calculated at checkout below that"
+            "text": "Courier rate calculated at checkout below that",
+            "only_country": "NZ"
           }
         }
       },

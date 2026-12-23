@@ -41,11 +41,17 @@
     assign show_label = true
   endif
 
-  # Same formula and turning point as labelTone in assets/unika-colour.js.
+  # Ink or white, whichever reads at 4.5:1, or black on the mid tones where
+  # neither does. Same rule as labelTone in assets/unika-colour.js.
   if show_label and swatch_hex != blank
-    assign swatch_brightness = swatch_hex | color_brightness | plus: 0
-    if swatch_brightness < 125
-      assign swatch_classes = swatch_classes | append: ' u-swatch--label-white'
+    assign ink_contrast = swatch_hex | color_contrast: '#1a1c22' | plus: 0
+    assign white_contrast = swatch_hex | color_contrast: '#ffffff' | plus: 0
+    if ink_contrast <= 4.5
+      if white_contrast > 4.5
+        assign swatch_classes = swatch_classes | append: ' u-swatch--label-white'
+      else
+        assign swatch_classes = swatch_classes | append: ' u-swatch--label-black'
+      endif
     endif
   endif
 -%}
