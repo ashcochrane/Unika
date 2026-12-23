@@ -17,6 +17,8 @@
   - code: colour code for the label, e.g. 'CF436'
   - hole: false leaves the hole out, for cards stacked on one ring where a
     single hole is drawn over the whole deck (snippets/swatch-fan.liquid)
+  - label_class: an extra class for the label, so a section that styles or
+    scripts the label of its own cards has a class of its own to name
 
   Usage:
   {% render 'swatch-card', hex: '#D2D0C6', name: 'Light Stone', code: 'CF436', size: 'lg', label: true, on: 'slate' %}
@@ -70,7 +72,7 @@
     <span class="u-swatch__hole"></span>
   {%- endunless -%}
   {%- if show_label -%}
-    <span class="u-swatch__label">
+    <span class="u-swatch__label{% if label_class != blank %} {{ label_class }}{% endif %}">
       <span>{{ name | escape }}</span>
       <span>{{ code | escape }}</span>
     </span>

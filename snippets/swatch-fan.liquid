@@ -91,7 +91,8 @@
                 size: 'lg',
                 label: true,
                 on: 'slate',
-                hole: false
+                hole: false,
+                label_class: 'u-fan__label'
               -%}
               <span class="u-fan__shade" data-fan-shade></span>
             </a>
@@ -104,11 +105,14 @@
   </div>
 
   <div class="u-fan__controls">
-    <button type="button" class="u-fan__arrow" data-fan-prev aria-label="Previous colour">
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
-        <path d="M12 4.5 6.5 10l5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </button>
+    {%- comment -%} One colour has nothing to step to. {%- endcomment -%}
+    {%- if cards.size > 1 -%}
+      <button type="button" class="u-fan__arrow" data-fan-prev aria-label="Previous colour">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+          <path d="M12 4.5 6.5 10l5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    {%- endif -%}
     <div class="u-fan__bar">
       <p class="u-fan__what">
         <span class="u-fan__name" data-fan-name>{{ front_fields[3] | escape }}</span>
@@ -130,10 +134,17 @@
       <a class="u-fan__range" href="{{ range_url }}">See the range</a>
       <p class="visually-hidden" aria-live="polite" data-fan-live></p>
     </div>
-    <button type="button" class="u-fan__arrow" data-fan-next aria-label="Next colour">
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
-        <path d="m8 4.5 5.5 5.5L8 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </button>
+    {%- if cards.size > 1 -%}
+      <button type="button" class="u-fan__arrow" data-fan-next aria-label="Next colour">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+          <path d="m8 4.5 5.5 5.5L8 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    {%- endif -%}
+    {%- comment -%}
+      A refused add whose colour has since left the front: the script names the
+      colour and the reason here for a few seconds (the cart script reads it out).
+    {%- endcomment -%}
+    <p class="u-fan__note" data-fan-note hidden></p>
   </div>
 </swatch-fan>

@@ -14,12 +14,15 @@
   'use strict';
 
   /* What an Add button shows. variant is its entry in the map, or undefined
-     when no product sells the colour; failure is the last addFailure() for it.
+     when no product sells the colour; failure is the last addFailure() for it;
+     phase is 'busy' while that colour is being added and 'added' just after.
      Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
-  function addView(variant, failure) {
+  function addView(variant, failure, phase) {
     const kind = failure ? failure.kind : '';
     const message = failure && kind !== 'retry' ? failure.message : '';
     if (!variant) return { label: 'Enquire', state: 'unstocked', disabled: true, title: 'Not stocked', message: '' };
+    if (phase === 'busy') return { label: 'Adding', state: 'busy', disabled: true, title: '', message: '' };
+    if (phase === 'added') return { label: 'Added', state: 'success', disabled: true, title: '', message: '' };
     if (!variant.available || kind === 'soldout') {
       return { label: 'Sold out', state: 'error', disabled: true, title: '', message: message };
     }
@@ -107,8 +110,12 @@
   }
 
   const RESET_DELAY = 2400;
-  // The last refusal per code, so a row drawn again still shows it.
-  const failures = {};
+  // Everything a button shows is kept per colour code, not on the button: a
+  // row drawn again still shows it, and a button that changes colour (the home
+  // fan has one for every colour) shows the state of the colour it now holds.
+  const failures = {}; // the last refusal
+  const busy = {}; // true while the add is being sent
+  const added = {}; // the timer that ends "Added"
 
   // Refusals are read out from here: a row's own line is new to the page when
   // it appears, which screen readers may not announce.
@@ -154,10 +161,9 @@
    * letting someone click and be told no.
    */
   function refresh(button) {
-    // Mid-add: the add itself refreshes the button when it is done.
-    if (button.dataset.state === 'busy' || button.dataset.state === 'success') return;
     const code = button.dataset.code;
-    const view = addView(variants[code], failures[code]);
+    const phase = busy[code] ? 'busy' : added[code] ? 'added' : '';
+    const view = addView(variants[code], failures[code], phase);
     if (!button.dataset.name) button.dataset.name = button.getAttribute('aria-label') || '';
     setState(button, view.label, view.state);
     button.disabled = view.disabled;
@@ -175,10 +181,13 @@
   function addToCart(button) {
     const code = button.dataset.code;
     const variant = variants[code];
-    if (!variant) return;
+    // One add of a colour at a time, whichever of its buttons is pressed.
+    if (!variant || busy[code]) return;
 
-    button.disabled = true;
-    setState(button, 'Adding', 'busy');
+    busy[code] = true;
+    window.clearTimeout(added[code]);
+    delete added[code];
+    refreshAll();
 
     const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
 
@@ -201,14 +210,14 @@
         return { status: 0, ok: false, body: null };
       })
       .then(function (result) {
+        delete busy[code];
         if (result.ok) {
           delete failures[code];
-          setState(button, 'Added', 'success');
-          showMessage(button, '');
-          window.setTimeout(function () {
-            delete button.dataset.state;
-            refresh(button);
+          added[code] = window.setTimeout(function () {
+            delete added[code];
+            refreshAll();
           }, RESET_DELAY);
+          refreshAll();
           document.dispatchEvent(
             new CustomEvent('colour-matcher:added', { detail: { code: code, variant: variant } })
           );
@@ -217,10 +226,13 @@
         const failure = window.UnikaColour.addFailure(result.status, result.body);
         console.error('[colour-matcher] add to cart refused', result.status, failure.message);
         failures[code] = failure;
-        delete button.dataset.state;
-        // Every row with this colour, not only the one pressed.
+        // Every button with this colour, not only the one pressed.
         refreshAll();
         announce('ColorFill ' + code + ': ' + failure.message);
+        // For a page whose button has moved on to another colour (the home fan).
+        document.dispatchEvent(
+          new CustomEvent('colour-matcher:refused', { detail: { code: code, failure: failure } })
+        );
       });
   }
 

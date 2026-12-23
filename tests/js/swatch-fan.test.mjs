@@ -8,7 +8,8 @@ import vm from 'node:vm';
 // are exported.
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/swatch-fan.js', import.meta.url), 'utf8'), sandbox);
-const { wrapOffset, cardState, shortestTarget, springStep, openProgress, hoverIntent } = sandbox.module.exports;
+const { wrapOffset, cardState, shortestTarget, springStep, openProgress, throwTo, splitShadows, hoverIntent } =
+  sandbox.module.exports;
 
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, message || `${actual} is not within ${tolerance} of ${expected}`);
@@ -80,20 +81,29 @@ test('each step is 11 degrees and only the front card shows a label', () => {
     assert.equal(cardState(k).labelOpacity, 0);
     assert.equal(cardState(-k).labelOpacity, 0);
   }
-  // Two labels are never readable at once: half way between two cards both are gone.
-  assert.equal(cardState(0.5).labelOpacity, 0);
-  assert.equal(cardState(-0.5).labelOpacity, 0);
-  assert.ok(cardState(0.2).labelOpacity > 0 && cardState(0.2).labelOpacity < 1);
+  // Two labels are never readable at once: a label is gone before its card
+  // stops being the one on top, on either side.
+  for (let x = 0; x <= 1; x += 0.01) {
+    const a = cardState(-x);
+    const b = cardState(1 - x);
+    assert.ok(a.labelOpacity === 0 || b.labelOpacity === 0, `two labels at ${x}`);
+    if (!a.top) assert.equal(a.labelOpacity, 0);
+    if (!b.top) assert.equal(b.labelOpacity, 0);
+  }
+  assert.ok(cardState(0.1).labelOpacity > 0 && cardState(0.1).labelOpacity < 1);
 });
 
-test('depth falls with distance, and at equal distance the left card is above the right one', () => {
+test('depth falls with distance on each side, and a left card is above the right card as far out', () => {
   for (let k = 0; k < 10; k++) {
     assert.ok(cardState(k).depth > cardState(k + 1).depth);
     assert.ok(cardState(-k).depth > cardState(-k - 1).depth);
-    assert.ok(cardState(-k).depth > cardState(k + 1).depth);
-    assert.ok(cardState(k).depth > cardState(-k - 1).depth);
   }
   for (let k = 1; k <= 10; k++) assert.ok(cardState(-k).depth > cardState(k).depth);
+  // At rest no two cards share a depth, so nothing is left to paint order.
+  const depths = [];
+  for (let k = -11; k < 11; k++) depths.push(cardState(k).depth);
+  depths.sort((a, b) => a - b);
+  for (let k = 1; k < depths.length; k++) assert.ok(depths[k] - depths[k - 1] > 0.03, `depths ${depths[k]} too close`);
 });
 
 test('a narrower fan shows fewer cards and hides the rest just past the last one', () => {
@@ -115,60 +125,82 @@ test('a closed deck has every card upright; opening scales the turn only', () =>
 test('card state is continuous in the offset', () => {
   const n = 22;
   // Over 0.01 of a position nothing may move by more than a fraction of what
-  // it moves over a whole one. Opacity is checked apart from the handover in
-  // front, where it steps on purpose (next test).
+  // it moves over a whole one.
   for (let d = -n / 2; d < n / 2 - 0.01; d += 0.01) {
     const a = cardState(d);
     const b = cardState(d + 0.01);
-    assert.ok(Math.abs(b.rotate - a.rotate) <= 0.3, `rotate jumps at ${d}`);
-    assert.ok(Math.abs(b.depth - a.depth) <= 0.0105, `depth jumps at ${d}`);
+    assert.ok(Math.abs(b.rotate - a.rotate) <= 0.22, `rotate jumps at ${d}`);
+    assert.ok(Math.abs(b.depth - a.depth) <= 0.0155, `depth jumps at ${d}`);
     assert.ok(Math.abs(b.shade - a.shade) <= 0.0004, `shade jumps at ${d}`);
-    assert.ok(Math.abs(b.labelOpacity - a.labelOpacity) <= 0.0201, `label jumps at ${d}`);
-    if (Math.abs(d) > 0.6) assert.ok(Math.abs(b.opacity - a.opacity) <= 0.0101, `opacity jumps at ${d}`);
+    assert.ok(Math.abs(b.labelOpacity - a.labelOpacity) <= 0.043, `label jumps at ${d}`);
+    assert.ok(Math.abs(b.opacity - a.opacity) <= 0.0101, `opacity jumps at ${d}`);
   }
 });
 
-test('the turn never runs backwards, and a card is nearly upright while it is in front', () => {
-  for (let d = -11; d < 10.99; d += 0.01) {
-    assert.ok(cardState(d + 0.01).rotate <= cardState(d).rotate + 1e-9, `turns back at ${d}`);
-  }
-  // Where the front card hands over to the next, the two lie within 2.5 degrees
-  // of each other, so the change of card in front does not show as a jump.
-  for (const x of [0.46, 0.48, 0.5, 0.52, 0.54]) {
-    const gap = Math.abs(cardState(-x).rotate - cardState(1 - x).rotate);
-    assert.ok(gap <= 2.5, `cards ${gap} degrees apart at the handover (${x})`);
-  }
+test('the deck turns as one: 11 degrees a position all the way through the front', () => {
+  for (let d = -5; d <= 5; d += 0.05) near(cardState(d).rotate, d === 0 ? 0 : -11 * d, 1e-9);
+  // A drag is followed from its first pixel: the front card is not held upright.
+  near(cardState(-0.1).rotate, 1.1, 1e-9);
+  near(cardState(0.4).rotate, -4.4, 1e-9);
 });
 
-test('the card in front hands over to the next by fading across, not by a cut', () => {
-  // Card A leaves the front toward d = -1 (or +1) as card B arrives from d = +1
-  // (or -1). Whichever is nearer covers the other; how much of A shows is its
-  // opacity while it is on top, and what B leaves uncovered once B is.
-  const shareOfA = (x, direction) => {
-    const a = cardState(-direction * x);
-    const b = cardState(direction * (1 - x));
-    return a.depth > b.depth ? a.opacity : 1 - b.opacity;
-  };
-  for (const direction of [1, -1]) {
-    let last = shareOfA(0, direction);
-    assert.equal(last, 1);
-    for (let x = 0.002; x <= 1; x += 0.002) {
-      const share = shareOfA(x, direction);
-      assert.ok(share <= last + 1e-9, `A comes back at ${x}`);
-      assert.ok(last - share <= 0.01, `A is cut by ${last - share} at ${x}`);
-      last = share;
+test('exactly one card is on top, and lifted clear of the rest', () => {
+  const n = 22;
+  for (let position = 0; position < n; position += 0.013) {
+    let tops = 0;
+    let topDepth = 0;
+    let nextDepth = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const state = cardState(wrapOffset(i, position, n));
+      if (state.top) {
+        tops++;
+        topDepth = state.depth;
+      } else {
+        nextDepth = Math.max(nextDepth, state.depth);
+      }
     }
-    assert.equal(last, 0);
+    assert.equal(tops, 1, `${tops} cards on top at ${position}`);
+    // The element draws the top card one whole position nearer, so the order
+    // in front never rests on two depths being a hair apart.
+    assert.ok(topDepth + 1 - nextDepth >= 0.99, `top card only ${topDepth + 1 - nextDepth} clear at ${position}`);
   }
-  // Only the card on top is ever see-through: the one under it is solid.
-  for (let x = 0; x <= 1; x += 0.002) {
-    const a = cardState(-x);
+  assert.equal(cardState(0).top, true);
+  assert.equal(cardState(1).top, false);
+  assert.equal(cardState(-1).top, false);
+});
+
+test('no card in the fan is ever see-through', () => {
+  for (let d = -5; d <= 5; d += 0.002) assert.equal(cardState(d).opacity, 1, `see-through at ${d}`);
+});
+
+test('the next card comes on top by fading in over the last, not by a cut', () => {
+  // Card A leaves the front to the left as card B arrives from the right (or
+  // the same frames backwards). A stays on top while a copy of B, the ghost,
+  // fades in above it; once the ghost is solid, B itself takes the top and the
+  // ghost is dropped. How much of B shows over A is the ghost's opacity, then 1.
+  const shareOfB = (x) => {
     const b = cardState(1 - x);
-    const under = a.depth > b.depth ? b : a;
-    assert.equal(under.opacity, 1, `the card underneath is see-through at ${x}`);
+    return b.top ? 1 : b.ghost;
+  };
+  let last = shareOfB(0);
+  assert.equal(last, 0);
+  for (let x = 0.002; x <= 1.0001; x += 0.002) {
+    const share = shareOfB(x);
+    assert.ok(share >= last - 1e-9, `B fades back at ${x}`);
+    assert.ok(share - last <= 0.01, `B is cut in by ${share - last} at ${x}`);
+    last = share;
   }
-  // And a card at rest is solid.
-  for (let k = -5; k <= 5; k++) assert.equal(cardState(k).opacity, 1);
+  assert.equal(last, 1);
+  // Half way through, it is half and half.
+  near(shareOfB(0.51), 0.5, 0.01);
+  // Only an arriving card on the right has a ghost, and never once it is on top.
+  for (let d = -11; d < 11; d += 0.01) {
+    const state = cardState(d);
+    assert.ok(state.ghost >= 0 && state.ghost <= 1);
+    if (d <= 0 || d >= 1 || state.top) assert.equal(state.ghost, 0, `ghost at ${d}`);
+  }
+  // A ghost is as faint as its card where the card itself is fading out of the fan.
+  near(cardState(0.5, { visible: 0 }).ghost, cardState(0.5).ghost * 0.5, 1e-9);
 });
 
 /* ---------- shortestTarget ---------- */
@@ -284,6 +316,58 @@ test('the opening runs from closed to open without overshoot', () => {
   assert.equal(openProgress(900), 1);
 });
 
+/* ---------- splitShadows ---------- */
+
+test('a card shadow splits into what is drawn inside the card and what it casts', () => {
+  const both = JSON.parse(
+    JSON.stringify(splitShadows('rgba(26, 28, 34, 0.08) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.4) 0px 12px 24px -8px')),
+  );
+  assert.deepEqual(both, {
+    inset: 'rgba(26, 28, 34, 0.08) 0px 0px 0px 1px inset',
+    drop: 'rgba(0, 0, 0, 0.4) 0px 12px 24px -8px',
+  });
+  assert.equal(splitShadows('none').inset, 'none');
+  assert.equal(splitShadows('none').drop, 'none');
+  assert.equal(splitShadows('').drop, 'none');
+  assert.equal(splitShadows('rgb(0, 0, 0) 0px 1px 2px 0px, rgba(0, 0, 0, 0.2) 0px 4px 8px 0px').inset, 'none');
+});
+
+/* ---------- throwTo ---------- */
+
+test('a released drag settles on the nearest colour, or where the throw would reach', () => {
+  assert.equal(throwTo(2.4, 0).target, 2);
+  assert.equal(throwTo(2.6, 0).target, 3);
+  assert.equal(throwTo(2.4, 0).velocity, 0);
+  // A flick carries on: 10 positions a second reaches about one more.
+  assert.equal(throwTo(2.0, 10).target, 3);
+  assert.equal(throwTo(2.0, -10).target, 1);
+  // However hard, no more than three.
+  assert.equal(throwTo(2.0, 200).target, 5);
+  assert.equal(throwTo(2.0, -200).target, -1);
+});
+
+test('a hard flick does not run past its colour', () => {
+  // 4,500 px a second at 56 px a position is 80 positions a second.
+  for (const speed of [5, 12, 30, 45, 80, 150, -5, -30, -80, -150]) {
+    for (const start of [2, 2.2, 2.49, 2.51, 2.8]) {
+      const thrown = throwTo(start, speed);
+      const direction = Math.sign(thrown.target - start);
+      let state = { x: start, v: thrown.velocity };
+      for (let t = 0; t < 2000 && !state.atRest; t += 1000 / 120) {
+        state = springStep(state, thrown.target, 1000 / 120);
+        const past = (state.x - thrown.target) * direction;
+        if (direction !== 0 && Math.sign(speed) === direction) {
+          assert.ok(past <= 0.02, `overshot by ${past} from ${start} at ${speed} a second`);
+        }
+      }
+      assert.equal(state.atRest, true);
+      // The speed handed over is never more than the finger's, nor reversed.
+      assert.ok(Math.abs(thrown.velocity) <= Math.abs(speed));
+      assert.ok(thrown.velocity * speed >= 0);
+    }
+  }
+});
+
 /* ---------- hoverIntent ---------- */
 
 test('hover fires after 90 ms of rest on a card', () => {
@@ -356,4 +440,72 @@ test('the same rest does not fire twice', () => {
   assert.equal(intent.move('a', 0, 0, 90), 'a');
   assert.equal(intent.move('a', 0, 0, 200), null);
   assert.equal(intent.move('a', 0, 0, 400), null);
+});
+
+test('after hover brings a card forward, the pointer is held until it moves 8 px', () => {
+  const intent = hoverIntent();
+  assert.equal(intent.held(100, 100), false);
+  intent.enter('a', 100, 100, 0);
+  assert.equal(intent.move('a', 100, 100, 90), 'a');
+  intent.changed(100, 100, true);
+  // A click here is on whatever card has slid under the pointer: it confirms.
+  assert.equal(intent.held(100, 100), true);
+  assert.equal(intent.held(105, 104), true);
+  assert.equal(intent.move('b', 104, 100, 400), null);
+  assert.equal(intent.held(104, 100), true);
+  // 8 px away the hold is over, and stays over if the pointer comes back.
+  assert.equal(intent.held(108, 100), false);
+  assert.equal(intent.move('b', 108, 100, 500), null);
+  assert.equal(intent.held(108, 100), false);
+  assert.equal(intent.move('b', 101, 100, 520), null);
+  assert.equal(intent.held(101, 100), false);
+});
+
+test('a change by click or arrow is not held: the next click acts', () => {
+  const intent = hoverIntent();
+  intent.enter('a', 50, 50, 0);
+  intent.changed(50, 50);
+  assert.equal(intent.held(50, 50), false);
+  // Hover is still off until the pointer moves, as before.
+  assert.equal(intent.move('a', 50, 50, 500), null);
+  // A hover hold is ended by a later click or arrow change.
+  intent.changed(50, 50, true);
+  assert.equal(intent.held(50, 50), true);
+  intent.changed(50, 50);
+  assert.equal(intent.held(50, 50), false);
+});
+
+test('a card that arrives under a pointer that has not moved is not pointed at', () => {
+  const intent = hoverIntent();
+  // Over the fan but on no card; then the page scrolls, or the deck turns.
+  intent.enter(null, 100, 100, 0);
+  assert.equal(intent.move('a', 100, 100, 50), null);
+  assert.equal(intent.move('a', 100, 100, 400), null);
+  assert.equal(intent.move('b', 100, 100, 900), null);
+  // It takes real travel to point: 8 px, then the usual rest.
+  assert.equal(intent.move('b', 103, 100, 1000), null);
+  assert.equal(intent.move('b', 103, 100, 1400), null);
+  assert.equal(intent.move('b', 109, 100, 1500), null);
+  assert.equal(intent.move('b', 109, 100, 1590), 'b');
+  // A rest timed from a timer reports the same place and the same card: it still fires.
+  const again = hoverIntent();
+  again.enter('a', 10, 10, 0);
+  assert.equal(again.move('a', 10, 10, 90), 'a');
+});
+
+test('while the card hover chose is still arriving, a click is not yet a click on the front card', () => {
+  const intent = hoverIntent();
+  intent.enter('a', 100, 100, 0);
+  assert.equal(intent.move('a', 100, 100, 90), 'a');
+  intent.changed(100, 100, true, 90);
+  // The card pointed at slides under the pointer and becomes the front card,
+  // a link. A click in the same breath chose it; it does not follow the link.
+  assert.equal(intent.settling(100, 100, 300), true);
+  assert.equal(intent.settling(102, 101, 880), true);
+  // Once it has had time to arrive, a click on it is a click on the link.
+  assert.equal(intent.settling(100, 100, 890), false);
+  // So is one after the pointer has moved, or after a change that was not hover's.
+  assert.equal(intent.settling(108, 100, 300), false);
+  intent.changed(100, 100, false, 1000);
+  assert.equal(intent.settling(100, 100, 1100), false);
 });

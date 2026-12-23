@@ -6,7 +6,15 @@
  * front. Card i sits at offset d = wrapOffset(i, position, n) and everything
  * about it is cardState(d), so a card crossing from one side to the other
  * passes through the front. Bringing a colour forward is one spring on
- * `position`.
+ * `position`: the whole deck turns as one, 11 degrees a position.
+ *
+ * Only the order of the two cards in front has to change as it turns, and no
+ * card is ever see-through for it. The card leaving stays on top while a copy
+ * of the card arriving (its "ghost") fades in above it, with the shadow that
+ * card would cast on the one leaving (the "cast") and the part of the ring the
+ * one leaving hides. When they are solid the real card takes the top and they
+ * are dropped: the picture before and after is the same, but for the
+ * antialiasing along the ghost's edge.
  *
  * The functions above the element are pure and run under node --test
  * (tests/js/swatch-fan.test.mjs).
@@ -19,14 +27,22 @@
   const VISIBLE = 5; // cards shown each side unless the stylesheet says fewer
   const SHADE_PER_STEP = 0.036; // black over a card, per position back
   const SHADE_STEPS = 5;
-  const LABEL_REACH = 0.5; // a label is gone this far from the front
-  const LEFT_OVER_RIGHT = 0.04; // at equal distance the left card is nearer
-  const NEAR_POWER = 5; // how long a card holds upright as it passes the front
-  const FADE_FROM = 0.3; // the front card starts to hand over this far out
+  // The handover in front, measured by how far the leaving card (on the left)
+  // has gone: the arriving card's ghost fades in from HAND_FROM and is solid at
+  // HAND_TO, where the arriving card itself takes the top.
+  const HAND_FROM = 0.26;
+  const HAND_TO = 0.76;
+  // A left card is this much nearer than a right card as far out, which is
+  // what puts the swap at HAND_TO: (1 - k) * HAND_TO = (1 + k) * (1 - HAND_TO).
+  const LEFT_OVER_RIGHT = 2 * HAND_TO - 1;
+  const LABEL_REACH = 1 - HAND_TO; // a label is gone before its card stops being on top
 
   const OMEGA = 15; // spring rate, rad/s: one step rests in about 640 ms
   const REST_DELTA = 0.001; // positions
   const REST_SPEED = 0.01; // positions per second
+
+  const FLICK_S = 0.12; // a released drag carries on for this much of its speed
+  const FLICK_MAX = 3; // and no more than this many positions
 
   /* Signed distance of card i from the front of an n-card ring, the short way
      round: -n/2 <= d < n/2. */
@@ -38,29 +54,19 @@
     return d;
   }
 
-  /* The turn of a card within one position of the front, as a share of a whole
-     step: 0 at the front, 1 (and rising at the same rate as beyond it) one
-     position out, and close to 0 for the first half. A card passing through
-     the front therefore pauses upright, and where it hands over to the next
-     the two lie almost on top of each other. */
-  function easeNearFront(distance) {
-    return Math.pow(distance, NEAR_POWER) * (NEAR_POWER - (NEAR_POWER - 1) * distance);
-  }
-
   /* How a card at offset d sits. rotate is CSS degrees about the ring: colours
      after the front one hang to the right, which is anticlockwise (negative).
-     depth is 0 at the front and falls away behind it. shade is the opacity of
-     the black over the card, opacity the card's own, labelOpacity its name's.
+     depth is 0 at the front and falls away behind it, faster on the right.
+     shade is the opacity of the black over the card, opacity the card's own
+     (1 anywhere in the fan; it only takes a card away past the last visible
+     position), labelOpacity its name's.
+     top is true for the one card nearest of all; the element draws it a whole
+     position nearer still, so the order in front never hangs on two depths a
+     hair apart. ghost is the opacity of the card's copy drawn above the top
+     card: more than 0 only for the card arriving on the right while the card
+     leaving is still on top.
      opts: step (degrees per position), visible (cards shown each side) and
-     spread (0 closed deck .. 1 fanned).
-
-     Opacity does two things. Past the last visible position it takes the card
-     away. In front it hands over to the next card: the nearest card is on top
-     until its neighbour is as near (a little later on the left, which wins
-     ties), and it fades to half by then, where the neighbour takes over on top
-     at half and fades in. What shows is a steady fade from one colour to the
-     next, although each card's own opacity steps from a half to 1 as it goes
-     under. */
+     spread (0 closed deck .. 1 fanned). */
   function cardState(d, opts) {
     const step = opts && opts.step != null ? opts.step : STEP_DEG;
     const visible = opts && opts.visible != null ? opts.visible : VISIBLE;
@@ -68,12 +74,14 @@
     const distance = Math.abs(d);
     // 0 while in view, 1 once tucked away one position past the last visible.
     const past = Math.min(Math.max(distance - visible, 0), 1);
-    const steps = Math.min(distance < 1 ? easeNearFront(distance) : distance, visible);
-    const turn = (steps * step + TUCK_DEG * past * (2 - past)) * spread;
-    const handover = (d < 0 ? 1 + LEFT_OVER_RIGHT : 1 - LEFT_OVER_RIGHT) / 2;
-    let opacity = 1 - past;
-    if (visible > 0 && distance > FADE_FROM && distance < handover) {
-      opacity = 1 - (0.5 * (distance - FADE_FROM)) / (handover - FADE_FROM);
+    const turn = (Math.min(distance, visible) * step + TUCK_DEG * past * (2 - past)) * spread;
+    const opacity = 1 - past;
+    const top = d <= 0 ? distance <= HAND_TO : distance < 1 - HAND_TO;
+    let ghost = 0;
+    if (d > 0 && !top && distance < 1 - HAND_FROM) {
+      // How far through the handover: the leaving card is 1 - distance out.
+      const through = (1 - distance - HAND_FROM) / (HAND_TO - HAND_FROM);
+      ghost = through * through * (3 - 2 * through) * opacity;
     }
     return {
       rotate: turn === 0 ? 0 : d > 0 ? -turn : turn,
@@ -81,6 +89,8 @@
       shade: Math.min(distance, SHADE_STEPS) * SHADE_PER_STEP,
       opacity: opacity,
       labelOpacity: Math.max(0, 1 - distance / LABEL_REACH),
+      top: top,
+      ghost: ghost,
     };
   }
 
@@ -118,20 +128,57 @@
     return left < REST_DELTA ? 1 : 1 - left;
   }
 
+  /* A computed box-shadow list split into the shadows drawn inside the box and
+     the ones cast outside it; 'none' for a side with nothing. */
+  function splitShadows(value) {
+    const inside = [];
+    const outside = [];
+    String(value || '')
+      .split(/,(?![^(]*\))/)
+      .forEach((shadow) => {
+        const one = shadow.trim();
+        if (!one || one === 'none') return;
+        (/\binset\b/.test(one) ? inside : outside).push(one);
+      });
+    return { inset: inside.join(', ') || 'none', drop: outside.join(', ') || 'none' };
+  }
+
+  /* Where a drag let go at `speed` (positions per second) should settle, and
+     the speed to hand the spring. The target is the colour the throw would
+     reach, at most FLICK_MAX away. The spring cannot stop a faster approach
+     than OMEGA times the distance left without running past, so a hard flick
+     (whose distance is capped) hands over no more than that. */
+  function throwTo(position, speed) {
+    const reach = Math.min(Math.max(speed * FLICK_S, -FLICK_MAX), FLICK_MAX);
+    const target = Math.round(position + reach);
+    const toGo = target - position;
+    const most = OMEGA * Math.abs(toGo);
+    let velocity = speed;
+    if (speed * toGo > 0 && Math.abs(speed) > most) velocity = speed > 0 ? most : -most;
+    return { target: target, velocity: velocity };
+  }
+
   /* Hover with intent. Feed it every pointer position with the card under it
      (`key`, null for none or for the front card) and the time in ms; call move
      again from a timer while the pointer is still. enter and move return the
      key to bring forward once the pointer has rested on it for restMs without
      straying more than slopPx, else null. After changed(x, y) nothing fires
      until the pointer has moved rearmPx from there, so the deck cannot run
-     away as new cards arrive under a still pointer. */
+     away as new cards arrive under a still pointer; a card that arrives under
+     a pointer that has not moved at all holds it the same way. changed(x, y, true) says
+     the change was hover's own: until the pointer has moved that far,
+     held(x, y) is true, and a click belongs to the card hover brought forward
+     and not to whichever card has since slid under the pointer. */
+  // (settling() below is the same hold, for the first moments after the change.)
   function hoverIntent(opts) {
     const restMs = (opts && opts.restMs) || 90;
     const slopPx = (opts && opts.slopPx) || 6;
     const rearmPx = (opts && opts.rearmPx) || 8;
+    const settleMs = (opts && opts.settleMs) || 800;
     let key = null;
     let anchor = null; // where and when the present rest began
     let hold = null; // where the pointer was at the last change
+    let last = null; // where it was at the last report
     let fired = false;
 
     function far(x, y, from, limit) {
@@ -141,10 +188,21 @@
     }
 
     function move(nextKey, x, y, time) {
+      const still = last !== null && last.x === x && last.y === y;
+      last = { x: x, y: y };
       if (hold) {
         if (!far(x, y, hold, rearmPx)) return null;
         hold = null;
         anchor = null;
+      }
+      // Another card under a pointer that has not moved: the card came to the
+      // pointer (the deck turned, the page scrolled), so it is not pointed at.
+      if (still && nextKey !== key) {
+        hold = { x: x, y: y, byHover: false, time: time };
+        key = null;
+        anchor = null;
+        fired = false;
+        return null;
       }
       if (nextKey !== key || !anchor || far(x, y, anchor, slopPx + 0.001)) {
         key = nextKey;
@@ -166,11 +224,20 @@
         anchor = null;
         fired = false;
       },
-      changed: function (x, y) {
-        hold = { x: x, y: y };
+      changed: function (x, y, byHover, time) {
+        hold = { x: x, y: y, byHover: byHover === true, time: time || 0 };
         key = null;
         anchor = null;
         fired = false;
+      },
+      held: function (x, y) {
+        return hold !== null && hold.byHover && !far(x, y, hold, rearmPx);
+      },
+      /* True while held and the card hover chose (at `time`, the fourth
+         argument of changed) is still on its way to the front: a spring takes
+         under settleMs. */
+      settling: function (x, y, time) {
+        return hold !== null && hold.byHover && !far(x, y, hold, rearmPx) && time - hold.time < settleMs;
       },
       /* True while a rest is being timed, so the caller knows to check back. */
       waiting: function () {
@@ -185,6 +252,8 @@
     shortestTarget: shortestTarget,
     springStep: springStep,
     openProgress: openProgress,
+    throwTo: throwTo,
+    splitShadows: splitShadows,
     hoverIntent: hoverIntent,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -194,14 +263,16 @@
   const STAGGER_MS = 20; // opening: each card back starts this much later
   const OPEN_DELAY_MS = 150; // a beat with the deck closed, clear of the page's own loading
   const DEPTH_PX = 8; // translateZ per position of depth
+  const GHOST_DEPTH = 2; // a ghost is drawn here, above the top card (which is at most 1)
+  const CAST_DEPTH = 1.5; // and the shadow it casts on the top card between the two
+  const RING_DEPTH = 1.25; // and, under both, the ring where it will show over the top card
+  const NOTE_MS = 6000; // how long a refusal for a colour no longer in front stays up
   const LEAN_DEG = 3;
   const LEAN_PX_X = 5; // together at most 6 px
   const LEAN_PX_Y = 3;
   const LEAN_MS = 110; // time constant of the lean's ease
   const DRAG_PX = 56; // touch drag per position
   const DRAG_START_PX = 6;
-  const FLICK_S = 0.12; // a released drag carries on for this much of its speed
-  const FLICK_MAX = 3; // and no more than this many positions
   const SWALLOW_MS = 400; // how long after a drag its own click may still arrive
   const NOMINAL_FRAME_MS = 1000 / 60;
   const MAX_FRAME_MS = 64;
@@ -230,6 +301,7 @@
         this.sight.disconnect();
         this.size.disconnect();
         window.clearTimeout(this.hoverTimer);
+        window.clearTimeout(this.noteTimer);
         if (this.frame) cancelAnimationFrame(this.frame);
         this.frame = 0;
       }
@@ -238,7 +310,8 @@
         this.cards = Array.from(this.querySelectorAll('[data-fan-card]')).map((el) => ({
           el: el,
           link: el.querySelector('a'),
-          label: el.querySelector('.u-swatch__label'),
+          label: el.querySelector('.u-fan__label'),
+          rotate: 0,
           shade: el.querySelector('[data-fan-shade]'),
           code: el.dataset.code,
           name: el.dataset.name,
@@ -249,9 +322,67 @@
           opacity: '',
           shadeOpacity: '',
           labelOpacity: '',
+          ghost: null,
         }));
         const n = this.cards.length;
         if (!n) return;
+
+        // Each card's ghost: a copy that can be drawn above the top card while
+        // the card itself is still under it (cardState). Hidden until then, and
+        // nothing a pointer, the keyboard or a screen reader can reach. The
+        // ghost lies exactly over its card, so it must not cast the card's
+        // shadow a second time: it keeps only what is drawn inside the card.
+        // What the card would cast on the top card is the one "cast": an empty
+        // box with that shadow, turned like the ghost, inside a clip the shape
+        // of the top card.
+        const face = this.cards[0].el.querySelector('.u-swatch');
+        const shadows = splitShadows(face ? getComputedStyle(face).boxShadow : '');
+        const ghosts = document.createDocumentFragment();
+        const castEl = document.createElement('li');
+        castEl.className = 'u-fan__card u-fan__cast ' + AWAY;
+        castEl.setAttribute('aria-hidden', 'true');
+        const castBox = document.createElement('span');
+        castBox.className = 'u-fan__cast-box';
+        castBox.style.boxShadow = shadows.drop;
+        castEl.appendChild(castBox);
+        ghosts.appendChild(castEl);
+        this.cast = { el: castEl, box: castBox, on: false, transform: '', opacity: '', turn: '' };
+        this.cards.forEach((card) => {
+          const el = card.el.cloneNode(true);
+          const copy = el.querySelector('.u-swatch');
+          if (copy) copy.style.boxShadow = shadows.inset;
+          ['data-fan-card', 'data-fan-front', 'data-code', 'data-name', 'data-price'].forEach((name) =>
+            el.removeAttribute(name)
+          );
+          el.setAttribute('aria-hidden', 'true');
+          el.setAttribute('inert', '');
+          el.classList.add('u-fan__ghost', AWAY);
+          const link = el.querySelector('a');
+          link.removeAttribute('href');
+          link.tabIndex = -1;
+          card.ghost = {
+            el: el,
+            shade: el.querySelector('[data-fan-shade]'),
+            on: false,
+            transform: '',
+            opacity: '',
+            shadeOpacity: '',
+          };
+          ghosts.appendChild(el);
+        });
+        this.cards[0].el.parentNode.appendChild(ghosts);
+
+        // The ring shows over every card but the top one, so the part of it the
+        // card leaving hides has to come in with the ghost too: a copy of the
+        // ring just above the top card, under the ghost and its shadow.
+        const ring = this.querySelector('.u-fan__ring');
+        this.ring = null;
+        if (ring) {
+          const el = ring.cloneNode(false);
+          el.classList.add(AWAY);
+          ring.parentNode.insertBefore(el, ring.nextSibling);
+          this.ring = { el: el, on: false, transform: '', opacity: '' };
+        }
 
         this.indexOf = new Map(this.cards.map((card, index) => [card.el, index]));
         this.stage = this.querySelector('[data-fan-stage]');
@@ -261,6 +392,9 @@
         this.priceEl = this.querySelector('[data-fan-price]');
         this.addEl = this.querySelector('[data-fan-add]');
         this.liveEl = this.querySelector('[data-fan-live]');
+        this.noteEl = this.querySelector('[data-fan-note]');
+        this.noteCode = '';
+        this.noteTimer = 0;
 
         // index is the colour chosen (what the bar shows and Add adds); position
         // chases target, which is that colour as a whole number the short way round.
@@ -288,6 +422,7 @@
         this.intent = hoverIntent();
         this.hoverTimer = 0;
         this.drag = null;
+        this.press = null; // the card a button or finger went down on
         this.swallowUntil = 0;
 
         this.onScreen = false;
@@ -315,10 +450,12 @@
         on(this.stage, 'pointercancel', this.onPointerCancel);
         on(this.stage, 'click', this.onClick);
         on(this, 'keydown', this.onKeyDown);
-        on(this.querySelector('[data-fan-prev]'), 'click', () => this.step(-1));
-        on(this.querySelector('[data-fan-next]'), 'click', () => this.step(1));
+        // With one colour there are no arrows.
+        this.querySelectorAll('[data-fan-prev]').forEach((button) => on(button, 'click', () => this.step(-1)));
+        this.querySelectorAll('[data-fan-next]').forEach((button) => on(button, 'click', () => this.step(1)));
         on(document, 'visibilitychange', () => this.kick());
-        on(document, 'colour-matcher:added', this.onAdded);
+        on(document, 'colour-matcher:added', () => this.note(''));
+        on(document, 'colour-matcher:refused', this.onRefused);
         on(this.motion, 'change', this.onMotionChange);
 
         this.sight = new IntersectionObserver(
@@ -329,6 +466,9 @@
               this.opened = true;
               this.opening = true;
               this.openClock = -OPEN_DELAY_MS;
+              // Cards are about to fan out under the pointer, wherever it is.
+              this.intent.changed(this.pointer.x, this.pointer.y);
+              window.clearTimeout(this.hoverTimer);
             }
             if (this.onScreen) this.kick();
             else this.pause();
@@ -361,13 +501,15 @@
 
       /* ---------- Choosing a colour ---------- */
 
-      goTo(index) {
+      /* byHover: the change is hover's own, made at `time` (see hoverIntent). */
+      goTo(index, byHover, time) {
         if (index === this.index) return;
         this.target = shortestTarget(this.position, index, this.cards.length);
-        this.choose(index);
+        this.choose(index, byHover, time);
       }
 
       step(by) {
+        if (this.cards.length < 2) return;
         this.target += by;
         this.choose(mod(this.target, this.cards.length));
       }
@@ -387,10 +529,10 @@
         this.showInBar(to);
       }
 
-      choose(index) {
+      choose(index, byHover, time) {
         this.select(index);
         // Hover stays off until the pointer moves away from where it is now.
-        this.intent.changed(this.pointer.x, this.pointer.y);
+        this.intent.changed(this.pointer.x, this.pointer.y, byHover === true, time);
         window.clearTimeout(this.hoverTimer);
         this.resting = false;
         if (this.motion.matches || !this.onScreen) this.arrive();
@@ -406,19 +548,37 @@
         add.dataset.code = card.code;
         add.dataset.name = label;
         add.setAttribute('aria-label', label);
-        // "Added" belonged to the last colour.
-        if (add.dataset.state === 'success') delete add.dataset.state;
-        // colour-matcher-cart.js redraws every Add button, this one for its new code.
+        // colour-matcher-cart.js keeps what a button shows per colour code and
+        // redraws every Add button on this: Adding, Added or a refusal follows
+        // its own colour, and the colour now in front gets its own state.
         document.dispatchEvent(new Event('draw.dt'));
+        // Back on the colour the note is about, the bar itself says it.
+        if (card.code === this.noteCode) this.note('');
       }
 
-      /* An add that finishes after the colour has changed must not leave
-         "Added" on a colour that was not. */
-      onAdded(event) {
-        const code = event.detail && event.detail.code;
-        if (code === this.addEl.dataset.code || this.addEl.dataset.state !== 'success') return;
-        delete this.addEl.dataset.state;
-        document.dispatchEvent(new Event('draw.dt'));
+      /* An add that is refused after its colour has left the front: the bar
+         now belongs to another colour, so say which colour and why on a line
+         under it. (colour-matcher-cart.js reads the refusal out itself.) */
+      onRefused(event) {
+        const detail = event.detail || {};
+        const card = this.cards.find((each) => each.code === detail.code);
+        if (!card || !detail.failure || detail.code === this.addEl.dataset.code) return;
+        const kind = detail.failure.kind;
+        let why = detail.failure.message;
+        if (kind === 'soldout') why = 'sold out';
+        else if (kind === 'maxed') why = 'no more in stock';
+        else if (kind === 'retry') why = 'not added, try again';
+        this.note(card.name + ' ' + card.code + ': ' + why, card.code);
+      }
+
+      /* Show the line under the bar for a while, or clear it with ''. */
+      note(text, code) {
+        if (!this.noteEl) return;
+        window.clearTimeout(this.noteTimer);
+        this.noteCode = text ? code : '';
+        this.noteEl.textContent = text;
+        this.noteEl.hidden = !text;
+        if (text) this.noteTimer = window.setTimeout(() => this.note(''), NOTE_MS);
       }
 
       /* The spring has come to rest (or there is no spring): land exactly. */
@@ -438,10 +598,17 @@
 
       /* ---------- The loop ---------- */
 
+      /* The only place a frame is asked for, and never a second one: there
+         cannot be two loops, whoever calls in (a swatch-fan:change listener
+         that shows another colour does so from inside tick). */
+      schedule() {
+        if (!this.frame) this.frame = requestAnimationFrame(this.tick);
+      }
+
       kick() {
         if (this.frame || !this.onScreen || document.hidden) return;
         this.last = null;
-        this.frame = requestAnimationFrame(this.tick);
+        this.schedule();
       }
 
       pause() {
@@ -458,8 +625,13 @@
 
         if (this.opening) {
           this.openClock += dt;
-          if (openProgress(this.openClock - STAGGER_MS * (this.visible + 1)) === 1) this.opening = false;
-          else moving = true;
+          if (openProgress(this.openClock - STAGGER_MS * (this.visible + 1)) === 1) {
+            this.opening = false;
+            // The cards have just arrived under the pointer; it has not pointed at one.
+            this.intent.changed(this.pointer.x, this.pointer.y);
+          } else {
+            moving = true;
+          }
         }
 
         if (!this.resting && !(this.drag && this.drag.active)) {
@@ -473,7 +645,7 @@
         if (this.easeLean(dt)) moving = true;
 
         this.render();
-        if (moving && this.onScreen && !document.hidden) this.frame = requestAnimationFrame(this.tick);
+        if (moving && this.onScreen && !document.hidden) this.schedule();
       }
 
       easeLean(dt) {
@@ -489,13 +661,19 @@
 
       /* Writes transform and opacity only, and only where they changed. A card
          past the last visible position gets the away class instead (hidden, so
-         it cannot be hovered or clicked) and is not written to until it returns. */
+         it cannot be hovered or clicked) and is not written to until it
+         returns; so does a ghost whenever it is not wanted. */
       render() {
         const n = this.cards.length;
         const visible = this.visible;
         const options = { visible: visible, spread: this.opened && !this.opening ? 1 : 0 };
+        // Depths run from 1 (the top card, lifted) down past the last card on
+        // the right; this keeps every translateZ above 0.
+        const base = (1 + LEFT_OVER_RIGHT) * (visible + 1) + 1;
+        let arriving = null; // the one card whose ghost is showing, if any
         for (let i = 0; i < n; i++) {
           const card = this.cards[i];
+          const ghost = card.ghost;
           const d = wrapOffset(i, this.position, n);
           const distance = Math.abs(d);
           const away = distance >= visible + 1;
@@ -503,19 +681,68 @@
             card.away = away;
             card.el.classList.toggle(AWAY, away);
           }
-          if (away) continue;
+          let state = null;
+          if (!away) {
+            if (this.opening) options.spread = openProgress(this.openClock - STAGGER_MS * distance);
+            state = cardState(d, options);
+            card.rotate = state.rotate;
+            const z = (base + state.depth + (state.top ? 1 : 0)) * DEPTH_PX;
+            const transform = 'rotate(' + state.rotate.toFixed(3) + 'deg) translateZ(' + z.toFixed(2) + 'px)';
+            const opacity = state.opacity.toFixed(3);
+            const shadeOpacity = state.shade.toFixed(3);
+            const labelOpacity = state.labelOpacity.toFixed(3);
+            if (transform !== card.transform) card.el.style.transform = card.transform = transform;
+            if (opacity !== card.opacity) card.el.style.opacity = card.opacity = opacity;
+            if (shadeOpacity !== card.shadeOpacity) card.shade.style.opacity = card.shadeOpacity = shadeOpacity;
+            if (labelOpacity !== card.labelOpacity) card.label.style.opacity = card.labelOpacity = labelOpacity;
+          }
 
-          if (this.opening) options.spread = openProgress(this.openClock - STAGGER_MS * distance);
-          const state = cardState(d, options);
-          const z = (visible + 2 + state.depth) * DEPTH_PX;
-          const transform = 'rotate(' + state.rotate.toFixed(3) + 'deg) translateZ(' + z.toFixed(2) + 'px)';
-          const opacity = state.opacity.toFixed(3);
-          const shadeOpacity = state.shade.toFixed(3);
-          const labelOpacity = state.labelOpacity.toFixed(3);
-          if (transform !== card.transform) card.el.style.transform = card.transform = transform;
-          if (opacity !== card.opacity) card.el.style.opacity = card.opacity = opacity;
-          if (shadeOpacity !== card.shadeOpacity) card.shade.style.opacity = card.shadeOpacity = shadeOpacity;
-          if (labelOpacity !== card.labelOpacity) card.label.style.opacity = card.labelOpacity = labelOpacity;
+          const on = state !== null && state.ghost > 0;
+          if (on !== ghost.on) {
+            ghost.on = on;
+            ghost.el.classList.toggle(AWAY, !on);
+          }
+          if (!on) continue;
+          const lifted =
+            'rotate(' + state.rotate.toFixed(3) + 'deg) translateZ(' + ((base + GHOST_DEPTH) * DEPTH_PX).toFixed(2) + 'px)';
+          const faint = state.ghost.toFixed(3);
+          if (lifted !== ghost.transform) ghost.el.style.transform = ghost.transform = lifted;
+          if (faint !== ghost.opacity) ghost.el.style.opacity = ghost.opacity = faint;
+          if (card.shadeOpacity !== ghost.shadeOpacity) {
+            ghost.shade.style.opacity = ghost.shadeOpacity = card.shadeOpacity;
+          }
+          arriving = { card: card, top: this.cards[mod(i - 1, n)], opacity: faint };
+        }
+
+        // The arriving card's shadow on the top card: clipped to the top card,
+        // so it is turned like that card, with the shadow box turned back to
+        // lie like the arriving one (11 degrees, but for a deck still opening).
+        const cast = this.cast;
+        const casting = arriving !== null;
+        if (casting !== cast.on) {
+          cast.on = casting;
+          cast.el.classList.toggle(AWAY, !casting);
+        }
+        if (casting) {
+          const over = arriving.top.rotate;
+          const clip =
+            'rotate(' + over.toFixed(3) + 'deg) translateZ(' + ((base + CAST_DEPTH) * DEPTH_PX).toFixed(2) + 'px)';
+          const turn = 'rotate(' + (arriving.card.rotate - over).toFixed(3) + 'deg)';
+          if (clip !== cast.transform) cast.el.style.transform = cast.transform = clip;
+          if (arriving.opacity !== cast.opacity) cast.el.style.opacity = cast.opacity = arriving.opacity;
+          if (turn !== cast.turn) cast.box.style.transform = cast.turn = turn;
+        }
+        const ring = this.ring;
+        if (ring) {
+          if (casting !== ring.on) {
+            ring.on = casting;
+            ring.el.classList.toggle(AWAY, !casting);
+          }
+          if (casting) {
+            const raised = 'translateZ(' + ((base + RING_DEPTH) * DEPTH_PX).toFixed(2) + 'px)';
+            if (raised !== ring.transform) ring.el.style.transform = ring.transform = raised;
+            if (arriving.opacity !== ring.opacity) ring.el.style.opacity = ring.opacity = arriving.opacity;
+          }
         }
 
         const lean = this.lean;
@@ -581,7 +808,14 @@
         if (event.pointerType !== 'mouse') return;
         // Once per visit, outside the frame loop: the page may have moved the fan.
         this.measure();
-        this.onPointerMove(event);
+        this.pointer.x = event.clientX;
+        this.pointer.y = event.clientY;
+        // Arriving over the fan is not pointing at a card: the pointer may have
+        // been parked here as the page loaded or scrolled. Hover starts once
+        // it has travelled a little inside.
+        this.intent.changed(this.pointer.x, this.pointer.y);
+        window.clearTimeout(this.hoverTimer);
+        this.leanToward(event);
       }
 
       onPointerMove(event) {
@@ -592,6 +826,13 @@
         this.pointer.x = event.clientX;
         this.pointer.y = event.clientY;
         this.leanToward(event);
+        if (this.opening) {
+          // The deck is fanning out under the pointer: keep hover off from here.
+          this.intent.changed(this.pointer.x, this.pointer.y);
+          return;
+        }
+        // A press is a click on its way, not a rest.
+        if (event.buttons) return;
         this.hover(this.keyAt(event.target), event.timeStamp);
       }
 
@@ -607,7 +848,7 @@
       hover(key, time) {
         window.clearTimeout(this.hoverTimer);
         const hit = this.intent.move(key, this.pointer.x, this.pointer.y, time);
-        if (hit !== null) this.goTo(hit);
+        if (hit !== null) this.goTo(hit, true, time);
         else if (this.intent.waiting()) this.hoverTimer = window.setTimeout(this.checkHover, this.intent.restMs);
       }
 
@@ -619,16 +860,34 @@
       }
 
       onClick(event) {
+        const press = this.press;
+        this.press = null;
         // The click a browser sends as a drag is let go is not a click on a card.
         if (event.timeStamp < this.swallowUntil) {
           this.swallowUntil = 0;
           event.preventDefault();
           return;
         }
-        const key = this.keyAt(event.target);
+        // The card clicked is the one the button went down on: the deck may
+        // have turned since. A click made from the keyboard has no press.
+        const under = this.keyAt(event.target);
+        let key = event.detail > 0 && press ? press.key : under;
+        if (key === this.index) key = null;
         // The chosen card is a link to its colour; any other card comes forward.
-        if (key === null) return;
+        if (key === null) {
+          // Never follow the link of a card that is not the chosen one. Nor the
+          // chosen one's while hover is still bringing it to the pointer: that
+          // click was aimed at a card to bring forward, and it is coming.
+          if (under !== null || this.intent.settling(event.clientX, event.clientY, event.timeStamp)) {
+            event.preventDefault();
+          }
+          return;
+        }
         event.preventDefault();
+        // Hover has just brought a card forward and the pointer has not moved:
+        // the click is for that card, already chosen, not for the one that has
+        // slid under the pointer since.
+        if (this.intent.held(event.clientX, event.clientY)) return;
         this.pointer.x = event.clientX;
         this.pointer.y = event.clientY;
         this.goTo(key);
@@ -638,7 +897,12 @@
 
       onPointerDown(event) {
         this.swallowUntil = 0;
-        if (event.pointerType === 'mouse' || !event.isPrimary) return;
+        this.press = { key: this.keyAt(event.target) };
+        // From here it is a click: a rest that was being timed must not fire
+        // during the press or after it.
+        window.clearTimeout(this.hoverTimer);
+        this.intent.leave();
+        if (event.pointerType === 'mouse' || !event.isPrimary || this.cards.length < 2) return;
         this.drag = {
           id: event.pointerId,
           x: event.clientX,
@@ -704,10 +968,11 @@
       }
 
       /* Let go of a scrub: settle on the colour the throw would reach, carrying
-         its speed into the spring. */
+         as much of its speed into the spring as will not run past (throwTo). */
       release(speed) {
-        this.velocity = speed;
-        this.target = Math.round(this.position + clamp(speed * FLICK_S, -FLICK_MAX, FLICK_MAX));
+        const thrown = throwTo(this.position, speed);
+        this.velocity = thrown.velocity;
+        this.target = thrown.target;
         this.select(mod(this.target, this.cards.length));
         this.resting = false;
         if (this.motion.matches) this.arrive();

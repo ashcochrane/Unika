@@ -384,7 +384,9 @@
   /* The same sums as cardState() in assets/swatch-fan.js, for whole offsets:
      11 degrees a position, 5 more once past the last visible card, where the
      opacity is 0 and the card is scaled to nothing so it cannot be pointed at
-     or painted; nearer cards in front, the left one of a pair above the right. */
+     or painted. Nearer cards are in front, a left card above the right card as
+     far out (depth falls 0.48 a position on the left, 1.52 on the right), and
+     the front card a whole position nearer still. */
   .u-fan__card {
     --fan-turn-max: calc(var(--fan-v) * 11deg + 5deg);
     transform-origin: 50% 14%;
@@ -393,9 +395,35 @@
           clamp(calc(var(--fan-turn-max) * -1), calc(var(--fan-d) * -11deg), var(--fan-turn-max)) * var(--fan-spread, 1)
         )
       )
-      translateZ(calc((var(--fan-v) + 2 - var(--fan-a) - var(--fan-d) * 0.04) * 8px))
+      translateZ(calc(((var(--fan-v) + 1) * 1.52 + 1 + var(--fan-lift, 0) - var(--fan-a) - var(--fan-d) * 0.52) * 8px))
       scale(clamp(0, calc(var(--fan-v) + 1 - var(--fan-a)), 1));
     opacity: clamp(0, calc(var(--fan-v) + 1 - var(--fan-a)), 1);
+  }
+
+  .u-fan__card[data-fan-front] {
+    --fan-lift: 1;
+  }
+
+  /* A card's copy, drawn by the script above the top card while the card is
+     arriving under it, and the shadow it casts on that card: an empty box with
+     the card's shadow, inside a clip the shape of the top card. Never anything
+     to point at. */
+  .u-fan__ghost,
+  .u-fan__cast {
+    pointer-events: none;
+  }
+
+  .u-fan__cast {
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: var(--u-radius-m);
+  }
+
+  .u-fan__cast-box {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    transform-origin: 50% 14%;
   }
 
   /* Until the script has the deck, only the front card can be pointed at. */
@@ -439,22 +467,22 @@
     will-change: opacity;
   }
 
-  .u-fan__card .u-swatch__label {
+  .u-fan__label {
     will-change: opacity;
   }
 
-  .u-fan__card:not([data-fan-front]) .u-swatch__label {
+  .u-fan__card:not([data-fan-front]) .u-fan__label {
     opacity: 0;
   }
 
   .u-fan__top {
     aspect-ratio: 3 / 4;
-    transform: translateZ(calc((var(--fan-v) + 4) * 8px));
+    transform: translateZ(calc(((var(--fan-v) + 1) * 1.52 + 4) * 8px));
     pointer-events: none;
   }
 
-  /* Behind the front card and a card it is handing over to (cardState() in
-     assets/swatch-fan.js), in front of the rest: it shows above the top edge. */
+  /* Behind the top card (depth 0.6 to 1, cardState() in assets/swatch-fan.js),
+     in front of the rest (-0.36 and below): it shows above the top edge. */
   .u-fan__ring {
     position: absolute;
     top: calc(var(--fan-card-w) * -0.299667);
@@ -464,12 +492,13 @@
     height: calc(var(--fan-card-w) * 0.226);
     border: max(2px, calc(var(--fan-card-w) * 0.01)) solid var(--u-rule);
     border-radius: 50%;
-    transform: translateZ(calc((var(--fan-v) + 1.22) * 8px));
+    transform: translateZ(calc(((var(--fan-v) + 1) * 1.52 + 1.3) * 8px));
     pointer-events: none;
   }
 
   .u-fan__controls {
     display: flex;
+    position: relative;
     align-items: center;
     justify-content: center;
     gap: 12px;
@@ -598,6 +627,19 @@
     margin: 6px 0 2px;
   }
 
+  /* Hangs under the bar, in the band's own padding, so showing it moves nothing. */
+  .u-fan__note {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    margin: 10px 0 0;
+    color: var(--u-ground);
+    font-size: 1.4rem;
+    line-height: 1.3;
+    text-align: center;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     /* No opening: the deck is fanned from the start. */
     .u-fan--closed {
@@ -605,7 +647,7 @@
     }
 
     /* A change of colour is immediate; only the name fades across. */
-    .u-fan__card .u-swatch__label {
+    .u-fan__label {
       transition: opacity 120ms linear;
     }
   }
