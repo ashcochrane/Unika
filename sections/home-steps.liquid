@@ -1,7 +1,6 @@
 {% comment %}
   Home "One joint, three steps": a short numbered sequence with a link to the
-  how-to page beside the heading. A step's title becomes a link when the step
-  has one set. The how-to link needs its page to exist; a step without a title
+  how-to page beside the heading. A step's text can hold links. The how-to link needs its page to exist; a step without a title
   does not show, and the section renders nothing without steps.
 {% endcomment %}
 
@@ -16,14 +15,10 @@
       <span class="u-steps__number">{{ number }}</span>
       <div class="u-steps__body">
         <h3 class="u-steps__name">
-          {%- if block.settings.link != blank -%}
-            <a class="u-steps__link" href="{{ block.settings.link }}">{{ block.settings.title | escape }}</a>
-          {%- else -%}
-            {{- block.settings.title | escape -}}
-          {%- endif -%}
+          {{- block.settings.title | escape -}}
         </h3>
         {%- if block.settings.text != blank -%}
-          <p class="u-steps__text">{{ block.settings.text | escape }}</p>
+          <div class="u-steps__text">{{ block.settings.text }}</div>
         {%- endif -%}
       </div>
     </li>
@@ -125,30 +120,29 @@
     letter-spacing: 0;
   }
 
-  /* A 44px target without pushing the title off its line. */
-  .u-steps__link {
-    display: inline-block;
-    margin: -10px 0;
-    padding: 10px 0;
-    color: inherit;
+  .u-steps__text {
+    color: var(--u-muted);
+    line-height: 1.43;
+  }
+
+  .u-steps__text p {
+    margin: 0;
+  }
+
+  .u-steps__text a {
+    color: var(--u-ink);
     text-decoration: underline;
     text-underline-offset: 0.15em;
   }
 
-  .u-steps__link:hover {
+  .u-steps__text a:hover {
     text-decoration-thickness: 2px;
   }
 
-  .u-steps__link:focus-visible {
+  .u-steps__text a:focus-visible {
     outline: 3px solid var(--u-ink);
     outline-offset: 2px;
     box-shadow: none;
-  }
-
-  .u-steps__text {
-    margin: 0;
-    color: var(--u-muted);
-    line-height: 1.43;
   }
 
   @media screen and (max-width: 989px) {
@@ -219,15 +213,9 @@
           "label": "Title"
         },
         {
-          "type": "textarea",
+          "type": "richtext",
           "id": "text",
           "label": "Text"
-        },
-        {
-          "type": "url",
-          "id": "link",
-          "label": "Link",
-          "info": "Optional. Makes the title a link."
         }
       ]
     }
@@ -243,21 +231,21 @@
           "type": "step",
           "settings": {
             "title": "Look up the laminate",
-            "text": "By name, range or code, on this page or in the full colour matcher."
+            "text": "<p>By name, range or code, on this page or in the <a href=\"/pages/colour-matcher\">full colour matcher</a>.</p>"
           }
         },
         {
           "type": "step",
           "settings": {
             "title": "Get both codes",
-            "text": "Each laminate lists its ColorFill for the joint and its TopSeal for the upstand."
+            "text": "<p>Each laminate lists its ColorFill for the joint and its TopSeal for the upstand.</p>"
           }
         },
         {
           "type": "step",
           "settings": {
             "title": "Add them to the cart",
-            "text": "Or type the codes straight into the quick order pad."
+            "text": "<p>Or type the codes straight into the <a href=\"/pages/order-pad\">quick order pad</a>.</p>"
           }
         }
       ]

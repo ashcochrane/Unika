@@ -90,6 +90,8 @@ Results (not in the mock-up): typing two or more characters shows up to five row
 
 Right column: the swatch fan, with the selected-colour bar under it.
 
+Proportions follow the owner's image (`home.png`): two equal columns 56 px apart, heading 56 px on two lines, search field about 67 px tall, a front card 219 px wide with four cards showing each side. Where a size in this section differs, the image wins.
+
 ### The swatch fan
 
 What it is: the ColorFill colours that are in stock, as `lg` swatch cards hung on one ring through their holes, fanned out like a laminate sample deck. One card is in front, upright, with its name and code on it. Up to five cards show on each side behind it, each rotated a further step about the ring. The remaining cards are tucked behind and invisible. A light metal ring sits at the top of the front card, through the hole. Because every card pivots on its hole, one Slate circle drawn at the pivot above all cards is the hole for the whole deck.
@@ -121,7 +123,7 @@ Keyboard and assistive tech: the fan is one group labelled "ColorFill colours in
 
 No JavaScript: the server renders the front card, the side cards at their resting angles with CSS only, and the selected-colour bar as a link to the range. No arrows.
 
-Initial front colour: a section setting holds a preferred colour code (default `CF081`); if it is not in stock the first in-stock colour is used. Order of the deck: light to dark by luminance, so neighbouring cards differ gently and the fan sweeps through the range.
+Initial front colour: a section setting holds a preferred colour code (default `CF081`); if it is not in stock the first in-stock colour is used. Order of the deck: mixed, as in the owner's image, so neighbouring cards contrast. It is dealt from the colours in order of lightness, two fifths of the range apart, and is the same on every render.
 
 Code shape: `assets/swatch-fan.js` exports pure functions for unit tests (`wrapOffset`, `cardState(d)` returning rotation, depth, shade, opacity and label opacity, `shortestTarget`, `springStep`, `hoverIntent`) and one custom element that owns the loop. No library.
 

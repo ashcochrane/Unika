@@ -109,23 +109,21 @@
           "type": "step",
           "settings": {
             "title": "Look up the laminate",
-            "text": "By name, range or code, on this page or in the full colour matcher.",
-            "link": "shopify://pages/colour-matcher"
+            "text": "<p>By name, range or code, on this page or in the <a href=\"shopify://pages/colour-matcher\">full colour matcher</a>.</p>"
           }
         },
         "codes": {
           "type": "step",
           "settings": {
             "title": "Get both codes",
-            "text": "Each laminate lists its ColorFill for the joint and its TopSeal for the upstand."
+            "text": "<p>Each laminate lists its ColorFill for the joint and its TopSeal for the upstand.</p>"
           }
         },
         "cart": {
           "type": "step",
           "settings": {
             "title": "Add them to the cart",
-            "text": "Or type the codes straight into the quick order pad.",
-            "link": "shopify://pages/order-pad"
+            "text": "<p>Or type the codes straight into the <a href=\"shopify://pages/order-pad\">quick order pad</a>.</p>"
           }
         }
       },

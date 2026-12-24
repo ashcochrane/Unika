@@ -53,7 +53,7 @@
 {%- comment -%}
   The fan's cards, built before the hero opens: whether the fan shows depends on
   the loop. Each record starts with a key that sorts light to dark, and the
-  ring is laid out from that order below. The variant map, the hex map and this
+  ring is dealt from that order below. The variant map, the hex map and this
   paginate are siblings, never nested.
 {%- endcomment -%}
 {%- assign fan_cards = '' | split: '' -%}
@@ -127,23 +127,39 @@
     {% # theme-check-enable PaginationSize %}
   {%- endcapture -%}
   {%- liquid
-    # Round the ring the colours run up the odd ranks of lightness and back
-    # down the even ones (1, 3, 5 ... 6, 4, 2), so no two neighbours are more
-    # than two ranks apart, the darkest never meets the lightest, and the fan
-    # shades outward evenly on both sides of whichever card is in front. Equal
-    # keys fall in code order, so the ring is the same on every render.
+    # The ring is a mixed deck, so neighbours contrast: from the colours in order
+    # of lightness it takes every 2nd in 5 round and round (0, 8, 16, 2 ... of
+    # 21), which puts each card about two fifths of the range from the next. The
+    # step is the first from there up that shares no factor with the number of
+    # colours, so every colour is dealt once. Equal keys fall in code order, so
+    # the ring is the same on every render. tests/js/fan-ring.test.mjs has the
+    # same sum.
     assign fan_ranked = fan_records | strip | split: '|#|' | sort
-    assign fan_up = ''
-    assign fan_down = ''
-    for record in fan_ranked
-      assign odd_rank = forloop.index | modulo: 2
-      if odd_rank == 1
-        assign fan_up = fan_up | append: record | append: '|#|'
-      else
-        assign fan_down = record | append: '|#|' | append: fan_down
+    assign fan_size = fan_ranked.size
+    assign first_step = fan_size | times: 2 | divided_by: 5 | at_least: 1
+    assign fan_step = 1
+    for step in (first_step..fan_size)
+      assign larger = fan_size
+      assign smaller = step
+      for turn in (1..20)
+        if smaller == 0
+          break
+        endif
+        assign remainder = larger | modulo: smaller
+        assign larger = smaller
+        assign smaller = remainder
+      endfor
+      if larger == 1
+        assign fan_step = step
+        break
       endif
     endfor
-    assign fan_cards = fan_up | append: fan_down | split: '|#|'
+    assign fan_ring = ''
+    for record in fan_ranked
+      assign rank = forloop.index0 | times: fan_step | modulo: fan_size
+      assign fan_ring = fan_ring | append: fan_ranked[rank] | append: '|#|'
+    endfor
+    assign fan_cards = fan_ring | split: '|#|'
   -%}
 {%- endif -%}
 {%- liquid
@@ -340,13 +356,15 @@
     color: var(--u-ground);
   }
 
-  /* Search on the left 5/12; the fan sits against the right edge of the rest. */
+  /* Search and fan side by side in equal halves. The proportions here and below
+     are those of the design image (docs/superpowers/specs, home.png). */
   .u-wrap.u-hero {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
     align-items: start;
-    padding-top: 56px;
-    padding-bottom: 64px;
+    padding-top: 60px;
+    padding-bottom: 80px;
   }
 
   .u-wrap.u-hero--solo {
@@ -355,28 +373,28 @@
 
   .u-hero__search {
     min-width: 0;
-    padding-top: 12px;
+    padding-top: 20px;
   }
 
   .u-hero__fan {
-    justify-self: end;
     min-width: 0;
-    max-width: 100%;
   }
 
   .u-hero__title {
     margin: 0;
     color: var(--u-ground);
     font-weight: 800;
-    font-size: 4.4rem;
-    line-height: 1.1;
+    font-size: min(4.5vw, 5.6rem);
+    line-height: 1.125;
+    letter-spacing: -0.03em;
   }
 
   .u-hero__lede {
     max-width: 25em;
-    margin: 14px 0 24px;
+    margin: 18px 0 31px;
     color: rgb(255 255 255 / 0.85);
-    font-size: 1.8rem;
+    font-size: 2.1rem;
+    line-height: 31px;
   }
 
   /* ---------- Search ---------- */
@@ -389,8 +407,8 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    min-height: 56px;
-    padding: 6px;
+    min-height: 67px;
+    padding: 7px;
     border-radius: var(--u-radius-m);
     background: var(--u-ground);
     color: var(--u-ink);
@@ -398,20 +416,20 @@
 
   .u-find__icon {
     flex: none;
-    margin-left: 12px;
+    margin-left: 14px;
   }
 
   .u-find__input {
     flex: 1 1 auto;
     box-sizing: border-box;
     min-width: 0;
-    height: 44px;
+    height: 52px;
     padding: 0 12px;
     border: 0;
     background: transparent;
     color: var(--u-ink);
     font: inherit;
-    font-size: 1.7rem;
+    font-size: 1.9rem;
     text-overflow: ellipsis;
   }
 
@@ -433,9 +451,9 @@
 
   .u-find__submit.u-button {
     flex: none;
-    min-height: 44px;
-    padding: 0 18px;
-    font-size: 1.6rem;
+    min-height: 52px;
+    padding: 0 23px;
+    font-size: 1.7rem;
   }
 
   /* ---------- Results ---------- */
@@ -558,10 +576,10 @@
   .u-find__try {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 17px;
     color: rgb(255 255 255 / 0.8);
-    font-size: 1.4rem;
+    font-size: 1.5rem;
     line-height: 44px;
   }
 
@@ -575,7 +593,7 @@
     list-style: none;
   }
 
-  /* The link is the 44px target; the pill drawn inside it is 36px. */
+  /* The link is the 44px target, also where the pill drawn inside it is less. */
   .u-find__try-link {
     display: flex;
     align-items: center;
@@ -589,10 +607,10 @@
   .u-find__pill {
     box-sizing: border-box;
     min-width: 44px;
-    padding: 0 14px;
+    padding: 0 16px;
     border: 1px solid rgb(255 255 255 / 0.4);
-    border-radius: 18px;
-    line-height: 34px;
+    border-radius: 21px;
+    line-height: 40px;
     text-align: center;
   }
 
@@ -616,8 +634,8 @@
   .u-find__stat {
     display: flex;
     align-items: center;
-    gap: 14px;
-    margin-top: 32px;
+    gap: 18px;
+    margin-top: 43px;
     padding-top: 24px;
     border-top: 1px solid rgb(255 255 255 / 0.1);
   }
@@ -625,13 +643,14 @@
   .u-find__count {
     font-family: var(--font-heading-family);
     font-weight: 800;
-    font-size: 2.8rem;
+    font-size: 3.4rem;
     line-height: 1;
+    letter-spacing: -0.03em;
   }
 
   .u-find__about {
     margin: 0;
-    font-size: 1.4rem;
+    font-size: 1.6rem;
     line-height: 1.4;
   }
 
@@ -655,9 +674,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 0 24px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-    font-size: 1.5rem;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 1.65rem;
   }
 
   .u-stock-strip__line {
@@ -689,14 +708,14 @@
      transforms below with its own once it has loaded. */
 
   .u-fan {
-    --fan-card-w: 250px;
-    --fan-visible: 5;
-    --fan-half: 1.24;
-    --fan-rise: 0.53;
+    --fan-card-w: min(17.7vw, 219px);
+    --fan-visible: 4;
+    --fan-half: 1.17;
+    --fan-rise: 0.5;
     --fan-v: min(var(--fan-visible), var(--fan-cap, 5));
     --swatch-w: var(--fan-card-w);
     display: block;
-    width: max(calc(var(--fan-card-w) * var(--fan-half) * 2), 520px);
+    width: max(calc(var(--fan-card-w) * var(--fan-half) * 2), 560px);
     max-width: 100%;
     margin: 0 auto;
   }
@@ -824,7 +843,10 @@
     will-change: opacity;
   }
 
-  .u-fan__label {
+  /* Printed where the design has it, a fifth of the way up. Two classes:
+     assets/unika.css has the label of every other card. */
+  .u-fan .u-fan__label {
+    bottom: 20%;
     will-change: opacity;
   }
 
@@ -860,15 +882,15 @@
     justify-content: center;
     gap: 12px;
     max-width: 560px;
-    margin: 16px auto 0;
+    margin: 12px auto 0;
   }
 
   .u-fan__arrow {
     display: none;
     flex: none;
     place-items: center;
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     padding: 0;
     border: 1px solid rgb(255 255 255 / 0.4);
     border-radius: 50%;
@@ -900,8 +922,8 @@
     column-gap: 16px;
     box-sizing: border-box;
     min-width: 0;
-    min-height: 68px;
-    padding: 10px 12px 10px 20px;
+    min-height: 76px;
+    padding: 12px 14px 12px 20px;
     border-radius: var(--u-radius-m);
     background: var(--u-ground);
     box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.6);
@@ -917,13 +939,13 @@
   .u-fan__name {
     display: block;
     font-weight: 700;
-    font-size: 1.6rem;
+    font-size: 1.7rem;
   }
 
   .u-fan__meta {
     display: block;
     color: var(--u-muted-2);
-    font-size: 1.4rem;
+    font-size: 1.5rem;
   }
 
   .u-fan__stock {
@@ -939,14 +961,16 @@
 
   .u-fan__price {
     font-weight: 700;
-    font-size: 1.6rem;
+    font-size: 1.7rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
   html body .u-fan__add {
     display: none;
-    min-width: 72px;
+    min-width: 84px;
+    min-height: 48px;
+    font-size: 1.7rem;
   }
 
   html body .u-fan--js .u-fan__add {
@@ -1010,15 +1034,13 @@
   }
 
   @media screen and (max-width: 1239px) {
-    .u-fan {
-      --fan-card-w: 200px;
-      --fan-visible: 4;
-      --fan-half: 1.17;
-      --fan-rise: 0.5;
+    .u-wrap.u-hero {
+      column-gap: 40px;
     }
 
-    .u-hero__title {
-      font-size: 4rem;
+    .u-hero__lede {
+      font-size: 1.9rem;
+      line-height: 28px;
     }
 
     .u-find__brands {
@@ -1030,18 +1052,20 @@
     .u-wrap.u-hero {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 40px;
+      padding-top: 56px;
+      padding-bottom: 64px;
     }
 
     .u-hero__search {
       padding-top: 0;
     }
 
-    .u-find__brands {
-      min-height: 1.4em;
+    .u-hero__title {
+      font-size: 4.8rem;
     }
 
-    .u-hero__fan {
-      justify-self: center;
+    .u-find__brands {
+      min-height: 1.4em;
     }
 
     .u-fan {
@@ -1060,37 +1084,71 @@
     }
 
     .u-hero__title {
-      font-size: 3.4rem;
+      font-size: 3.6rem;
     }
 
     .u-hero__lede {
+      margin: 14px 0 24px;
       font-size: 1.7rem;
+      line-height: 25px;
+    }
+
+    .u-find__field {
+      min-height: 56px;
+      padding: 6px;
+    }
+
+    .u-find__icon {
+      margin-left: 12px;
+    }
+
+    .u-find__input {
+      height: 44px;
+      font-size: 1.7rem;
+    }
+
+    .u-find__submit.u-button {
+      min-height: 44px;
+      padding: 0 18px;
+      font-size: 1.6rem;
+    }
+
+    .u-find__try {
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 1.4rem;
+    }
+
+    .u-find__stat {
+      gap: 14px;
+      margin-top: 32px;
+    }
+
+    .u-find__count {
+      font-size: 2.8rem;
+    }
+
+    .u-find__about {
+      font-size: 1.4rem;
     }
 
     .u-wrap.u-stock-strip__row {
       padding-top: 12px;
+      font-size: 1.5rem;
     }
 
     .u-find__pill {
       padding: 0 12px;
+      line-height: 34px;
     }
   }
 
   /* The price moves under the name so the bar fits between the arrows. */
-  @media screen and (max-width: 599px) {
-    .u-fan__controls {
-      gap: 8px;
-    }
-
-    .u-fan__arrow {
-      width: 44px;
-      height: 44px;
-    }
-
+  /* The bar is narrow on a phone and in half of a small desktop: the price
+     goes under the name. */
+  @media screen and (max-width: 599px), screen and (min-width: 990px) and (max-width: 1139px) {
     .u-fan__bar {
       grid-template-columns: minmax(0, 1fr) auto;
-      column-gap: 10px;
-      padding: 10px 10px 10px 14px;
     }
 
     .u-fan__price {
@@ -1103,9 +1161,37 @@
       grid-column: 2;
       grid-row: 1 / span 2;
     }
+  }
+
+  @media screen and (max-width: 599px) {
+    .u-fan__controls {
+      gap: 8px;
+    }
+
+    .u-fan__arrow {
+      width: 44px;
+      height: 44px;
+    }
+
+    .u-fan__bar {
+      column-gap: 10px;
+      min-height: 68px;
+      padding: 10px 10px 10px 14px;
+    }
+
+    .u-fan__name,
+    .u-fan__price {
+      font-size: 1.6rem;
+    }
 
     .u-fan__meta {
       font-size: 1.3rem;
+    }
+
+    html body .u-fan__add {
+      min-width: 72px;
+      min-height: 44px;
+      font-size: 1.5rem;
     }
   }
 
