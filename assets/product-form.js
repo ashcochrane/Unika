@@ -66,6 +66,8 @@ if (!customElements.get('product-form')) {
               window.location = window.routes.cart_url;
               return;
             }
+            // The latest count read wins, so one begun before this add cannot undo it.
+            refreshCartCount(); // assets/global.js
 
             if (!this.error)
               publish(PUB_SUB_EVENTS.cartUpdate, {

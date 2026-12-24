@@ -24,7 +24,8 @@
      outer, available}, or null when it has nothing for this buyer. When that is
      not the format's usual pack it also has note ("outer of 9 only") and adds,
      the pack for the button's name. wantOuter is true for a buyer of outers
-     only, who must never be given a Single. */
+     only, who must never be given a Single. standIn, where there is one, is the
+     entry to show once this one is refused as sold out. */
   function variantFor(colour, format, wantOuter) {
     var variant = colour.variants[format];
     if (!variant || (wantOuter && !variant.outer)) return null;
@@ -49,6 +50,19 @@
       .filter(function (variant) {
         return variant.id === id;
       });
+  }
+
+  /* A variant the cart refused as sold out: each entry that adds it gives way to
+     its standIn, the entry a fresh page would have there (Liquid sends it), or
+     with none is no longer available. A refused variant stands in nowhere. */
+  function sellOut(colour, id) {
+    Object.keys(colour.variants).forEach(function (key) {
+      var variant = colour.variants[key];
+      if (variant.standIn && variant.standIn.id === id) delete variant.standIn;
+      if (variant.id !== id) return;
+      if (variant.standIn) colour.variants[key] = variant.standIn;
+      else variant.available = false;
+    });
   }
 
   /* The cart's other packs of a colour in the same format, by the store's own
@@ -166,11 +180,17 @@
     return before !== null && after > before;
   }
 
+  /* Whether the cart said it took an add. Its answer is JSON; a 200 that is not
+     (a network's login page, a bot check) comes from something else. */
+  function addAnswered(result) {
+    return Boolean(result.ok && result.body);
+  }
+
   /* Whether an add went through. A reply can be lost (no answer, a server error)
      after the cart took the item; the count going up shows that it did. A 422
      is the cart's own refusal and stands. */
   function wasAdded(result, before, after) {
-    return result.ok || (result.status !== 422 && rose(before, after));
+    return addAnswered(result) || (result.status !== 422 && rose(before, after));
   }
 
   /* Whether an add given up as unanswered has landed since. failure.before is
@@ -214,9 +234,11 @@
     leadVariant: leadVariant,
     canAdd: canAdd,
     entriesFor: entriesFor,
+    sellOut: sellOut,
     shippingLine: shippingLine,
     storedFormat: storedFormat,
     inCartText: inCartText,
+    addAnswered: addAnswered,
     wasAdded: wasAdded,
     addedLate: addedLate,
     stillMaxed: stillMaxed,
@@ -635,7 +657,7 @@
                 this.readCart()
                   .catch((error) => {
                     console.error('[colour-range] cart could not be read', error);
-                    if (!result.ok) return;
+                    if (!addAnswered(result)) return;
                     this.quantities[variant.id] = (before || 0) + 1;
                     this.refreshHeader();
                   })
@@ -673,8 +695,8 @@
       refused(result, before, colour, variant, who, finish) {
         var failure = window.UnikaColour.addFailure(result.status, result.body);
         console.error('[colour-range] add to cart refused', result.status, failure.message);
+        if (failure.kind === 'soldout') sellOut(colour, variant.id);
         entriesFor(colour, variant.id).forEach((entry) => {
-          if (failure.kind === 'soldout') entry.available = false;
           if (failure.kind !== 'maxed') return;
           entry.maxed = true;
           entry.maxedAt = this.quantities[variant.id] || 0;

@@ -1,0 +1,74 @@
+{%- comment -%}
+  One variant as the JSON a colour range cell carries for a format (data-variants
+  in sections/colour-range.liquid, read by assets/colour-range.js):
+  {id, packs, code, price, pack, outer, available}, and with a state of "other"
+  note and adds. packs name all the variants of this variant's own format.
+
+  Accepts:
+  - product: {Product}
+  - variant: {Variant} the one the cell's plus adds
+  - pack: {String} what its price is for: "each", "per outer of 9"
+  - state: {Array} the fields of snippets/buyer-colour-state.liquid that chose it
+  - format_keys: {Array} the range's formats
+  - format_ids: {String} each variant of the range by format, as ",tube:123,"
+  - stand_in: {String} the same JSON for the variant to show once this one is
+    refused as sold out (optional)
+{%- endcomment -%}
+{%- liquid
+  assign variant_format = 'one'
+  for name in format_keys
+    assign format_id = ',' | append: name | append: ':' | append: variant.id | append: ','
+    if format_ids contains format_id
+      assign variant_format = name
+    endif
+  endfor
+
+  assign packs_json = ''
+  assign is_outer = true
+  for candidate in product.variants
+    assign format_id = ',' | append: variant_format | append: ':' | append: candidate.id | append: ','
+    unless format_ids contains format_id
+      continue
+    endunless
+    capture pack_name
+      render 'pack-name', product: product, variant: candidate
+    endcapture
+    if candidate.id == variant.id and pack_name == 'single'
+      assign is_outer = false
+    endif
+    capture entry
+      echo ',{"id":'
+      echo candidate.id
+      echo ',"title":'
+      echo pack_name | json
+      echo '}'
+    endcapture
+    assign packs_json = packs_json | append: entry
+  endfor
+
+  echo '{"id":'
+  echo variant.id
+  echo ',"packs":['
+  echo packs_json | remove_first: ','
+  echo '],"code":'
+  echo variant.sku | split: '-' | slice: 1 | first | strip | upcase | json
+  echo ',"price":'
+  echo variant.price | money_with_currency | strip_html | json
+  echo ',"pack":'
+  echo pack | json
+  echo ',"outer":'
+  echo is_outer
+  echo ',"available":'
+  echo variant.available
+  if state[0] == 'other'
+    echo ',"note":'
+    echo state[4] | json
+    echo ',"adds":'
+    echo state[3] | json
+  endif
+  if stand_in != blank
+    echo ',"standIn":'
+    echo stand_in
+  endif
+  echo '}'
+-%}

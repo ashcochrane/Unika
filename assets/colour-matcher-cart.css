@@ -370,7 +370,7 @@ html body div.dt-container .dt-length select.u-input {
     white-space: nowrap;
   }
 
-  #colour-matcher-table :is(.u-matcher-colorfill, .u-matcher-topseal):empty::before {
+  #colour-matcher-table td:is(.u-matcher-colorfill, .u-matcher-topseal)[data-label]:empty::before {
     content: attr(data-label) ' none';
   }
 

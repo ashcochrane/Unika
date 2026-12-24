@@ -22,8 +22,14 @@
   assign rendered = 0
 -%}
 
+{%- comment -%}
+  With no paginate around it, Shopify gives this loop the first 50 laminates
+  whatever the limit says (36 swatches). A paginate here would add more.
+{%- endcomment -%}
+{%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+{%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
 {%- capture band_chips -%}
-  {%- for laminate in shop.metaobjects.laminates.values limit: 250 -%}
+  {%- for laminate in shop.metaobjects.laminates.values limit: laminate_page_size -%}
     {%- if rendered >= max -%}{%- break -%}{%- endif -%}
     {%- assign match = laminate.reference.value -%}
     {%- assign hex = match.colorfill_hex | strip -%}

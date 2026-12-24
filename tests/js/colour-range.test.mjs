@@ -14,9 +14,11 @@ const {
   leadVariant,
   canAdd,
   entriesFor,
+  sellOut,
   shippingLine,
   storedFormat,
   inCartText,
+  addAnswered,
   wasAdded,
   addedLate,
   stillMaxed,
@@ -246,6 +248,39 @@ test('a variant offered under both formats is refused under both', () => {
   assert.equal(entriesFor(colour, 11).length, 0);
 });
 
+test('a sold-out refusal shows what a fresh page would: the pack left, at its own price', () => {
+  // Left as sent by Liquid: every format's entry carries what stands in for it.
+  const colour = { ...lightStone, variants: { tube: { ...tube, standIn: outerLeft }, kit: { ...kit } } };
+  sellOut(colour, 11);
+  assert.deepEqual(plain(colour.variants.tube), outerLeft);
+  assert.equal(view(colour, 'tube').kind, 'add');
+  assert.equal(view(colour, 'tube').note, 'outer of 9 only');
+  assert.equal(view(colour, 'tube').name, 'Add ColorFill Light Stone, CF436, outer of 9');
+  assert.equal(canAdd(colour), true);
+  assert.equal(colour.variants.kit.available, true);
+  // The stand-in going too leaves the note as it was before there was one.
+  sellOut(colour, 13);
+  assert.equal(view(colour, 'tube').label, 'Boxed kit only');
+});
+
+test('a sold-out refusal with nothing to stand in says sold out', () => {
+  const colour = { ...lightStone, variants: { tube: { ...tube } } };
+  sellOut(colour, 11);
+  assert.equal(view(colour, 'tube').label, 'Sold out');
+  assert.equal(canAdd(colour), false);
+});
+
+test('a variant already refused never stands in for another', () => {
+  const colour = {
+    ...lightStone,
+    variants: { tube: { ...tube, standIn: { ...kitInstead } }, kit: { ...kit } },
+  };
+  sellOut(colour, 12);
+  sellOut(colour, 11);
+  assert.equal(view(colour, 'tube').label, 'Sold out');
+  assert.equal(canAdd(colour), false);
+});
+
 test('a colour without the chosen format names the format it does come in', () => {
   assert.equal(view({ ...lightStone, variants: { tube } }, 'kit').label, 'Tube only');
   assert.equal(view({ ...lightStone, variants: { kit } }, 'tube').label, 'Boxed kit only');
@@ -303,7 +338,7 @@ test('a range of one format ignores a remembered one it does not have', () => {
 });
 
 test('a lost reply counts as an add when the cart went up', () => {
-  assert.equal(wasAdded({ ok: true, status: 200 }, 0, 0), true);
+  assert.equal(wasAdded({ ok: true, status: 200, body: { items: [] } }, 0, 0), true);
   assert.equal(wasAdded({ ok: false, status: 0 }, 1, 2), true);
   assert.equal(wasAdded({ ok: false, status: 502 }, 0, 1), true);
   assert.equal(wasAdded({ ok: false, status: 0 }, 1, 1), false);
@@ -314,7 +349,18 @@ test('a lost reply counts as an add when the cart went up', () => {
 test('a lost reply is never an add when the cart was not known before it', () => {
   // The first cart read failed: the 3 may have been there all along.
   assert.equal(wasAdded({ ok: false, status: 0 }, null, 3), false);
-  assert.equal(wasAdded({ ok: true, status: 200 }, null, 3), true);
+  assert.equal(wasAdded({ ok: true, status: 200, body: { items: [] } }, null, 3), true);
+});
+
+test('a 200 that is not JSON, such as a login page, is no answer: the cart decides', () => {
+  const page = { ok: true, status: 200, body: null };
+  assert.equal(addAnswered(page), false);
+  assert.equal(addAnswered({ ok: true, status: 200, body: { items: [] } }), true);
+  assert.equal(addAnswered({ ok: false, status: 422, body: { description: 'x' } }), false);
+  assert.equal(wasAdded(page, 1, 1), false);
+  assert.equal(wasAdded(page, 1, 2), true);
+  assert.equal(wasAdded(page, null, 3), false);
+  assert.equal(addFailure(page.status, page.body).kind, 'retry');
 });
 
 test('an add that lands after its reply was lost clears the message', () => {

@@ -15,7 +15,9 @@
   format. Then the entry also has note, shown beside the code ("outer of 9
   only"), and adds, which names the pack on the button; its own price shows.
   packs name all the variants of that variant's format, for the line that says
-  which other packs the cart holds.
+  which other packs the cart holds. standIn, where the colour has more to offer,
+  is the entry a page loaded after that variant sold out would have, for when the
+  cart refuses it (snippets/range-variant.liquid writes both).
 
   Without scripts every colour is listed with its price, each plus posts the
   first format's variant to /cart/add, and the filter bar does not show.
@@ -236,67 +238,41 @@
           endif
         endif
 
-        assign pick_format = 'one'
-        for name in format_keys
-          assign format_id = ',' | append: name | append: ':' | append: pick.id | append: ','
-          if format_ids contains format_id
-            assign pick_format = name
-          endif
-        endfor
-        assign packs_json = ''
-        for variant in colour.variants
-          assign format_id = ',' | append: pick_format | append: ':' | append: variant.id | append: ','
-          unless format_ids contains format_id
-            continue
-          endunless
-          capture pack_name
-            render 'pack-name', product: colour, variant: variant
-          endcapture
-          if variant.id == pick.id
-            assign pick_title = pack_name
-          endif
-          capture entry
-            echo ',{"id":'
-            echo variant.id
-            echo ',"title":'
-            echo pack_name | json
-            echo '}'
-          endcapture
-          assign packs_json = packs_json | append: entry
-        endfor
-
+        capture pick_title
+          render 'pack-name', product: colour, variant: pick
+        endcapture
         assign pack = 'per ' | append: pick_title
-        assign is_outer = true
         if pick_title == 'single'
           assign pack = 'each'
-          assign is_outer = false
         endif
-        assign stand_in = ''
         if colour_state[0] == 'other'
           assign pack = 'per ' | append: colour_state[3]
-          assign note_json = colour_state[4] | json
-          assign adds_json = colour_state[3] | json
-          assign stand_in = ',"note":' | append: note_json | append: ',"adds":' | append: adds_json
+        endif
+
+        # What this cell would show with that variant gone, for a page left open.
+        assign stand_in = ''
+        if pick.available
+          capture next_state
+            render 'buyer-colour-state', product: colour, format: asked_format, without: pick.id
+          endcapture
+          assign next_state = next_state | strip | split: '|'
+          if next_state[0] == 'other'
+            assign next_id = next_state[1] | plus: 0
+            assign next_pack = 'per ' | append: next_state[3]
+            for variant in colour.variants
+              if variant.id == next_id
+                capture stand_in
+                  render 'range-variant', product: colour, variant: variant, pack: next_pack, state: next_state, format_keys: format_keys, format_ids: format_ids
+                endcapture
+              endif
+            endfor
+          endif
         endif
 
         capture entry
           echo key | json
-          echo ':{"id":'
-          echo pick.id
-          echo ',"packs":['
-          echo packs_json | remove_first: ','
-          echo '],"code":'
-          echo pick_code | json
-          echo ',"price":'
-          echo pick.price | money_with_currency | strip_html | json
-          echo ',"pack":'
-          echo pack | json
-          echo ',"outer":'
-          echo is_outer
-          echo ',"available":'
-          echo pick.available
-          echo stand_in
-          echo '}'
+          echo ':'
+          render 'range-variant', product: colour, variant: pick, pack: pack, state: colour_state, format_keys: format_keys, format_ids: format_ids, stand_in: stand_in
         endcapture
         if variants_json != blank
           assign variants_json = variants_json | append: ','

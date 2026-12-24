@@ -26,6 +26,8 @@
     in general: its tube, or its kit when it has no tube (optional)
   - code: {String} only variants with this SKU code or its twin in the other
     format (CF436 and CB436), for a product that sells several colours (optional)
+  - without: {Number} a variant id to take as sold out, for what is left of the
+    colour once that one goes (optional)
 
   Usage:
   {%- capture colour_state -%}{%- render 'buyer-colour-state', product: product -%}{%- endcapture -%}
@@ -86,7 +88,7 @@
           endif
         endif
       endif
-      if spare == null and variant.available
+      if spare == null and variant.available and variant.id != without
         assign spare = variant
       endif
     endfor
@@ -106,7 +108,7 @@
     endif
     if add == null and spare != null
       assign add = spare
-      if pick.available
+      if pick.available and pick.id != without
         assign add = pick
       endif
       assign add_format = format_key

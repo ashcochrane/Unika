@@ -1,16 +1,26 @@
 {% comment %}
   Tells whoever edits the theme that there are more laminates than the pages
-  read (snippets/laminate-page-size.liquid): a bar on the page and a console
-  warning. Only in the theme editor, never for a buyer. Rendered once, by
-  layout/theme.liquid.
+  read: a bar on the page and a console warning. It reads them as the pages do
+  (snippets/laminate-page-size.liquid) and counts what comes back, so it also
+  speaks up if Shopify gives fewer than were asked for. Only in the theme
+  editor, never for a buyer. Rendered once, by layout/theme.liquid, outside any
+  paginate.
 {% endcomment %}
 {%- if request.design_mode -%}
   {%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
   {%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
   {%- assign laminate_total = shop.metaobjects.laminates.values_count -%}
-  {%- if laminate_total > laminate_page_size -%}
+  {%- assign laminates_read = 0 -%}
+  {% # theme-check-disable PaginationSize %}
+  {%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
+    {%- for laminate in shop.metaobjects.laminates.values -%}
+      {%- assign laminates_read = laminates_read | plus: 1 -%}
+    {%- endfor -%}
+  {%- endpaginate -%}
+  {% # theme-check-enable PaginationSize %}
+  {%- if laminate_total > laminates_read -%}
     {%- capture laminate_notice -%}
-      Only {{ laminate_page_size }} of {{ laminate_total }} laminates are shown on the site. The rest cannot be found in the colour matcher or the home search. Ask your developer to raise the limit in snippets/laminate-page-size.liquid. This note shows only in the theme editor.
+      Only {{ laminates_read }} of {{ laminate_total }} laminates are shown on the site. The rest cannot be found in the colour matcher or the home search. Ask your developer to look at the limit in snippets/laminate-page-size.liquid. This note shows only in the theme editor.
     {%- endcapture -%}
     <p class="u-editor-notice" role="alert">{{ laminate_notice | strip | escape }}</p>
     <script>
