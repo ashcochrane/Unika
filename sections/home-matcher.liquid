@@ -76,13 +76,14 @@
             continue
           endif
 
-          # The variant Add adds for this code, read from the map so the choice
-          # is made in one place.
+          # The variant Add adds for this code and whether it is in stock, both
+          # read from the map so they are decided in one place.
           assign add_variant = null
           assign map_key = code | json | append: ':{"id":'
           assign map_tail = variant_map | split: map_key
-          if map_tail.size > 1
-            assign add_id = map_tail[1] | split: ',' | first | plus: 0
+          assign map_entry = map_tail[1] | split: '}' | first
+          if map_entry contains '"available":true'
+            assign add_id = map_entry | split: ',' | first | plus: 0
             for variant in product.variants
               if variant.id == add_id
                 assign add_variant = variant
@@ -90,7 +91,7 @@
               endif
             endfor
           endif
-          if add_variant == null or add_variant.available == false
+          if add_variant == null
             continue
           endif
 
