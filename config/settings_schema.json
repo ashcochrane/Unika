@@ -1489,7 +1489,7 @@
         "type": "text",
         "id": "u_phone",
         "label": "Phone number",
-        "info": "In international form, for example: +64 9 123 4567, so it dials from anywhere. Shown in the trust strip and the footer."
+        "info": "In international form, for example: +64 9 123 4567, so it dials from anywhere. Shown in the trust strip, the footer and on the contact page."
       },
       {
         "type": "text",

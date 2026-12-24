@@ -7,6 +7,7 @@
   - truck: a blank title or text falls back to the dispatch promise or detail
   - phone: a blank text becomes the phone number, as a link, then the phone hours
     when set: "+64 9 123 4567, weekdays 8 am to 4.30 pm"
+  Text typed into either one stands alone: nothing is added to it.
 
   An item can be limited to visitors in one country, for offers that hold there only.
 {% endcomment %}
@@ -119,7 +120,7 @@
           "type": "textarea",
           "id": "text",
           "label": "Text",
-          "info": "Left blank, a truck item uses the dispatch detail in Theme settings, and a phone item uses the phone number and hours set there."
+          "info": "Left blank, a truck item uses the dispatch detail in Theme settings, and a phone item uses the phone number and hours set there. Text typed here replaces all of that."
         },
         {
           "type": "text",

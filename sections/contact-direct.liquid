@@ -1,0 +1,102 @@
+{% comment %}
+  The contact page's line for those who would rather not use the form: "Or you
+  can contact us directly at <email> or call <phone>, weekdays <hours>." The
+  number and its hours come from the "Unika store facts" theme settings. Each
+  half shows only when it is set. Looks like the rich text sections around it.
+{% endcomment %}
+
+{{ 'section-rich-text.css' | asset_url | stylesheet_tag }}
+
+{%- style -%}
+  .section-{{ section.id }}-padding {
+    padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
+    padding-bottom: {{ section.settings.padding_bottom | times: 0.75 | round: 0 }}px;
+  }
+
+  @media screen and (min-width: 750px) {
+    .section-{{ section.id }}-padding {
+      padding-top: {{ section.settings.padding_top }}px;
+      padding-bottom: {{ section.settings.padding_bottom }}px;
+    }
+  }
+{%- endstyle -%}
+
+{%- liquid
+  assign email = section.settings.email | strip
+  assign phone = settings.u_phone | strip
+  assign hours = settings.u_phone_hours | strip
+-%}
+
+{%- if email != blank or phone != blank -%}
+  <div class="isolate">
+    <div class="rich-text content-container color-{{ section.settings.color_scheme }} gradient rich-text--full-width content-container--full-width section-{{ section.id }}-padding">
+      <div class="rich-text__wrapper rich-text__wrapper--left page-width">
+        <div class="rich-text__blocks left">
+          <div class="rich-text__text rte">
+            <p>
+              Or you can
+              {% if email != blank %}
+                contact us directly at <a href="mailto:{{ email | escape }}">{{ email | escape }}</a>
+                {%- if phone != blank %} or {% endif -%}
+              {% endif %}
+              {%- if phone != blank -%}
+                call {% render 'phone-link', phone: phone, class: '' -%}
+                {%- if hours != blank -%}, weekdays {{ hours | escape }}{%- endif -%}
+              {%- endif -%}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Contact directly",
+  "tag": "section",
+  "class": "section",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    {
+      "type": "text",
+      "id": "email",
+      "label": "Email",
+      "info": "The phone number and hours come from Theme settings, Unika store facts."
+    },
+    {
+      "type": "color_scheme",
+      "id": "color_scheme",
+      "label": "t:sections.all.colors.label",
+      "default": "scheme-1"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "label": "t:sections.all.padding.padding_top",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "label": "t:sections.all.padding.padding_bottom",
+      "default": 52
+    }
+  ],
+  "presets": [
+    {
+      "name": "Contact directly"
+    }
+  ]
+}
+{% endschema %}

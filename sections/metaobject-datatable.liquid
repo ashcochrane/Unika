@@ -1,7 +1,7 @@
 {% comment %}
   paginate by 300 exceeds the documented Shopify maximum of 250, but is load-bearing:
   there are 299 laminate entries and all of them must reach the page, because
-  DataTables searches client-side over whatever was rendered. Dropping to 250 hides 49.
+  assets/matcher-table.js searches client-side over whatever was rendered. Dropping to 250 hides 49.
 
   WARNING: at 299/300 this is one entry away from silently truncating. Before adding
   more laminates, this section needs reworking — see CLAUDE.md.
@@ -59,6 +59,7 @@
   <script src="{{ 'datatables.js' | asset_url }}" defer="defer"></script>
   {{ 'colour-matcher-cart.css' | asset_url | stylesheet_tag }}
   <script src="{{ 'unika-colour.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'matcher-table.js' | asset_url }}" defer="defer"></script>
   <script src="{{ 'colour-matcher-cart.js' | asset_url }}" defer="defer"></script>
 
   <div class="color-{{ section.settings.color_scheme }} gradient">
@@ -84,7 +85,8 @@
           </thead>
           <tbody>
             {% for metaobject in metaobjects %}
-              <tr>
+              {%- comment -%} The search finds a laminate by this code too (assets/matcher-table.js). {%- endcomment -%}
+              <tr data-laminate-code="{{ metaobject.code.value | strip | escape }}">
                 <td>
                   {{ metaobject.range.value | escape }}
                 </td>
@@ -152,22 +154,6 @@
       {% endif %}
     </div>
   </div>
-
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      if (!document.getElementById('colour-matcher-table')) return;
-      // The home page's no-JS matcher form lands here as ?q=<laminate>; start from that search.
-      var query = new URLSearchParams(window.location.search).get('q') || '';
-      var table = $('#colour-matcher-table').DataTable({ search: { search: query.trim() } });
-      table
-        .table()
-        .container()
-        .querySelectorAll('.dt-search input')
-        .forEach(function (input) {
-          input.classList.add('u-input');
-        });
-    });
-  </script>
 {% endpaginate %}
 
 {% schema %}

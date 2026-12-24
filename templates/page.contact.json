@@ -60,24 +60,11 @@
         "padding_bottom": 36
       }
     },
-    "rich_text_CcPRkF": {
-      "type": "rich-text",
-      "blocks": {
-        "text_GBYNyh": {
-          "type": "text",
-          "settings": {
-            "text": "<p>Or you can contact us directly at <a href=\"mailto:john@engageconnect.co.nz\">john@engageconnect.co.nz</a> or call <a href=\"tel:+6494318184\">+64 9 431 8184</a></p>"
-          }
-        }
-      },
-      "block_order": [
-        "text_GBYNyh"
-      ],
+    "contact_direct": {
+      "type": "contact-direct",
       "settings": {
-        "desktop_content_position": "left",
-        "content_alignment": "left",
+        "email": "john@engageconnect.co.nz",
         "color_scheme": "scheme-ecc84250-9cdb-4d5f-8cf0-d7f4c1e3ef5e",
-        "full_width": true,
         "padding_top": 40,
         "padding_bottom": 52
       }
@@ -87,6 +74,6 @@
     "main",
     "rich_text_9tjmhk",
     "form",
-    "rich_text_CcPRkF"
+    "contact_direct"
   ]
 }
