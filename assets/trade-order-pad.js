@@ -318,6 +318,8 @@
 
   const UNKNOWN = 'The cart did not answer, so we cannot say what was added. Press the button again to check your cart first.';
 
+  const NO_REASON = 'There may be no more in stock.';
+
   /* Resolves once the pad may be used again. */
   async function send() {
     const now = await readCart();
@@ -363,7 +365,7 @@
       return;
     }
 
-    const failure = window.UnikaColour.addFailure(result.status, result.body);
+    const reason = (result.body && (result.body.description || result.body.message)) || NO_REASON;
     const refused = result.status === 422;
     if (!refused) await wait(LATE_ADD_CHECK);
     const after = await readCart();
@@ -374,7 +376,7 @@
     // A 422 is final. Without an answer the order may still land, so unless some
     // of it is in the cart it stays unsettled and the next press looks first.
     if (refused || anyAdded(order, after)) unsettled = null;
-    if (settle(order, after, refused ? failure.message : 'The cart did not answer. Please try again.')) goToCart();
+    if (settle(order, after, refused ? String(reason) : 'The cart did not answer. Please try again.')) goToCart();
   }
 
   function askedQuantities(asked) {

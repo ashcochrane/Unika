@@ -596,6 +596,7 @@
           this.renderColours();
         };
 
+        var pressedAt = window.scrollY;
         this.queue = enqueue(
           this.queue,
           () => {
@@ -622,8 +623,12 @@
                     } else {
                       this.refused(result, before, variant, who, finish);
                       // Under the last card on a phone the reason can lie behind the cart bar.
+                      // 'nearest' leaves the page alone when it is in view, and so do we
+                      // when the buyer has scrolled on since the press.
                       var message = button.closest('[data-u-colour]').querySelector('[data-u-colour-message]');
-                      if (message && !message.hidden) message.scrollIntoView({ block: 'nearest' });
+                      if (message && !message.hidden && window.scrollY === pressedAt) {
+                        message.scrollIntoView({ block: 'nearest' });
+                      }
                     }
                   }),
             );
