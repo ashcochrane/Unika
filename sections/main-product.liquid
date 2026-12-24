@@ -206,7 +206,7 @@
                   <h1 class="u-product__title">{{ u_page_title | escape }}</h1>
                   <a href="{{ product.url }}" class="product__title">
                     <h2 class="h1">
-                      {{ product.title | escape }}
+                      {{ u_page_title | escape }}
                     </h2>
                   </a>
                 </div>
@@ -836,7 +836,13 @@
       </section>
     {%- endif -%}
 
-    {% render 'product-media-modal', variant_images: variant_images %}
+    {%- liquid
+      assign u_skip_alt = ''
+      if u_is_colour
+        assign u_skip_alt = section.settings.gallery_skip_alt
+      endif
+    -%}
+    {% render 'product-media-modal', variant_images: variant_images, skip_alt: u_skip_alt %}
 
     {% assign popups = section.blocks | where: 'type', 'popup' %}
     {%- for block in popups -%}

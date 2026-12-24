@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // A theme script, run as a classic script (see unika-colour.test.mjs).
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/colour-sold-out.js', import.meta.url), 'utf8'), sandbox);
-const { variantMap, packNote } = sandbox.module.exports;
+const { variantMap, packNote, distanceLimit } = sandbox.module.exports;
 
 test('the cart script gets the variant each band cell carries, by colour code', () => {
   const map = variantMap([
@@ -40,4 +40,12 @@ test('a number is set apart from its unit, whatever the size', () => {
     'Tube 290 ml, Outer of 12, $90.00 NZD',
   );
   assert.equal(packNote({ format: 'Kit 2.5kg', pack: 'Single', price: '$9.00 NZD' }), 'Kit 2.5 kg, Single, $9.00 NZD');
+});
+
+test('the largest distance a suggestion may have is a limit only when it is a number above 0', () => {
+  assert.equal(distanceLimit('8'), 8);
+  assert.equal(distanceLimit('7.5'), 7.5);
+  [undefined, '', ' ', 'eight', '0', '-3'].forEach((value) => {
+    assert.equal(distanceLimit(value), undefined, `"${value}" is no limit`);
+  });
 });

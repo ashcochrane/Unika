@@ -17,6 +17,10 @@
   - horizontal_quick_add: {Boolean} Changes the quick add button styles when set to true. Default: false (optional)
   - placeholder_image: {String} The placeholder image to use when no product exists. Default: 'product-apparel-2' (optional)
 
+  A ColorFill colour with nothing left that this buyer may add
+  (snippets/buyer-can-buy.liquid) says "Sold out" and links to its page, where
+  the buyer can ask to be told, in place of the quick view's button.
+
   Usage:
   {% render 'card-product', show_vendor: section.settings.show_vendor %}
 {% endcomment %}
@@ -38,6 +42,16 @@
     endif
     if ratio == 0 or ratio == null
       assign ratio = 1
+    endif
+
+    assign u_colour_sold_out = false
+    if card_product.template_suffix == 'colorfill'
+      capture can_buy
+        render 'buyer-can-buy', product: card_product
+      endcapture
+      unless can_buy contains 'true'
+        assign u_colour_sold_out = true
+      endunless
     endif
   -%}
   <div class="card-wrapper product-card-wrapper underline-links-hover u-card">
@@ -125,7 +139,7 @@
             </h3>
           </div>
           <div class="card__badge {{ settings.badge_position }}">
-            {%- if card_product.available == false -%}
+            {%- if card_product.available == false or u_colour_sold_out -%}
               <span
                 id="NoMediaStandardBadge-{{ section_id }}-{{ card_product.id }}"
                 class="badge badge--bottom-left color-{{ settings.sold_out_badge_color_scheme }}"
@@ -291,7 +305,20 @@
           </div>
         </div>
         {% assign product_form_id = 'quick-add-' | append: section_id | append: card_product.id %}
-        {% if quick_add == 'standard' %}
+        {% assign has_quick_add = false %}
+        {% if quick_add == 'standard' or quick_add == 'bulk' %}{% assign has_quick_add = true %}{% endif %}
+        {% if u_colour_sold_out and has_quick_add %}
+          <div class="quick-add">
+            <a
+              id="{{ product_form_id }}-link"
+              href="{{ card_product.url }}"
+              class="quick-add__submit u-button--sold-out button button--full-width button--secondary"
+              aria-labelledby="{{ product_form_id }}-link title-{{ section_id }}-{{ card_product.id }}"
+            >
+              {{- 'products.product.sold_out' | t -}}
+            </a>
+          </div>
+        {% elsif quick_add == 'standard' %}
           <div class="quick-add no-js-hidden">
             {%- liquid
               assign qty_rules = false
@@ -551,7 +578,7 @@
           {% endif %}
         {% endif %}
         <div class="card__badge {{ settings.badge_position }}">
-          {%- if card_product.available == false -%}
+          {%- if card_product.available == false or u_colour_sold_out -%}
             <span
               id="Badge-{{ section_id }}-{{ card_product.id }}"
               class="badge badge--bottom-left color-{{ settings.sold_out_badge_color_scheme }}"

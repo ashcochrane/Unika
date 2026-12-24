@@ -43,17 +43,8 @@
   {% render 'colour-sold-out', product: product, name: 'Light Stone', block: block, expected_back: 'Date to be confirmed', max_distance: 8, section_id: section.id %}
 {% endcomment %}
 {%- capture buyer_variants -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
-{%- liquid
-  assign can_buy = false
-  for variant in product.variants
-    assign needle = ';' | append: variant.id | append: ';'
-    if variant.available and buyer_variants contains needle
-      assign can_buy = true
-      break
-    endif
-  endfor
--%}
-{%- unless can_buy -%}
+{%- capture can_buy -%}{%- render 'buyer-can-buy', product: product -%}{%- endcapture -%}
+{%- unless can_buy contains 'true' -%}
   {%- capture code_hex -%}{%- render 'colour-code-hex', product: product -%}{%- endcapture -%}
   {%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
   {%- liquid

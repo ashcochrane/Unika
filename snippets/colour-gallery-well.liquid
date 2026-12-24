@@ -22,7 +22,8 @@
   - has_matches: {Boolean} whether the page lists laminates, for the caption
   - skip_alt: {String} leave out photos whose alt text ends with this, in any
     case (optional). The template passes "colour swatch": those are flat colour
-    pictures that repeat the swatch. The lightbox still holds every photo.
+    pictures that repeat the swatch (snippets/colour-flat-photos.liquid). Pass
+    the lightbox the same.
 
   In the quick view the thumbnails go, and so does the caption's mention of the
   laminates, which that view leaves out.
@@ -34,18 +35,18 @@
 {% endcomment %}
 
 {%- capture code_hex -%}{%- render 'colour-code-hex', product: product -%}{%- endcapture -%}
+{%- capture flat_photos -%}{%- render 'colour-flat-photos', product: product, skip_alt: skip_alt -%}{%- endcapture -%}
 {%- liquid
   assign code_hex = code_hex | strip | split: '|'
   assign colour_code = code_hex[0]
   assign colour_hex = code_hex[1]
 
-  # Positions of the photos to show, as "0,2,". Alt text decides (skip_alt).
+  # Positions of the photos to show, as "0,2,".
   assign photos = product.media | where: 'media_type', 'image'
-  assign skip_end = skip_alt | strip | downcase | append: '|~|'
   assign shown = ''
   for media in photos
-    assign alt_end = media.alt | strip | downcase | append: '|~|'
-    if skip_alt != blank and alt_end contains skip_end
+    assign needle = ';' | append: media.id | append: ';'
+    if flat_photos contains needle
       continue
     endif
     assign shown = shown | append: forloop.index0 | append: ','
@@ -53,7 +54,7 @@
   assign shown_photos = shown | split: ','
 -%}
 
-<colour-gallery class="u-gallery" role="group" aria-label="{{ name | escape }}, colour sample and photos">
+<colour-gallery class="u-gallery" role="group" aria-label="{{ name | escape }}, colour sample">
   <div class="u-gallery__well" id="ColourGallery-{{ section_id }}">
     <div class="u-gallery__slide u-gallery__slide--swatch" data-gallery-slide>
       {% render 'swatch-card', hex: colour_hex, name: name, code: colour_code, size: 'lg', label: true, on: 'slate' %}

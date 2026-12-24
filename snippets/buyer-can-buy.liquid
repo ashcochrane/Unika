@@ -1,0 +1,20 @@
+{% comment %}
+  Outputs "true" when a ColorFill colour has a variant in stock that this buyer
+  may add (snippets/buyer-variants.liquid), so product.available alone does not
+  decide it: a colour with only Singles left is sold out to an AU trade buyer.
+
+  Accepts:
+  - product: {Product}
+
+  Usage:
+  {%- capture can_buy -%}{%- render 'buyer-can-buy', product: product -%}{%- endcapture -%}
+  {%- if can_buy contains 'true' -%} … {%- endif -%}
+{% endcomment %}
+{%- capture may_add -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
+{%- for variant in product.variants -%}
+  {%- assign needle = ';' | append: variant.id | append: ';' -%}
+  {%- if variant.available and may_add contains needle -%}
+    true
+    {%- break -%}
+  {%- endif -%}
+{%- endfor -%}

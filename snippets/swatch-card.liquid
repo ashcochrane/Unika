@@ -55,7 +55,14 @@
         assign swatch_classes = swatch_classes | append: ' u-swatch--label-white'
       else
         assign swatch_classes = swatch_classes | append: ' u-swatch--label-black'
+        assign ink_contrast = swatch_hex | color_contrast: '#000000' | plus: 0
       endif
+    endif
+    # The sheen darkens the card toward its bottom right, which takes up to an
+    # eighth off a dark label's contrast there. One without that to spare (4.5
+    # and an eighth is 5.2) is printed on a card with no dark end.
+    if ink_contrast > 4.5 and ink_contrast <= 5.2
+      assign swatch_classes = swatch_classes | append: ' u-swatch--no-shade'
     endif
   endif
 -%}

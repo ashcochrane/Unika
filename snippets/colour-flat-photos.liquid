@@ -1,0 +1,25 @@
+{% comment %}
+  The ids of a colour's photos that are flat colour pictures, as ";123;;456;".
+  They repeat the swatch, so the gallery (snippets/colour-gallery-well.liquid)
+  and its lightbox (snippets/product-media-modal.liquid) both leave them out.
+
+  Accepts:
+  - product: {Product} the colour
+  - skip_alt: {String} a flat picture's alt text ends with this, in any case.
+    Blank gives none.
+
+  Usage:
+  {%- capture flat_photos -%}{%- render 'colour-flat-photos', product: product, skip_alt: 'colour swatch' -%}{%- endcapture -%}
+  {%- assign needle = ';' | append: media.id | append: ';' -%}
+  {%- unless flat_photos contains needle -%} … {%- endunless -%}
+{% endcomment %}
+{%- liquid
+  assign photos = product.media | where: 'media_type', 'image'
+  assign skip_end = skip_alt | strip | downcase | append: '|~|'
+-%}
+{%- if skip_alt != blank -%}
+  {%- for media in photos -%}
+    {%- assign alt_end = media.alt | strip | downcase | append: '|~|' -%}
+    {%- if alt_end contains skip_end -%};{{ media.id }};{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}

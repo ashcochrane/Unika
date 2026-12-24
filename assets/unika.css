@@ -412,6 +412,13 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   color: #ffffff;
 }
 
+/* The sheen without its dark end, where that would take the label under 4.5:1. */
+.u-swatch--no-shade {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 50%),
+    var(--swatch);
+}
+
 /* Mid tones, where neither Ink nor white reaches 4.5:1. */
 .u-swatch--label-black .u-swatch__label {
   color: #000000;
@@ -652,8 +659,6 @@ html body .u-product-section .u-product__title {
   margin-top: 28px;
 }
 
-
-
 .u-price-block__row {
   display: flex;
   flex-wrap: wrap;
@@ -664,6 +669,12 @@ html body .u-product-section .u-product__title {
 .u-price-block .price,
 .u-price-block .price__container {
   margin: 0;
+}
+
+/* Dawn's "top" here hides the price's baseline from the row, which leaves the
+   tax note high beside it. */
+.u-price-block .price > * {
+  vertical-align: baseline;
 }
 
 .u-price-block .price-item {
@@ -964,7 +975,7 @@ html body .u-product-section .u-product__title {
     box-shadow: 0 -8px 18px -12px rgba(0, 0, 0, 0.3);
   }
 
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar__row {
+  product-info.u-product-section .u-buy-bar__row {
     flex-wrap: nowrap;
     gap: 10px;
   }
@@ -972,7 +983,7 @@ html body .u-product-section .u-product__title {
   /* "Add, $26.76" on the phone bar (ColourPhone mock-up). The full label stays
      for screen readers; Sold out and Unavailable show in full
      (product-buy-bar.js sets u-buy-bar__submit--add). */
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar__submit--add > span:first-child {
+  product-info.u-product-section .u-buy-bar__submit--add > span:first-child {
     position: absolute;
     overflow: hidden;
     width: 1px;
@@ -983,7 +994,7 @@ html body .u-product-section .u-product__title {
     white-space: nowrap;
   }
 
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar__submit--add .u-buy-bar__short {
+  product-info.u-product-section .u-buy-bar__submit--add .u-buy-bar__short {
     display: inline;
   }
 
@@ -991,20 +1002,20 @@ html body .u-product-section .u-product__title {
     padding-bottom: var(--u-buy-bar-height, calc(84px + env(safe-area-inset-bottom)));
   }
 
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar .quantity {
+  product-info.u-product-section .u-buy-bar .quantity {
     height: 52px;
   }
 
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar .quantity__button {
+  product-info.u-product-section .u-buy-bar .quantity__button {
     width: 44px;
   }
 
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar .quantity__input {
+  product-info.u-product-section .u-buy-bar .quantity__input {
     width: 28px;
     font-size: 1.7rem;
   }
 
-  product-info.u-product-section:not([data-original-section]) .u-buy-bar .product-form__buttons {
+  product-info.u-product-section .u-buy-bar .product-form__buttons {
     flex: 1 1 auto;
     min-width: 0;
   }
@@ -1138,8 +1149,9 @@ html body .u-product-section .u-product__title {
   }
 }
 
-/* Quick view: a small swatch beside the buy column, above it on a phone.
-   quick-add.css sizes the two columns for Dawn's flex row; this is a grid. */
+/* Quick view of any product: the picture beside the buy column, above it on a
+   phone. quick-add.css sizes the two columns for Dawn's flex row; this is a
+   grid, whose items fill their tracks. */
 quick-add-modal .u-colour-page .u-finish {
   display: none;
 }
@@ -1149,13 +1161,13 @@ quick-add-modal .u-colour-page .product__info-container > .product__view-details
 }
 
 @media screen and (min-width: 750px) {
-  quick-add-modal .u-colour-page .u-product.product:not(.product--no-media) {
+  quick-add-modal .u-product-section .u-product.product:not(.product--no-media) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
     grid-template-rows: auto;
     gap: 0 40px;
   }
 
-  quick-add-modal .u-colour-page .u-product.product:not(.product--no-media) > .grid__item {
+  quick-add-modal .u-product-section .u-product.product:not(.product--no-media) > .grid__item {
     grid-row: 1;
     width: auto;
     max-width: none;
@@ -1170,6 +1182,25 @@ quick-add-modal .u-colour-page .product__info-container > .product__view-details
 
   quick-add-modal .u-colour-page .u-gallery__slide--swatch {
     --swatch-w: 26%;
+  }
+
+  /* The stepper and Add stay in sight along the bottom while the options scroll
+     behind them. A sticky box moves only within its parent, so the wrappers
+     that hold nothing but the bar give up their own boxes to the buy column. */
+  quick-add-modal .u-product-section .product__info-container > :has(> product-form),
+  quick-add-modal .u-product-section .product__info-container product-form.product-form,
+  quick-add-modal .u-product-section .product__info-container product-form > .form {
+    display: contents;
+  }
+
+  quick-add-modal .u-product-section .u-buy-bar {
+    position: sticky;
+    bottom: calc(var(--modal-padding) * -1);
+    z-index: 3;
+    margin: 16px calc(var(--modal-padding) * -1) 0;
+    padding: 12px var(--modal-padding) 16px;
+    border-top: 1px solid var(--u-rule);
+    background: var(--u-ground);
   }
 }
 
@@ -1348,11 +1379,6 @@ quick-add-modal .u-colour-page .product__info-container > .product__view-details
 .u-colour-page .product__sku {
   margin-top: 8px;
   font-size: 1.8rem;
-}
-
-/* The price holds a hidden "Regular price" label, whose baseline is not the price's. */
-.u-colour-page .u-price-block__row {
-  align-items: flex-end;
 }
 
 .u-colour-page .u-price-block__row .price__container {
@@ -3706,6 +3732,18 @@ html body .u-footer__heading {
 
 .button.u-button--choose:hover {
   --color-button: 46, 49, 58;
+}
+
+/* A link to the colour's page, not a way to buy: a plain outline. */
+.button.u-button--sold-out {
+  --color-button-text: 26, 28, 34;
+  --alpha-button-background: 0;
+  border: 1px solid var(--u-line-strong);
+  font-weight: 700;
+}
+
+.button.u-button--sold-out:hover {
+  border-color: var(--u-ink);
 }
 
 /* ---------- Collection tag filter (sections/collection-tag-filter.liquid) ---------- */

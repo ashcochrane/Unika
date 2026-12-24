@@ -29,8 +29,15 @@
     return [colour.format.replace(/(\d)(?=[a-z])/gi, '$1 '), colour.pack, colour.price].filter(Boolean).join(', ');
   }
 
+  /* data-max-distance as a limit for nearest(). Anything but a number above 0
+     (a setting left blank, or not there) is no limit, not a limit of nothing. */
+  function distanceLimit(value) {
+    const distance = Number(value);
+    return distance > 0 ? distance : undefined;
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { variantMap: variantMap, packNote: packNote };
+    module.exports = { variantMap: variantMap, packNote: packNote, distanceLimit: distanceLimit };
     return;
   }
 
@@ -94,8 +101,7 @@
     const cells = document.querySelectorAll('[data-colours-in-stock] > li');
     const inStock = Array.from(cells, (cell) => Object.assign({}, cell.dataset));
     const data = block.dataset;
-    const maxDistance = Number(data.maxDistance);
-    const closest = window.UnikaColour.nearest(data.hex, inStock, SHOWN, maxDistance, data.code);
+    const closest = window.UnikaColour.nearest(data.hex, inStock, SHOWN, distanceLimit(data.maxDistance), data.code);
     if (!closest.length) {
       const heading = block.querySelector('[data-closest-heading]');
       // Without a hex nothing was compared, so "no close colour" would be a guess.

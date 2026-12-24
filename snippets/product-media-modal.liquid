@@ -4,10 +4,14 @@
   Accepts:
   - product: {Object} Product liquid object
   - variant_images: {Array} Product images associated with a variant
+  - skip_alt: {String} leave out flat colour pictures, as the colour page's
+    gallery does (snippets/colour-flat-photos.liquid). Blank keeps every one
+    (optional)
 
   Usage:
   {% render 'product-media-modal' %}
 {% endcomment %}
+{%- capture flat_photos -%}{%- render 'colour-flat-photos', product: product, skip_alt: skip_alt -%}{%- endcapture -%}
 
 <product-modal id="ProductModal-{{ section.id }}" class="product-media-modal media-modal">
   <div
@@ -35,12 +39,20 @@
       {%- liquid
         if product.selected_or_first_available_variant.featured_media != null
           assign media = product.selected_or_first_available_variant.featured_media
-          render 'product-media', media: media, loop: section.settings.enable_video_looping, variant_image: section.settings.hide_variants
+          assign needle = ';' | append: media.id | append: ';'
+          unless flat_photos contains needle
+            render 'product-media', media: media, loop: section.settings.enable_video_looping, variant_image: section.settings.hide_variants
+          endunless
         endif
       -%}
 
       {%- for media in product.media -%}
         {%- liquid
+          assign needle = ';' | append: media.id | append: ';'
+          if flat_photos contains needle
+            continue
+          endif
+
           if section.settings.hide_variants and variant_images contains media.src or variant_images contains media.id
             assign variant_image = true
           else
