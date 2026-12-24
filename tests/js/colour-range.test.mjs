@@ -15,6 +15,7 @@ const {
   canAdd,
   entriesFor,
   sellOut,
+  insideHold,
   shippingLine,
   storedFormat,
   inCartText,
@@ -218,6 +219,14 @@ test('a sold-out variant shows a note, not a plus that fails', () => {
 
 // What Liquid sends for a colour whose Single is gone (snippets/buyer-colour-state.liquid).
 const outerLeft = { ...tubeOuter, note: 'outer of 9 only', adds: 'outer of 9' };
+const kitOuterLeft = {
+  ...kit,
+  id: 14,
+  price: '$151.07 NZD',
+  outer: true,
+  note: 'outer of 10 only',
+  adds: 'outer of 10',
+};
 const kitInstead = { ...kit, pack: 'per boxed kit', note: 'boxed kit only', adds: 'boxed kit' };
 
 test('a colour left only in another pack is added as that pack, and says so', () => {
@@ -250,9 +259,10 @@ test('a variant offered under both formats is refused under both', () => {
 
 test('a sold-out refusal shows what a fresh page would: the pack left, at its own price', () => {
   // Left as sent by Liquid: every format's entry carries what stands in for it.
-  const colour = { ...lightStone, variants: { tube: { ...tube, standIn: outerLeft }, kit: { ...kit } } };
+  const colour = { ...lightStone, variants: { tube: { ...tube, standIn: { ...outerLeft } }, kit: { ...kit } } };
   sellOut(colour, 11);
-  assert.deepEqual(plain(colour.variants.tube), outerLeft);
+  const { notice, ...entry } = plain(colour.variants.tube);
+  assert.deepEqual(entry, outerLeft);
   assert.equal(view(colour, 'tube').kind, 'add');
   assert.equal(view(colour, 'tube').note, 'outer of 9 only');
   assert.equal(view(colour, 'tube').name, 'Add ColorFill Light Stone, CF436, outer of 9');
@@ -261,6 +271,35 @@ test('a sold-out refusal shows what a fresh page would: the pack left, at its ow
   // The stand-in going too leaves the note as it was before there was one.
   sellOut(colour, 13);
   assert.equal(view(colour, 'tube').label, 'Boxed kit only');
+});
+
+test('a pack swapped in says so under the cell; the same pack on a fresh page does not', () => {
+  const colour = {
+    ...lightStone,
+    variants: { tube: { ...tube, standIn: { ...outerLeft } }, kit: { ...kit, standIn: { ...kitOuterLeft } } },
+  };
+  sellOut(colour, 11);
+  const said = 'That pack has sold out. The plus now adds an outer of 9, $104.87 NZD.';
+  assert.equal(view(colour, 'tube').message, said);
+  assert.equal(view(colour, 'kit').message, '');
+  sellOut(colour, 12);
+  assert.equal(view(colour, 'kit').message, 'That pack has sold out. The plus now adds an outer of 10, $151.07 NZD.');
+  assert.equal(view({ ...lightStone, variants: { tube: { ...outerLeft } } }, 'tube').message, '');
+  // What is said of the pack now shown comes first.
+  assert.equal(view(colour, 'tube', {}, addFailure(0, null)).message, addFailure(0, null).message);
+  sellOut(colour, 13);
+  assert.equal(view(colour, 'tube').message, '');
+  const boxed = { ...lightStone, variants: { tube: { ...tube, standIn: { ...kitInstead } } } };
+  sellOut(boxed, 11);
+  assert.match(view(boxed, 'tube').message, /now adds a boxed kit, \$17\.35 NZD\.$/);
+});
+
+test('a press inside the hold is dropped, one after it is not', () => {
+  assert.equal(insideHold(2500, 1000), true);
+  assert.equal(insideHold(2500, 2499), true);
+  assert.equal(insideHold(2500, 2500), false);
+  assert.equal(insideHold(undefined, 1000), false);
+  assert.equal(insideHold(0, 1000), false);
 });
 
 test('a sold-out refusal with nothing to stand in says sold out', () => {
@@ -451,6 +490,84 @@ test('an answer lost after the grid has left the page starts no timer', () => {
   assert.equal(timers, 0);
   assert.equal(lose(true), 'retry');
   assert.equal(timers, 1);
+});
+
+test('a swap holds its own button for a moment, says what the plus now adds, and lets go when the grid leaves', () => {
+  let Range = null;
+  const timers = new Map();
+  let next = 0;
+  const window = {
+    UnikaColour: shared.module.exports,
+    setTimeout: (run) => (timers.set(++next, run), next),
+    clearTimeout: (id) => timers.delete(id),
+    removeEventListener() {},
+  };
+  vm.runInNewContext(readFileSync(new URL('../../assets/colour-range.js', import.meta.url), 'utf8'), {
+    window,
+    document: { removeEventListener() {} },
+    console: { error() {} },
+    HTMLElement: class {},
+    customElements: { get: () => undefined, define: (name, element) => (Range = element) },
+  });
+  const make = () => {
+    const button = {
+      dataset: {},
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
+      removeAttribute(name) {
+        delete this.attributes[name];
+      },
+    };
+    const colour = {
+      ...lightStone,
+      cell: { querySelector: () => button },
+      variants: { tube: { ...tube, standIn: { ...outerLeft } } },
+    };
+    const said = [];
+    const posts = [];
+    const grid = Object.assign(Object.create(Range.prototype), {
+      isConnected: true,
+      format: 'tube',
+      wantOuter: false,
+      failures: {},
+      quantities: {},
+      holds: new Set(),
+      inStock: [colour],
+      announce: (text) => said.push(text),
+      renderColour: () => {},
+      removeEventListener() {},
+    });
+    Object.defineProperty(grid, 'queue', { get: () => Promise.resolve(), set: () => posts.push(1) });
+    const refusal = { status: 422, body: { description: 'Brown is already sold out.' } };
+    grid.refused(refusal, 0, colour, colour.variants.tube, 'Light Stone CF436', () => {});
+    return { button, colour, grid, said, posts };
+  };
+
+  const one = make();
+  assert.deepEqual(one.said, [
+    'Light Stone CF436: That pack has sold out. The plus now adds an outer of 9, $104.87 NZD.',
+  ]);
+  assert.equal(one.button.dataset.state, 'busy');
+  assert.equal(one.button.attributes['aria-disabled'], 'true');
+  one.grid.add(one.colour, one.button);
+  assert.equal(one.posts.length, 0);
+  timers.forEach((run) => run());
+  timers.clear();
+  assert.equal(one.button.dataset.state, undefined);
+
+  const two = make();
+  two.grid.disconnectedCallback();
+  assert.equal(timers.size, 0);
+  assert.equal(two.button.dataset.state, undefined);
+  assert.equal(two.button.attributes['aria-disabled'], undefined);
+
+  // Once the stand-in is in the cart there is nothing left to explain.
+  const three = make();
+  assert.notEqual(three.colour.variants.tube.notice, undefined);
+  three.grid.added('Light Stone', three.colour.variants.tube);
+  assert.equal(three.colour.variants.tube.notice, undefined);
 });
 
 test('cart quantities add up lines of the same variant', () => {

@@ -52,16 +52,34 @@
       });
   }
 
+  /* Said under a colour, and aloud, when its plus has just changed to another
+     pack. The pack and price are the words Liquid sent for the stand-in. */
+  function standInMessage(standIn) {
+    var article = /^[aeiou]/i.test(standIn.adds) ? 'an ' : 'a ';
+    return 'That pack has sold out. The plus now adds ' + article + standIn.adds + ', ' + standIn.price + '.';
+  }
+
+  /* Whether a press at now falls in the moment after a plus changed what it
+     adds. heldUntil is unset or 0 when nothing is held. */
+  function insideHold(heldUntil, now) {
+    return now < (heldUntil || 0);
+  }
+
   /* A variant the cart refused as sold out: each entry that adds it gives way to
      its standIn, the entry a fresh page would have there (Liquid sends it), or
-     with none is no longer available. A refused variant stands in nowhere. */
+     with none is no longer available. A refused variant stands in nowhere. The
+     entry swapped in has notice, which a fresh page's does not. */
   function sellOut(colour, id) {
     Object.keys(colour.variants).forEach(function (key) {
       var variant = colour.variants[key];
       if (variant.standIn && variant.standIn.id === id) delete variant.standIn;
       if (variant.id !== id) return;
-      if (variant.standIn) colour.variants[key] = variant.standIn;
-      else variant.available = false;
+      if (variant.standIn) {
+        colour.variants[key] = variant.standIn;
+        variant.standIn.notice = standInMessage(variant.standIn);
+      } else {
+        variant.available = false;
+      }
     });
   }
 
@@ -120,7 +138,7 @@
     parts.push(maxed ? 'no more in stock,' : 'add');
     var name = parts.join(', ') + ' ' + options.line + ' ' + withCode(colour.name, variant.code, ', ');
     if (variant.adds) name += ', ' + variant.adds;
-    var message = maxed ? 'No more in stock' : failure ? failure.message : '';
+    var message = maxed ? 'No more in stock' : failure ? failure.message : variant.notice || '';
     return {
       kind: 'add',
       quantity: quantities[variant.id] || 0,
@@ -235,6 +253,7 @@
     canAdd: canAdd,
     entriesFor: entriesFor,
     sellOut: sellOut,
+    insideHold: insideHold,
     shippingLine: shippingLine,
     storedFormat: storedFormat,
     inCartText: inCartText,
@@ -257,6 +276,9 @@
   var REREAD_AFTER = 5000;
   // After an add with no answer: time for the store to finish it unseen.
   var LATE_ADD_CHECK = 4000;
+  // After a plus changes to another pack: a press meant for the old one is
+  // dropped, and there is time to see the new price.
+  var STAND_IN_HOLD = 1500;
 
   // Storage can be missing or blocked; the choice then lasts for the page only.
   function readFormat() {
@@ -295,6 +317,8 @@
         this.family = 'all';
         this.query = '';
         this.failures = {};
+        // Ends each hold on a button early (holdStandIn).
+        this.holds = new Set();
         this.quantities = {};
         this.lastRead = 0;
         // Whether quantities has ever come from the cart itself.
@@ -338,6 +362,7 @@
       disconnectedCallback() {
         if (this.sizes) this.sizes.disconnect();
         window.clearTimeout(this.lateTimer);
+        this.holds.forEach((release) => release());
         window.removeEventListener('pageshow', this.onPageShow);
         document.removeEventListener('visibilitychange', this.onVisible);
         this.removeEventListener('input', this.onInput);
@@ -626,7 +651,7 @@
 
       add(colour, button) {
         var variant = variantFor(colour, this.format, this.wantOuter);
-        if (!variant || button.dataset.state === 'busy') return;
+        if (!variant || button.dataset.state === 'busy' || insideHold(colour.heldUntil, Date.now())) return;
         var who = withCode(colour.name, variant.code, ' ');
         if (variant.maxed) {
           this.announce(who + ': No more in stock');
@@ -689,12 +714,15 @@
       // The caller renders.
       added(name, variant) {
         delete this.failures[variant.id];
+        this.inStock.forEach((colour) => entriesFor(colour, variant.id).forEach((entry) => delete entry.notice));
         this.announce('Added ' + withCode(name, variant.code, ' ') + '. ' + inCartText(variant, this.quantities) + '.');
       }
 
       refused(result, before, colour, variant, who, finish) {
         var failure = window.UnikaColour.addFailure(result.status, result.body);
         console.error('[colour-range] add to cart refused', result.status, failure.message);
+        // What the pressed plus is about to change to, where there is something.
+        var standIn = failure.kind === 'soldout' ? variant.standIn : null;
         if (failure.kind === 'soldout') sellOut(colour, variant.id);
         entriesFor(colour, variant.id).forEach((entry) => {
           if (failure.kind !== 'maxed') return;
@@ -710,7 +738,28 @@
         }
         this.failures[variant.id] = failure;
         finish();
-        this.announce(who + ': ' + failure.message);
+        // The answer may come after the grid has left the page.
+        if (standIn && this.isConnected) this.holdStandIn(colour);
+        this.announce(who + ': ' + (standIn ? standIn.notice : failure.message));
+      }
+
+      // Keeps one colour's button as it is during an add, in the same tick as the
+      // render that changed what it adds. Other buttons and the queue go on.
+      holdStandIn(colour) {
+        var button = colour.cell.querySelector('[data-u-colour-form] button');
+        colour.heldUntil = Date.now() + STAND_IN_HOLD;
+        button.dataset.state = 'busy';
+        button.setAttribute('aria-disabled', 'true');
+        var release = () => {
+          window.clearTimeout(timer);
+          this.holds.delete(release);
+          colour.heldUntil = 0;
+          delete button.dataset.state;
+          button.removeAttribute('aria-disabled');
+          this.renderColour(colour);
+        };
+        var timer = window.setTimeout(release, STAND_IN_HOLD);
+        this.holds.add(release);
       }
     },
   );
