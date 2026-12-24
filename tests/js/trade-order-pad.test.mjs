@@ -26,7 +26,7 @@ test('order pad: a 422 that kept the good line and part of the short one leaves 
     message,
     'Added to your cart: 1 x ColorFill Black, Tube 25g / Single; 1 x ColorFill Brown, Boxed kit 25g / Outer of 10.\n' +
       'Not added: 1 x ColorFill Brown, Boxed kit 25g / Outer of 10.\n' +
-      'Only what was not added is still filled in below.',
+      'Only what was not added is still filled in on the list.',
   );
 });
 

@@ -51,7 +51,7 @@
     return [
       'Added to your cart: ' + added + '.',
       'Not added: ' + left + '.',
-      [why, 'Only what was not added is still filled in below.'].filter(Boolean).join(' '),
+      [why, 'Only what was not added is still filled in on the list.'].filter(Boolean).join(' '),
     ].join('\n');
   }
 
@@ -91,7 +91,8 @@
   let unsettled = null;
 
   const STORAGE_KEY = 'unika:order-pad:lists';
-  const cartAddUrl = root.dataset.cartAddUrl;
+  // With .js the cart gives its reason for a refusal in description; without, it does not.
+  const cartAddUrl = root.dataset.cartAddUrl + '.js';
   const cartUrl = root.dataset.cartUrl;
 
   // Liquid renders the Price column with `money_with_currency` ("$16.25 NZD").
