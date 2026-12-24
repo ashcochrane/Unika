@@ -34,9 +34,11 @@
       endif
     -%}
     {%- if block.settings.icon == 'phone' and text == blank and settings.u_phone != blank -%}
+      {%- comment -%} "4.30 pm" stays on one line. {%- endcomment -%}
+      {%- assign hours = settings.u_phone_hours | strip | escape | replace: ' am', '&nbsp;am' | replace: ' pm', '&nbsp;pm' -%}
       {%- capture text -%}
         {%- render 'phone-link', phone: settings.u_phone, class: 'u-trust__phone' -%}
-        {%- if settings.u_phone_hours != blank -%}, weekdays {{ settings.u_phone_hours | strip | escape }}{%- endif -%}
+        {%- if settings.u_phone_hours != blank -%}, weekdays {{ hours }}{%- endif -%}
       {%- endcapture -%}
     {%- endif -%}
     {%- if show_item -%}

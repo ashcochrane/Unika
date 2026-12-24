@@ -71,6 +71,36 @@
   }
 }
 
+/* Dawn centres a card that is alone in its row at up to 72rem. It keeps the
+   first column instead, in line with the rows around it. */
+.multicolumn .multicolumn-list__item:only-child {
+  margin-left: 0;
+}
+
+@media screen and (min-width: 990px) {
+  .multicolumn .grid--3-col-desktop > .multicolumn-list__item:only-child {
+    max-width: calc(33.33% - var(--grid-desktop-horizontal-spacing) * 2 / 3);
+  }
+}
+
+/* Rows of documents: each title belongs to the cards under it. */
+.multicolumn .multicolumn__title {
+  margin-top: 20px;
+  margin-bottom: 16px;
+}
+
+.multicolumn-card__info h3 > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -10px 0;
+}
+
+/* A page title with nothing under it in its own section. */
+.rich-text__blocks > .rich-text__heading:last-child {
+  margin-bottom: 24px;
+}
+
 /* Text pages keep a readable measure but start at the same left edge. */
 .page-width--narrow > *,
 .shopify-policy__container > * {
@@ -185,6 +215,7 @@ body {
    added in the theme editor (#shopify-section-… h1, button) cannot
    uppercase headings or buttons. */
 html body :is(h1, h2, h3, h4, h5, h6, .h0, .h1, .h2, .h3, .h4, .h5) {
+  text-wrap: balance;
   font-family: var(--font-heading-family);
   text-transform: none !important;
   letter-spacing: -0.01em;
@@ -514,6 +545,13 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   }
 }
 
+/* In two columns an odd last item takes the whole row. */
+@media screen and (max-width: 989px) {
+  .u-trust__item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---------- Text link ---------- */
 
 .u-link {
@@ -628,7 +666,6 @@ product-info.u-product-section {
 
 html body .u-product-section .u-product__title {
   margin: 0;
-  text-wrap: balance;
   font-weight: 800 !important; /* templates' custom CSS sets h1 bold */
   font-size: 2.8rem;
   line-height: 1.12;
@@ -3068,6 +3105,17 @@ html body .u-footer__heading {
   font: inherit;
 }
 
+/* The browser's blue clear cross, in Ink. */
+.u-range__filter-input::-webkit-search-cancel-button {
+  width: 44px;
+  height: 44px;
+  margin-right: -14px;
+  -webkit-appearance: none;
+  background: linear-gradient(45deg, transparent 46%, var(--u-ink) 46% 54%, transparent 54%) center / 12px 12px no-repeat,
+    linear-gradient(-45deg, transparent 46%, var(--u-ink) 46% 54%, transparent 54%) center / 12px 12px no-repeat;
+  cursor: pointer;
+}
+
 /* The label around the field carries the focus ring. */
 .u-range .u-range__filter-input:focus-visible {
   outline: 0;
@@ -3299,6 +3347,7 @@ html body .u-footer__heading {
 
 .u-range__message {
   margin: 6px 0 0;
+  scroll-margin-bottom: calc(var(--u-range-cartbar-height, 0px) + 12px);
   color: var(--u-ink);
   font-size: 1.5rem;
   font-weight: 600;
@@ -3609,7 +3658,7 @@ html body .u-footer__heading {
   }
 
   .u-range__filter {
-    height: 44px;
+    height: 46px; /* 44px inside its border */
   }
 
   .u-range__pill {
@@ -3819,10 +3868,62 @@ html body .u-footer__heading {
   min-height: 44px;
 }
 
+/* The filter bar over a list of products: one line, its labels, carets and
+   count level with each other. */
+@media screen and (min-width: 750px) {
+  .facets-container .facets__heading,
+  .facets-container .facets__summary {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .facets-container .facets__heading {
+    margin-right: 16px;
+  }
+
+  .facets-container .facets__summary {
+    display: flex;
+    align-items: center;
+    min-width: 44px;
+  }
+
+  .facets-container .facets__disclosure {
+    margin-right: 20px;
+  }
+
+  .facets-container .facets__form {
+    column-gap: 20px;
+    align-items: center;
+  }
+
+  .facets-container .facets__form .product-count {
+    align-self: center;
+  }
+
+  .facets-container .facet-filters {
+    padding-left: 0;
+  }
+
+  .facets-container .facet-filters__label {
+    margin-right: 12px;
+  }
+
+  .facets-container .facet-filters__sort {
+    min-height: 44px;
+  }
+}
+
 /* The colour matcher's DataTables paging buttons. */
-.colour-matcher-wrapper .dt-paging-button {
+.colour-matcher-wrapper div.dt-container .dt-paging .dt-paging-button {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* The order pad's product links: the row stays as low, the link reaches 44px. */
+.order-pad__name a {
+  display: inline-block;
+  margin: -12px 0;
+  padding: 12px 0;
 }
 
 /* The variant table (quick order list) on a product page: stepper and remove. */
@@ -3833,4 +3934,22 @@ html body .u-footer__heading {
 html body quick-order-list-remove-button .button {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* ---------- Room above and below ---------- */
+
+/* A control reached with Tab stops clear of the header, and on the order pad
+   of the total under it. */
+.u-product-section :is(a, button, input, select),
+.order-pad__qty {
+  scroll-margin-top: calc(var(--header-height, 0px) + 24px);
+}
+
+.order-pad__qty {
+  scroll-margin-bottom: 120px;
+}
+
+cart-items.is-empty,
+#ProductGridContainer {
+  padding-bottom: 32px;
 }

@@ -289,6 +289,13 @@
     {%- unless settings.type_header_font.system? -%}
       {% comment %}theme-check-disable AssetPreload{% endcomment %}
       <link rel="preload" as="font" href="{{ settings.type_header_font | font_url }}" type="font/woff2" crossorigin>
+      {%- if request.page_type == 'index' or request.page_type == 'product' or template == 'collection.colorfill' -%}
+        {%- comment -%} The weight these pages' h1 is set in. {%- endcomment -%}
+        {%- assign title_font = settings.type_header_font | font_modify: 'weight', '800' -%}
+        {%- if title_font -%}
+          <link rel="preload" as="font" href="{{ title_font | font_url }}" type="font/woff2" crossorigin>
+        {%- endif -%}
+      {%- endif -%}
       {% comment %}theme-check-enable AssetPreload{% endcomment %}
     {%- endunless -%}
 

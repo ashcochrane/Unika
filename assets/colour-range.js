@@ -661,6 +661,9 @@
                       finish();
                     } else {
                       this.refused(result, before, variant, who, finish);
+                      // Under the last card on a phone the reason can lie behind the cart bar.
+                      var message = button.closest('[data-u-colour]').querySelector('[data-u-colour-message]');
+                      if (message && !message.hidden) message.scrollIntoView({ block: 'nearest' });
                     }
                   }),
             );

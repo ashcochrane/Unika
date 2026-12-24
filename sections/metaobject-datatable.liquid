@@ -18,6 +18,28 @@
     assign orderable = collections.colorfill
   endif
 -%}
+{%- capture variant_map -%}
+  {%- if orderable != blank and orderable.products_count > 0 -%}
+    {%- render 'variant-code-map', collection_handle: orderable.handle -%}
+  {%- else -%}
+    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
+  {%- endif -%}
+{%- endcapture -%}
+{%- liquid
+  # The codes this buyer can add now, as ";CF081;CF402;", so the ColorFill tick
+  # and the Add button beside it always agree. In the map each code comes just
+  # before its id and "available": "CF081":{"id":1,"available":true
+  assign in_stock_codes = ';'
+  assign map_parts = variant_map | split: '"available":true'
+  for part in map_parts
+    if forloop.last
+      break
+    endif
+    assign marks = part | split: '"'
+    assign code_at = marks.size | minus: 4
+    assign in_stock_codes = in_stock_codes | append: marks[code_at] | append: ';'
+  endfor
+-%}
 {%- comment -%} A colour with no variant in the map: outers-only buyers may see it sold as Singles elsewhere. {%- endcomment -%}
 {%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
 <script
@@ -27,11 +49,7 @@
     data-missing="Not sold in outers"
   {% endif %}
 >
-  {%- if orderable != blank and orderable.products_count > 0 -%}
-    {%- render 'variant-code-map', collection_handle: orderable.handle -%}
-  {%- else -%}
-    {%- render 'variant-code-map', product_handles: section.settings.orderable_handles -%}
-  {%- endif -%}
+  {{ variant_map }}
 </script>
 
 {% # theme-check-disable PaginationSize %}
@@ -126,7 +144,8 @@
                       </span>
                     {%- endif -%}
                   </td>
-                  {% if referenced_metaobject.colorfill_in_stock %}
+                  {%- assign cf_needle = ';' | append: cf_code | append: ';' -%}
+                  {% if cf_code != blank and in_stock_codes contains cf_needle %}
                     <td class="colour-matcher-tick">&#10004;</td>
                   {% else %}
                     <td />
