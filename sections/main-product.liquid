@@ -92,7 +92,9 @@
     assign u_crumb_name = product.title
     assign u_crumb_collection = collection
     if u_is_colour
-      assign u_crumb_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+      capture u_crumb_name
+        render 'colour-name', title: product.title
+      endcapture
       assign u_crumb_collection = collections.colorfill
     endif
     assign u_match_block = section.blocks | where: 'type', 'colorfill_matches' | first

@@ -1,10 +1,6 @@
 {% comment %}
-  paginate by 300 exceeds the documented Shopify maximum of 250, but is load-bearing:
-  there are 299 laminate entries and all of them must reach the page, because
-  assets/matcher-table.js searches client-side over whatever was rendered. Dropping to 250 hides 49.
-
-  WARNING: at 299/300 this is one entry away from silently truncating. Before adding
-  more laminates, this section needs reworking — see CLAUDE.md.
+  Every laminate must reach the page, because assets/matcher-table.js searches
+  over whatever was rendered: snippets/laminate-page-size.liquid says how many.
 {% endcomment %}
 {%- comment -%}
   The Add buttons read their variants from a collection (default `colorfill`) so
@@ -61,8 +57,10 @@
 -%}
 {% render 'colour-matcher-variants', map: variant_map %}
 
+{%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+{%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
 {% # theme-check-disable PaginationSize %}
-{% paginate shop.metaobjects.laminates.values by 300 %}
+{% paginate shop.metaobjects.laminates.values by laminate_page_size %}
   {% assign metaobjects = shop.metaobjects.laminates.values %}
   {% assign count = shop.metaobjects.laminates.values_count %}
 

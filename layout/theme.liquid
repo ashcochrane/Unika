@@ -289,7 +289,11 @@
     {%- unless settings.type_header_font.system? -%}
       {% comment %}theme-check-disable AssetPreload{% endcomment %}
       <link rel="preload" as="font" href="{{ settings.type_header_font | font_url }}" type="font/woff2" crossorigin>
-      {%- if request.page_type == 'index' or request.page_type == 'product' or template == 'collection.colorfill' -%}
+      {%- if request.page_type == 'index'
+        or request.page_type == 'product'
+        or template == 'collection.colorfill'
+        or template == 'collection.topseal'
+      -%}
         {%- comment -%} The weight these pages' h1 is set in. {%- endcomment -%}
         {%- assign title_font = settings.type_header_font | font_modify: 'weight', '800' -%}
         {%- if title_font -%}
@@ -323,6 +327,8 @@
     {%- if settings.cart_type == 'drawer' -%}
       {%- render 'cart-drawer' -%}
     {%- endif -%}
+
+    {%- render 'laminate-limit-notice' -%}
 
     {% sections 'header-group' %}
     {%- render 'company-location-picker' -%}

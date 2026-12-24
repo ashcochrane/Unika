@@ -154,7 +154,14 @@
   if (!root) return;
 
   var brandsEl = root.querySelector('[data-u-brands]');
-  if (brandsEl) brandsEl.textContent = brandLine(brandsFromRanges(JSON.parse(brandsEl.dataset.ranges)));
+  if (brandsEl) {
+    try {
+      brandsEl.textContent = brandLine(brandsFromRanges(JSON.parse(brandsEl.dataset.ranges)));
+    } catch (error) {
+      // The line stays as rendered; the search does not depend on it.
+      console.error('[home-matcher] ranges are not valid JSON', error);
+    }
+  }
 
   if (!window.UnikaColour) return;
 

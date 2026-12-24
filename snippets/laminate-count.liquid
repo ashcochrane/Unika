@@ -8,8 +8,10 @@
   {%- capture laminate_count -%}{%- render 'laminate-count' -%}{%- endcapture -%}
 {%- endcomment -%}
 {%- assign count = 0 -%}
+{%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+{%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
 {% # theme-check-disable PaginationSize %}
-{%- paginate shop.metaobjects.laminates.values by 300 -%}
+{%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
   {%- for laminate in shop.metaobjects.laminates.values -%}
     {%- assign colorfill_code = laminate.reference.value.colorfill_code | strip -%}
     {%- if colorfill_code != blank -%}

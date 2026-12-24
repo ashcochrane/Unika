@@ -1,5 +1,5 @@
 /**
- * Colour Matcher — add matched ColorFill products to the cart.
+ * Colour Matcher: add matched ColorFill products to the cart.
  *
  * Reads a { code: {id, available, title, price, note} } map rendered by Liquid
  * (snippets/variant-code-map.liquid), or built by assets/colour-sold-out.js on
@@ -45,7 +45,7 @@
       label: kind === 'retry' ? 'Try again' : 'Add',
       state: '',
       disabled: false,
-      title: variant.title ? 'Add ' + variant.title + ' — ' + variant.price : '',
+      title: variant.title ? 'Add ' + variant.title + ', ' + variant.price : '',
       message: message,
     };
   }

@@ -330,8 +330,9 @@
     endif
     assign codes = codes | strip
 
-    # The colour from "ColorFill – Light Stone" or "TopSeal Cartridge - Black", as main-product does.
-    assign colour_name = colour.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+    capture colour_name
+      render 'colour-name', title: colour.title
+    endcapture
 
     if default_state == 'in' and lead_variant == null
       assign lead_variant = default_variant

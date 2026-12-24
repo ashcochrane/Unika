@@ -17,16 +17,19 @@
 <div class="isolate{% unless section.settings.full_width %} page-width{% endunless %}">
   <div class="rich-text content-container color-{{ section.settings.color_scheme }} gradient{% if section.settings.full_width %} rich-text--full-width content-container--full-width{% endif %} section-{{ section.id }}-padding">
     <div class="rich-text__wrapper rich-text__wrapper--{{ section.settings.desktop_content_position }}{% if section.settings.full_width %} page-width{% endif %}">
+      {%- assign has_title = false -%}
       <div class="rich-text__blocks {{ section.settings.content_alignment }}">
         {%- for block in section.blocks -%}
           {%- case block.type -%}
             {%- when 'heading' -%}
               {%- liquid
                 # The large heading that opens a page is its title (those
-                # templates turn the page's own title section off).
+                # templates turn the page's own title section off). With any
+                # section before this one, or a second such heading, it is not.
                 assign heading_tag = 'h2'
-                if request.page_type == 'page' and section.index == 1 and block.settings.heading_size == 'h1'
+                if request.page_type == 'page' and section.index == 1 and block.settings.heading_size == 'h1' and has_title == false
                   assign heading_tag = 'h1'
+                  assign has_title = true
                 endif
               -%}
               <{{ heading_tag }}

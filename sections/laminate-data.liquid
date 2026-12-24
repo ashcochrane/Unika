@@ -6,13 +6,13 @@
   ts TopSeal code. Each value goes through the json filter on its own, so names
   with quotes or & stay valid.
 
-  paginate by 300 exceeds the documented maximum of 250, but there are 299
-  laminates and a plain loop or `by 250` drops the last 49. Same reliance as
-  metaobject-datatable and colorfill-hex-map. data-count is the metaobject total,
+  How many it reads is in snippets/laminate-page-size.liquid. data-count is the metaobject total,
   so callers can check the array is complete.
 {% endcomment %}
+{%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+{%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
 {% # theme-check-disable PaginationSize %}
-{%- paginate shop.metaobjects.laminates.values by 300 -%}
+{%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
   <div data-count="{{ shop.metaobjects.laminates.values_count }}" hidden>
     <script type="application/json" id="LaminateData">
       [

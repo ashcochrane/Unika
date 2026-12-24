@@ -1,0 +1,12 @@
+{%- comment -%}
+  A colour's own name from its product title: "Light Stone" from
+  "ColorFill – Light Stone", "Black" from "TopSeal Cartridge - Black". Not
+  escaped.
+
+  Accepts:
+  - title: {String} the stored product title
+
+  Usage:
+  {%- capture colour_name -%}{%- render 'colour-name', title: product.title -%}{%- endcapture -%}
+{%- endcomment -%}
+{{- title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip -}}

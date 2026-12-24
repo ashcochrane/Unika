@@ -18,22 +18,18 @@
 {% endcomment %}
 
 {%- liquid
-  assign codes = ';'
-  for variant in product.variants
-    assign parts = variant.sku | split: '-'
-    if parts.size > 1
-      assign code = parts[1] | strip | upcase | replace_first: 'CB', 'CF'
-      assign needle = ';' | append: code | append: ';'
-      unless codes contains needle
-        assign codes = codes | append: code | append: ';'
-      endunless
-    endif
-  endfor
+  # As tube codes: the laminates name those.
+  capture codes
+    render 'product-codes', product: product
+  endcapture
+  assign codes = codes | replace: ';CB', ';CF'
 -%}
 
 {%- capture matches -%}
+  {%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+  {%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
   {% # theme-check-disable PaginationSize %}
-  {%- paginate shop.metaobjects.laminates.values by 300 -%}
+  {%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
     {%- for laminate in shop.metaobjects.laminates.values -%}
       {%- assign cf_code = laminate.reference.value.colorfill_code | strip | upcase -%}
       {%- if cf_code != blank -%}

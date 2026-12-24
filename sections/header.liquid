@@ -58,7 +58,13 @@
           data-loading-text="{{ 'accessibility.loading' | t }}"
         {% endif %}
       >
-        <form action="{{ routes.search_url }}" method="get" role="search" class="u-search__form search">
+        <form
+          action="{{ routes.search_url }}"
+          method="get"
+          role="search"
+          aria-label="Search the store"
+          class="u-search__form search"
+        >
           <label class="visually-hidden" for="u-header-search-input">{{ 'general.search.search' | t }}</label>
           <button type="submit" class="u-search__submit" aria-label="{{ 'general.search.search' | t }}">
             <svg

@@ -68,14 +68,10 @@
           {%- continue -%}
         {%- endunless -%}
         {%- liquid
-          assign code = ''
-          for variant in product.variants
-            assign sku_parts = variant.sku | split: '-'
-            if sku_parts.size > 1
-              assign code = sku_parts[1] | strip | upcase
-              break
-            endif
-          endfor
+          capture codes
+            render 'product-codes', product: product
+          endcapture
+          assign code = codes | split: ';' | slice: 1 | first
           if code == blank
             continue
           endif
@@ -110,8 +106,9 @@
             assign sort_key = hex | color_brightness | times: 100 | round | times: -1 | plus: 199999
           endif
 
-          # The colour from "ColorFill – Light Stone", as the range page does.
-          assign colour_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
+          capture colour_name
+            render 'colour-name', title: product.title
+          endcapture
         -%}
         {{- sort_key -}}
         |~|
@@ -163,8 +160,10 @@
 {%- endcomment -%}
 {%- assign range_mark = '|~|' -%}
 {%- capture laminate_records -%}
+  {%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+  {%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
   {% # theme-check-disable PaginationSize %}
-  {%- paginate shop.metaobjects.laminates.values by 300 -%}
+  {%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
     {%- for laminate in shop.metaobjects.laminates.values -%}
       {%- capture laminate_range -%}{%- render 'laminate-brand', range: laminate.range.value -%}{%- endcapture -%}
       {%- assign laminate_cf = laminate.reference.value.colorfill_code | strip -%}
@@ -228,7 +227,7 @@
         <p class="u-hero__lede">{{ section.settings.lede | escape }}</p>
       {%- endif -%}
 
-      <form action="{{ matcher_url }}" method="get" role="search" data-u-match-form>
+      <form action="{{ matcher_url }}" method="get" role="search" aria-label="Find a laminate" data-u-match-form>
         <label class="visually-hidden" for="HomeMatcherInput-{{ section.id }}">Laminate name or code</label>
         <div class="u-find__field">
           <svg

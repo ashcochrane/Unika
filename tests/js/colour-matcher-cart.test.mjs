@@ -21,7 +21,7 @@ test('matcher Add: an available colour with no failure can be added', () => {
   assert.deepEqual(view(inStock), { label: 'Add', state: '', disabled: false, title: '', message: '' });
   assert.equal(
     view({ ...inStock, title: 'ColorFill – Black', price: '$13.38 NZD' }).title,
-    'Add ColorFill – Black — $13.38 NZD',
+    'Add ColorFill – Black, $13.38 NZD',
   );
 });
 

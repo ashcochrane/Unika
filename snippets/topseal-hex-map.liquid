@@ -13,14 +13,14 @@
     {%- endif -%}
 
   Only topseal_code / topseal_hex are read, so no ColorFill code can collide with
-  a TopSeal key. Paginated by 300 for the same reason as colorfill-hex-map: there
-  are 299 laminates and a plain loop stops at 250. Never render this inside
-  another paginate tag.
+  a TopSeal key. Never render this inside another paginate tag.
 {% endcomment %}
 
 {%- assign map = '' -%}
+{%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+{%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
 {% # theme-check-disable PaginationSize %}
-{%- paginate shop.metaobjects.laminates.values by 300 -%}
+{%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
   {%- liquid
     for laminate in shop.metaobjects.laminates.values
       assign match = laminate.reference.value

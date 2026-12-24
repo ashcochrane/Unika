@@ -1,0 +1,25 @@
+{%- comment -%}
+  The codes a product sells, as ";CF081;CB081;": each once, in variant order,
+  upper case. A SKU is "<internal>-<code>[-<pack>]", e.g. "71101122-CF081-1". A
+  product with no codes gives ";".
+
+  Accepts:
+  - product: {Product}
+
+  Usage:
+  {%- capture codes -%}{%- render 'product-codes', product: product -%}{%- endcapture -%}
+  {%- assign first_code = codes | split: ';' | slice: 1 | first -%}
+{%- endcomment -%}
+{%- liquid
+  assign codes = ';'
+  for variant in product.variants
+    assign code = variant.sku | split: '-' | slice: 1 | first | strip | upcase
+    assign needle = code | append: ';' | prepend: ';'
+    if code != blank
+      unless codes contains needle
+        assign codes = codes | append: code | append: ';'
+      endunless
+    endif
+  endfor
+-%}
+{{- codes -}}

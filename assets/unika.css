@@ -285,6 +285,15 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   white-space: normal;
 }
 
+/* Only in the theme editor (snippets/laminate-limit-notice.liquid). */
+.u-editor-notice {
+  margin: 0;
+  padding: 12px 24px;
+  background: var(--u-red);
+  color: #ffffff;
+  font-weight: 700;
+}
+
 /* Every form field, on every page: the look of the header's search field.
    Dawn's fields draw their border on a box around the input, which goes; the
    html body prefix outranks its focus rules and those of datatables.css. The

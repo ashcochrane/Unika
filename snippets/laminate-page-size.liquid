@@ -1,0 +1,17 @@
+{% comment %}
+  How many laminates a page reads: the one page size for every
+  `paginate shop.metaobjects.laminates.values`. Prints a number, nothing else.
+
+  Shopify documents "between 1 and 250" for paginate, and there are more
+  laminates than that. It has always given more than 250 metaobjects when asked
+  for them, and every reader here relies on it: at 250 the last ones would be
+  missing from the colour matcher, the home search and the colour pages. A
+  laminate past this number is not read; snippets/laminate-limit-notice.liquid
+  says so in the theme editor.
+
+  Usage:
+  {%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+  {%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
+  {%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
+{% endcomment %}
+{{- 300 -}}

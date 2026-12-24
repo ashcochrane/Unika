@@ -57,7 +57,7 @@
 
         assign label = target.title
         if target.variants.size > 1
-          assign label = target.title | append: ' — ' | append: chosen.title
+          assign label = target.title | append: ', ' | append: chosen.title
         endif
       -%}
       {%- if compact -%}

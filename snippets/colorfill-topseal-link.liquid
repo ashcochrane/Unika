@@ -19,25 +19,21 @@
 {% endcomment %}
 
 {%- liquid
-  assign codes = ';'
-  for variant in product.variants
-    assign parts = variant.sku | split: '-'
-    if parts.size > 1
-      assign code = parts[1] | strip | upcase | replace_first: 'CB', 'CF'
-      assign needle = ';' | append: code | append: ';'
-      unless codes contains needle
-        assign codes = codes | append: code | append: ';'
-      endunless
-    endif
-  endfor
+  # As tube codes: the laminates name those.
+  capture codes
+    render 'product-codes', product: product
+  endcapture
+  assign codes = codes | replace: ';CB', ';CF'
 
   # ';TS290114=#DEDCD6;' entries, in the order the laminates name them
   assign topseals = ';'
   assign shown = 0
 -%}
 
+{%- capture laminate_page_size -%}{%- render 'laminate-page-size' -%}{%- endcapture -%}
+{%- assign laminate_page_size = laminate_page_size | plus: 0 -%}
 {% # theme-check-disable PaginationSize %}
-{%- paginate shop.metaobjects.laminates.values by 300 -%}
+{%- paginate shop.metaobjects.laminates.values by laminate_page_size -%}
   {%- liquid
     for laminate in shop.metaobjects.laminates.values
       assign match = laminate.reference.value

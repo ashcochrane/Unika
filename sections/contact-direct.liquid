@@ -43,6 +43,7 @@
                 call {% render 'phone-link', phone: phone, class: '' -%}
                 {%- if hours != blank -%}, weekdays {{ hours | escape }}{%- endif -%}
               {%- endif -%}
+              .
             </p>
           </div>
         </div>
