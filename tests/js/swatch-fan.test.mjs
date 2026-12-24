@@ -747,7 +747,12 @@ test('anything the pointer did during a stall comes before the decision and call
     press: (fan) => fan.onPointerDown(mouse),
     scroll: (fan) => fan.onScroll(),
     enter: (fan) => fan.onPointerEnter(mouse),
-    change: (fan) => fan.stopHover(),
+    // An arrow press; choose() is what every other change goes through too.
+    change: (fan) => {
+      Object.assign(fan, { cards: [0, 1, 2, 3, 4], target: 0, motion: { matches: true } });
+      Object.assign(fan, { select() {}, arrive() {} });
+      fan.step(1);
+    },
   };
   Object.keys(causes).forEach((cause) => {
     const tools = fanClass();

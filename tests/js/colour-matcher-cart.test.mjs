@@ -30,16 +30,16 @@ test('matcher Add: a product with no stock is Sold out, no product is Not stocke
   assert.equal(soldOut.label, 'Sold out');
   assert.equal(soldOut.disabled, true);
   const none = view(undefined);
-  assert.equal(none.title, 'Not stocked');
+  assert.equal(none.label, 'Not stocked');
   assert.equal(none.disabled, true);
 });
 
 test('matcher Add: a code with no variant this buyer may add offers nothing and says why truly', () => {
   // An outers-only buyer: the colour may well be stocked, in Singles.
   const none = JSON.parse(JSON.stringify(addView(undefined, undefined, '', 'Not sold in outers')));
-  assert.equal(none.title, 'Not sold in outers');
+  // As the button's own text: a title is never seen on a touch screen.
+  assert.equal(none.label, 'Not sold in outers');
   assert.equal(none.disabled, true);
-  assert.notEqual(none.label, 'Add');
 });
 
 test("matcher Add: a stock refusal shows the store's sentence and stays disabled", () => {
@@ -274,5 +274,5 @@ test('matcher Add: a colour being added reads Adding, one just added reads Added
   assert.equal(view(inStock, undefined, 'added').state, 'success');
   assert.equal(view(inStock, undefined, 'added').disabled, true);
   // No product, no add: the phase cannot make one.
-  assert.equal(view(undefined, undefined, 'busy').label, 'Enquire');
+  assert.equal(view(undefined, undefined, 'busy').label, 'Not stocked');
 });

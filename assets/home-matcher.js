@@ -82,7 +82,7 @@
   }
 
   /* What the results panel shows. The link always carries the query: the full
-     matcher searches other columns and may find what this search did not. */
+     matcher searches the same fields, and lists every match, not only the first few. */
   function panelState(url, query, searching, loaded, found) {
     return {
       open: searching,

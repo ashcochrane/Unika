@@ -1,0 +1,23 @@
+{% comment %}
+  The #ColourMatcherVariants map that assets/colour-matcher-cart.js and
+  assets/home-matcher.js read, with the words for a colour that is not in it.
+  A colour has no variant in the map when this buyer may not add it. For a buyer
+  of outers only, that colour may well be sold as Singles to others, so for them
+  it reads "Not sold in outers"; the scripts say "Not stocked" to everyone else.
+
+  Accepts:
+  - map: {String} the JSON from snippets/variant-code-map.liquid
+
+  Usage:
+  {% render 'colour-matcher-variants', map: variant_map %}
+{% endcomment %}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+<script
+  id="ColourMatcherVariants"
+  type="application/json"
+  {% if au_trade contains 'true' %}
+    data-missing="Not sold in outers"
+  {% endif %}
+>
+  {{ map }}
+</script>

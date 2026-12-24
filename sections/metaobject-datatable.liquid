@@ -40,17 +40,7 @@
     assign in_stock_codes = in_stock_codes | append: marks[code_at] | append: ';'
   endfor
 -%}
-{%- comment -%} A colour with no variant in the map: outers-only buyers may see it sold as Singles elsewhere. {%- endcomment -%}
-{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
-<script
-  id="ColourMatcherVariants"
-  type="application/json"
-  {% if au_trade contains 'true' %}
-    data-missing="Not sold in outers"
-  {% endif %}
->
-  {{ variant_map }}
-</script>
+{% render 'colour-matcher-variants', map: variant_map %}
 
 {% # theme-check-disable PaginationSize %}
 {% paginate shop.metaobjects.laminates.values by 300 %}

@@ -58,6 +58,14 @@ if (!customElements.get('quick-add-modal')) {
         this.removeGalleryListSemantic(productElement);
         this.updateImageSizes(productElement);
         this.preventVariantURLSwitching(productElement);
+        this.nameForQuickView(productElement);
+      }
+
+      // Something the quick view shows less of can carry its shorter name.
+      nameForQuickView(productElement) {
+        productElement.querySelectorAll('[data-quick-add-label]').forEach((element) => {
+          element.setAttribute('aria-label', element.dataset.quickAddLabel);
+        });
       }
 
       preventVariantURLSwitching(productElement) {

@@ -26,10 +26,14 @@
   opacity: 0.7;
 }
 
-.colour-matcher-add[data-state='unstocked'] {
-  opacity: 0.45;
-  border-style: dashed;
-  cursor: default;
+/* Words in place of a button: why this colour cannot be added. */
+html body .colour-matcher-add[data-state='unstocked']:disabled {
+  padding-right: 0;
+  padding-left: 0;
+  border-color: transparent;
+  background: none;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 /* Hex cells show the shared laminate chip. */

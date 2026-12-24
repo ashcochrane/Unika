@@ -15,15 +15,15 @@
   'use strict';
 
   /* What an Add button shows. variant is its entry in the map, or undefined
-     when there is none this buyer may add, which missing puts in words (by
-     default that no product sells the colour); failure is the last addFailure() for it;
+     when there is none this buyer may add. Then the button shows why, which is
+     missing (by default that no product sells the colour), as its only text; failure is the last addFailure() for it;
      phase is 'busy' while that colour is being added and 'added' just after.
      Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
   function addView(variant, failure, phase, missing) {
     const kind = failure ? failure.kind : '';
     const message = failure && kind !== 'retry' ? failure.message : '';
     if (!variant) {
-      return { label: 'Enquire', state: 'unstocked', disabled: true, title: missing || 'Not stocked', message: '' };
+      return { label: missing || 'Not stocked', state: 'unstocked', disabled: true, title: '', message: '' };
     }
     if (phase === 'busy') return { label: 'Adding', state: 'busy', disabled: true, title: '', message: '' };
     if (phase === 'added') return { label: 'Added', state: 'success', disabled: true, title: '', message: '' };

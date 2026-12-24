@@ -25,6 +25,9 @@
     pictures that repeat the swatch (snippets/colour-flat-photos.liquid). Pass
     the lightbox the same.
 
+  The gallery's name says "and photos" when there are some; assets/quick-add.js
+  swaps in the shorter name, for the quick view shows none.
+
   In the quick view the thumbnails go, and so does the caption's mention of the
   laminates, which that view leaves out.
 
@@ -54,7 +57,12 @@
   assign shown_photos = shown | split: ','
 -%}
 
-<colour-gallery class="u-gallery" role="group" aria-label="{{ name | escape }}, colour sample">
+<colour-gallery
+  class="u-gallery"
+  role="group"
+  aria-label="{{ name | escape }}, colour sample{% if shown_photos.size > 0 %} and photos{% endif %}"
+  data-quick-add-label="{{ name | escape }}, colour sample"
+>
   <div class="u-gallery__well" id="ColourGallery-{{ section_id }}">
     <div class="u-gallery__slide u-gallery__slide--swatch" data-gallery-slide>
       {% render 'swatch-card', hex: colour_hex, name: name, code: colour_code, size: 'lg', label: true, on: 'slate' %}
