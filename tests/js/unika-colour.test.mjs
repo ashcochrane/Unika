@@ -32,11 +32,11 @@ const rows = [
 test('matches name, range and code, case-insensitively', () => {
   assert.deepEqual(
     matchLaminates(rows, ' concrete ', 3).map((r) => r.c),
-    ['F274', 'F279'],
+    ['F279', 'F274'],
   );
   assert.deepEqual(
     matchLaminates(rows, 'egger', 1).map((r) => r.c),
-    ['F274'],
+    ['F279'],
   );
   assert.deepEqual(
     matchLaminates(rows, 'f279', 3).map((r) => r.c),
@@ -79,6 +79,22 @@ test('the words together come before the words apart', () => {
   assert.deepEqual(
     matchLaminates(rows2, 'natural oak', 5).map((r) => r.n),
     ['Rustic Natural Oak', 'Oak Natural'],
+  );
+});
+test('of matches as good as each other, those that can be added now come first', () => {
+  const concrete = [
+    { n: 'Limed Concrete', r: 'Formica', c: '1' },
+    { n: 'Dark Concrete', r: 'Prime', c: '2', stocked: false, soldOut: true },
+    { n: 'Concrete', r: 'Egger', c: '3' },
+    { n: 'Concrete Pearl', r: 'Egger', c: '4' },
+    { n: 'Light Concrete', r: 'Prime', c: '5', stocked: true },
+    { n: 'Concrete Slate', r: 'Egger', c: '6', stocked: true },
+    { n: 'Grey Concrete', r: 'Prime', c: '7', stocked: true },
+  ];
+  // The exact name still leads, though it is not stocked: relevance first.
+  assert.deepEqual(
+    matchLaminates(concrete, 'concrete', 7).map((r) => r.c),
+    ['3', '6', '4', '5', '7', '1', '2'],
   );
 });
 test('blank query returns stocked rows only, up to the limit', () => {

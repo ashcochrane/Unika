@@ -19,6 +19,7 @@ const {
   hoverIntent,
   clickOutcome,
   refusalNote,
+  mostVisible,
 } = sandbox.module.exports;
 
 function loadShared() {
@@ -771,4 +772,58 @@ test('a refusal for a colour no longer in front says which colour and why', () =
     refusalNote(card, lost),
     'Soft White CF081: The cart did not answer. Check your cart before trying again.',
   );
+});
+
+test('how many cards a deck may show each side: a small one shows every card', () => {
+  assert.equal(mostVisible(1), 0);
+  assert.equal(mostVisible(2), 1);
+  assert.equal(mostVisible(3), 1);
+  // From four up a card must be hidden before it crosses behind.
+  assert.equal(mostVisible(4), 1);
+  assert.equal(mostVisible(5), 1);
+  assert.equal(mostVisible(6), 2);
+  assert.equal(mostVisible(22), 10);
+});
+
+test('in a deck of two or three every card is in view, whichever is in front', () => {
+  [2, 3].forEach((n) => {
+    for (let front = 0; front < n; front++) {
+      for (let i = 0; i < n; i++) {
+        const state = cardState(wrapOffset(i, front, n), { visible: mostVisible(n) });
+        assert.equal(state.opacity, 1, `card ${i} of ${n}, ${front} in front`);
+        assert.equal(state.ghost, 0);
+      }
+    }
+  });
+});
+
+test('a small deck changes at once, with no frame in which a card is half way', () => {
+  const { Fan, frames } = fanClass();
+  const make = (count) => {
+    const seen = [];
+    const fan = Object.assign(Object.create(Fan.prototype), {
+      cards: Array.from({ length: count }, () => ({})),
+      index: 0,
+      target: 0,
+      position: 0,
+      onScreen: true,
+      frame: 0,
+      hoverTimer: 0,
+      hoverFrame: 0,
+      pointer: { x: 0, y: 0 },
+      motion: { matches: false },
+      intent: hoverIntent(),
+      select(index) {
+        this.index = index;
+      },
+      arrive: () => seen.push('arrive'),
+    });
+    fan.tick = () => {};
+    fan.step(1);
+    return seen;
+  };
+  assert.deepEqual(make(3), ['arrive']);
+  assert.equal(frames.size, 0);
+  assert.deepEqual(make(4), []);
+  assert.equal(frames.size, 1);
 });

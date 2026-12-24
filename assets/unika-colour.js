@@ -66,7 +66,8 @@
 
   /* Rows are {n: name, r: range, c: code, cf: ColorFill code, ts: TopSeal code,
      stocked: boolean}. A blank query lists the stocked rows; otherwise the best
-     matches (matchRank) come first, in the rows' own order where they tie. */
+     matches (matchRank) come first. Where they tie the stocked rows lead, and
+     then it is the rows' own order. */
   function matchLaminates(rows, query, limit) {
     var needle = String(query).trim().toLowerCase();
     if (!needle) {
@@ -76,10 +77,11 @@
         })
         .slice(0, limit);
     }
-    var ranks = [[], [], [], []];
+    // Two lists a rank: its stocked rows, then the others.
+    var ranks = [[], [], [], [], [], [], [], []];
     rows.forEach(function (row) {
       var rank = matchRank(row, needle);
-      if (rank !== -1) ranks[rank].push(row);
+      if (rank !== -1) ranks[rank * 2 + (row.stocked === true ? 0 : 1)].push(row);
     });
     return [].concat.apply([], ranks).slice(0, limit);
   }

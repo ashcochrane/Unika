@@ -109,7 +109,8 @@
           "type": "step",
           "settings": {
             "title": "Look up the laminate",
-            "text": "By name, range or code, on this page or in the full colour matcher."
+            "text": "By name, range or code, on this page or in the full colour matcher.",
+            "link": "shopify://pages/colour-matcher"
           }
         },
         "codes": {
@@ -123,7 +124,8 @@
           "type": "step",
           "settings": {
             "title": "Add them to the cart",
-            "text": "Or type the codes straight into the quick order pad."
+            "text": "Or type the codes straight into the quick order pad.",
+            "link": "shopify://pages/order-pad"
           }
         }
       },

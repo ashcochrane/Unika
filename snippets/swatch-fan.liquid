@@ -38,9 +38,13 @@
   assign front_fields = cards[front] | split: '|~|'
 
   # A card going round the back must be hidden before it crosses from one side
-  # to the other, so a short ring shows fewer cards each side (readVisible in
+  # to the other, so a short ring shows fewer cards each side. Two or three
+  # cards are all shown, and change places at once (mostVisible in
   # assets/swatch-fan.js).
   assign cap = count | divided_by: 2.0 | minus: 1 | floor | at_least: 0
+  if count == 2 or count == 3
+    assign cap = 1
+  endif
 -%}
 <swatch-fan class="u-fan" role="group" aria-label="ColorFill colours in stock" style="--fan-cap: {{ cap }}">
   <script>

@@ -42,8 +42,20 @@
   const REST_DELTA = 0.001; // positions
   const REST_SPEED = 0.01; // positions per second
 
+  const SMALL_DECK = 3; // up to this many cards the deck shows them all and does not turn
+
   const FLICK_S = 0.12; // a released drag carries on for this much of its speed
   const FLICK_MAX = 3; // and no more than this many positions
+
+  /* The most cards an n-card ring may show each side. A card going round the
+     back has to be hidden before it crosses from one side to the other, so a
+     ring keeps one position spare each side. A deck too small for that shows
+     every card and changes at once (SMALL_DECK). snippets/swatch-fan.liquid has
+     the same sum. */
+  function mostVisible(n) {
+    if (n <= SMALL_DECK) return n > 1 ? 1 : 0;
+    return Math.floor(n / 2 - 1);
+  }
 
   /* Signed distance of card i from the front of an n-card ring, the short way
      round: -n/2 <= d < n/2. */
@@ -279,6 +291,7 @@
     hoverIntent: hoverIntent,
     clickOutcome: clickOutcome,
     refusalNote: refusalNote,
+    mostVisible: mostVisible,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -552,7 +565,9 @@
         this.intent.changed(this.pointer.x, this.pointer.y, byHover === true, time);
         this.stopHover();
         this.resting = false;
-        if (this.motion.matches || !this.onScreen) this.arrive();
+        // With two or three cards there is nowhere to hide one on its way round.
+        const still = this.cards.length <= SMALL_DECK;
+        if (still || this.motion.matches || !this.onScreen) this.arrive();
         else this.kick();
       }
 
@@ -749,8 +764,7 @@
          less when the ring is too short to hide a card going round the back. */
       readVisible() {
         const styled = parseInt(getComputedStyle(this).getPropertyValue('--fan-visible'), 10);
-        const room = Math.floor(this.cards.length / 2 - 1);
-        this.visible = clamp(isNaN(styled) ? VISIBLE : styled, 0, Math.max(room, 0));
+        this.visible = clamp(isNaN(styled) ? VISIBLE : styled, 0, mostVisible(this.cards.length));
       }
 
       onMotionChange() {
@@ -877,7 +891,7 @@
         // during the press or after it.
         this.stopHover();
         this.intent.leave();
-        if (event.pointerType === 'mouse' || !event.isPrimary || this.cards.length < 2) return;
+        if (event.pointerType === 'mouse' || !event.isPrimary || this.cards.length <= SMALL_DECK) return;
         this.drag = {
           id: event.pointerId,
           x: event.clientX,

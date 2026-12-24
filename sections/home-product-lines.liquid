@@ -43,11 +43,22 @@
                 assign lowest = product.price_min
               endif
             endfor
+
+            # Width the photo is drawn at: it is fitted inside a box of at most
+            # 336 by 177 px from 990 px up, 405 by 214 px from 750 px, and 43 by
+            # 36% of the window below that, so its own shape decides.
+            assign image_shape = image.aspect_ratio | default: 1
+            assign width_wide = image_shape | times: 177 | ceil | at_most: 336
+            assign width_tablet = image_shape | times: 214 | ceil | at_most: 405
+            assign width_phone = image_shape | times: 36 | ceil | at_most: 43
           -%}
           <li {{ block.shopify_attributes }}>
             <a class="u-line" href="{{ line.url }}">
               <span class="u-line__well">
                 {%- if image != blank -%}
+                  {%- capture image_sizes -%}
+                    (min-width: 990px) {{ width_wide }}px, (min-width: 750px) {{ width_tablet }}px, {{ width_phone }}vw
+                  {%- endcapture -%}
                   {{
                     image
                     | image_url: width: 800
@@ -56,7 +67,7 @@
                       loading: 'lazy',
                       class: 'u-line__image',
                       widths: '200, 300, 400, 600, 800',
-                      sizes: '(min-width: 750px) 240px, 45vw'
+                      sizes: image_sizes
                   }}
                 {%- endif -%}
               </span>
