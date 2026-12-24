@@ -512,8 +512,7 @@
       // Rejects when the cart cannot be read; the caller decides what to show.
       readCart() {
         this.lastRead = Date.now();
-        var options = { headers: { Accept: 'application/json' }, cache: 'no-store' };
-        return window.UnikaColour.request(window.fetch.bind(window), this.root + 'cart.js', options, REQUEST_TIMEOUT).then((result) => {
+        return window.UnikaColour.readCart(window.fetch.bind(window), this.root, REQUEST_TIMEOUT).then((result) => {
           if (!result.ok || !result.body) throw new Error('cart.js returned ' + result.status);
           var cart = result.body;
           this.quantities = window.UnikaColour.cartQuantities(cart.items);

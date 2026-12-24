@@ -23,7 +23,7 @@ const {
 // The refusal classifier is shared with the matchers, in unika-colour.js.
 const shared = { module: { exports: {} }, AbortController, setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), shared);
-const { addFailure, cartQuantities, request } = shared.module.exports;
+const { addFailure, cartQuantities, request, readCart } = shared.module.exports;
 // Objects made inside the sandbox have another realm's prototype; copy them out.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -417,4 +417,14 @@ test('enqueue: a throwing recover does not stall the queue', async () => {
   );
   await queue;
   assert.deepEqual(order, ['next']);
+});
+
+test('readCart: asks for the cart itself, never a stored copy', async () => {
+  let asked;
+  const fetcher = async (url, options) => {
+    asked = { url, cache: options.cache };
+    return { ok: true, status: 200, json: async () => ({ items: [] }) };
+  };
+  assert.equal((await readCart(fetcher, '/en-au/', 1000)).ok, true);
+  assert.deepEqual(asked, { url: '/en-au/cart.js', cache: 'no-store' });
 });

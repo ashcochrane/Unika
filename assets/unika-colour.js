@@ -209,6 +209,11 @@
       });
   }
 
+  /* The cart as it is now, never a stored copy: request()'s {status, ok, body}. */
+  function readCart(fetcher, root, timeout) {
+    return request(fetcher, root + 'cart.js', { headers: { Accept: 'application/json' }, cache: 'no-store' }, timeout);
+  }
+
   var api = {
     colourFamily: colourFamily,
     labelTone: labelTone,
@@ -219,6 +224,7 @@
     addFailure: addFailure,
     cartQuantities: cartQuantities,
     request: request,
+    readCart: readCart,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.UnikaColour = api;

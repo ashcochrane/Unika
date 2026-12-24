@@ -176,14 +176,19 @@
                       nothing on their own. Their option name is "Quantity", which collides
                       with this table's own Quantity column and reads as though ten are
                       already in the box, so they are set as multiples instead. Titles that
-                      already read as names, like the ColorFill colours, are left alone.
+                      already read as names, like "500ml / 1", are left alone. The message
+                      after an order names the item as its row does.
                     endcomment
                     assign row_label = display_title
+                    assign item_name = display_title
                     if product.variants.size > 1
-                      assign row_label = variant.title
-                      assign title_as_number = variant.title | plus: 0
-                      if title_as_number > 0
+                      assign row_label = variant.title | escape
+                      assign title_as_number = variant.title | plus: 0 | append: ''
+                      if title_as_number == variant.title
                         assign row_label = '× ' | append: variant.title
+                        assign item_name = display_title | append: ' ' | append: row_label
+                      else
+                        assign item_name = display_title | append: ', ' | append: row_label
                       endif
                     endif
                   -%}
@@ -191,7 +196,7 @@
                   <tr
                     class="order-pad__row{% unless variant.available %} order-pad__row--out{% endunless %}"
                     data-order-pad-row
-                    data-search="{{ product.title | append: ' ' | append: variant.title | append: ' ' | append: variant.sku | downcase | escape }}"
+                    data-search="{{ product.title | append: ' ' | append: variant.title | append: ' ' | append: variant.sku | downcase | escape }} {{ display_title | downcase }}"
                   >
                     <td class="order-pad__col-item" data-label="Item">
                       {%- if chip != blank -%}
@@ -236,7 +241,7 @@
                           autocomplete="off"
                           data-order-pad-qty
                           data-variant-id="{{ variant.id }}"
-                          data-name="{{ display_title }}{% unless product.has_only_default_variant %}, {{ variant.title | escape }}{% endunless %}"
+                          data-name="{{ item_name }}"
                           data-price="{{ variant.price }}"
                         >
                       {%- else -%}

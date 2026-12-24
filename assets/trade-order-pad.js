@@ -39,24 +39,55 @@
       .join('; ');
   }
 
-  /* What to tell the buyer about those lines, or '' when all of them went in.
-     reason is the cart's own sentence. Its "Only 1 item was added" counts one
-     line of many, so beside our own list it would be wrong and is left out. */
-  function orderMessage(lines, reason) {
+  /* What to tell the buyer, or '' when the cart holds all there is to add.
+     lines is what settleOrder() gives; reason is the cart's own sentence. Its
+     "Only 1 item was added" counts one line of many, so beside our own list it
+     would be wrong and is left out. waiting is every line on the pad now, once
+     what went in is taken off: [{id, quantity, name}]. What it has beyond the
+     lines that were not added was typed after the order was sent. Not added
+     comes first: a long order may need scrolling to read. */
+  function orderMessage(lines, reason, waiting) {
     const added = lineList(lines, 'added');
     const left = lineList(lines, 'left');
-    if (!left) return '';
-    const why = /\badded\b/i.test(reason) ? '' : reason;
-    if (!added) return ['Nothing was added to your cart.', reason].filter(Boolean).join(' ');
+    const unsent = lineList(
+      waiting.map(function (line) {
+        const sent = lines.find(function (one) {
+          return one.id === line.id;
+        });
+        return { name: line.name, more: line.quantity - (sent ? sent.left : 0) };
+      }),
+      'more'
+    );
+    if (!left && !unsent) return '';
+    const said = left && !(added && /\badded\b/i.test(reason)) ? reason : '';
     return [
-      'Added to your cart: ' + added + '.',
-      'Not added: ' + left + '.',
-      [why, 'Only what was not added is still filled in on the list.'].filter(Boolean).join(' '),
-    ].join('\n');
+      added ? '' : ['Nothing was added to your cart.', said].filter(Boolean).join(' '),
+      added && left ? 'Not added: ' + left + '.' : '',
+      added ? said : '',
+      unsent ? 'Not sent yet: ' + unsent + '.' : '',
+      added ? 'Added to your cart: ' + added + '.' : '',
+      waiting.length > 0 && (added || unsent) ? 'What is not in your cart is still filled in on the list.' : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  /* Whether a row answers the search: every word typed is somewhere in its text
+     (lower case: the title as shown and as stored, the variant and its code), in
+     any order. A number of one or two digits must start a word, or "12" would
+     find every code with a 12 in it. */
+  function matchesSearch(text, query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.every(function (word) {
+      if (!/^\d{1,2}$/.test(word)) return text.indexOf(word) !== -1;
+      return text.split(/[^a-z0-9]+/).some(function (part) {
+        return part.indexOf(word) === 0;
+      });
+    });
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { settleOrder: settleOrder, orderMessage: orderMessage };
+    module.exports = { settleOrder: settleOrder, orderMessage: orderMessage, matchesSearch: matchesSearch };
     return;
   }
 
@@ -164,11 +195,11 @@
   /* Filter ----------------------------------------------------------------- */
 
   function applyFilter(term) {
-    const needle = term.trim().toLowerCase();
+    const needle = term.trim();
     let shown = 0;
 
     rows.forEach(function (row) {
-      const match = needle === '' || (row.dataset.search || '').indexOf(needle) !== -1;
+      const match = matchesSearch(row.dataset.search || '', needle);
       row.hidden = !match;
       if (match) shown += 1;
     });
@@ -265,11 +296,9 @@
   function readCart() {
     const shared = window.UnikaColour;
     const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-    return shared
-      .request(window.fetch.bind(window), root + 'cart.js', { headers: { Accept: 'application/json' } }, REQUEST_TIMEOUT)
-      .then(function (result) {
-        return result.ok && result.body ? shared.cartQuantities(result.body.items) : null;
-      });
+    return shared.readCart(window.fetch.bind(window), root, REQUEST_TIMEOUT).then(function (result) {
+      return result.ok && result.body ? shared.cartQuantities(result.body.items) : null;
+    });
   }
 
   function wait(ms) {
@@ -296,25 +325,24 @@
     refreshTally();
   }
 
-  /* Takes a cart read made after an order and leaves the pad holding only what
-     is still to be added. True when the whole order went in. */
-  function settle(order, after, reason) {
-    const lines = settleOrder(order.asked, order.before, after);
+  /* An order whose lines are known: the pad keeps only what is still to be
+     added. On to the cart when that is nothing; otherwise the buyer stays and is
+     told what is in the cart and what is not. */
+  function settle(lines, reason) {
     takeOff(lines);
-    const message = orderMessage(lines, reason);
-    if (message) showError(message);
+    const message = orderMessage(lines, reason, lineItems());
+    if (!message) {
+      window.location.href = cartUrl;
+      return;
+    }
+    showError(message);
     window.refreshCartCount(); // assets/global.js
-    return !message;
   }
 
   function anyAdded(order, after) {
     return settleOrder(order.asked, order.before, after).some(function (line) {
       return line.added > 0;
     });
-  }
-
-  function goToCart() {
-    window.location.href = cartUrl;
   }
 
   const UNKNOWN = 'The cart did not answer, so we cannot say what was added. Press the button again to check your cart first.';
@@ -333,8 +361,8 @@
       const order = unsettled;
       unsettled = null;
       if (anyAdded(order, now)) {
-        // The earlier order went in after all. Say so, and send nothing on this press.
-        if (settle(order, now, '')) goToCart();
+        // The earlier order went in after all: nothing is sent on this press.
+        settle(settleOrder(order.asked, order.before, now), '');
         return;
       }
     }
@@ -358,11 +386,10 @@
       REQUEST_TIMEOUT
     );
 
-    if (result.ok) {
+    // Only the cart's own JSON says so: any other page may come with a 200.
+    if (result.ok && result.body) {
       unsettled = null;
-      // Emptied first, so that coming Back to this page cannot send it again.
-      takeOff(settleOrder(order.asked, {}, askedQuantities(order.asked)));
-      goToCart();
+      settle(settleOrder(order.asked, {}, askedQuantities(order.asked)), '');
       return;
     }
 
@@ -377,7 +404,10 @@
     // A 422 is final. Without an answer the order may still land, so unless some
     // of it is in the cart it stays unsettled and the next press looks first.
     if (refused || anyAdded(order, after)) unsettled = null;
-    if (settle(order, after, refused ? String(reason) : 'The cart did not answer. Please try again.')) goToCart();
+    settle(
+      settleOrder(order.asked, order.before, after),
+      refused ? String(reason) : 'The cart did not answer. Please try again.'
+    );
   }
 
   function askedQuantities(asked) {
