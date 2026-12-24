@@ -287,7 +287,7 @@ html body .colour-matcher-add[data-state='success'] {
   box-shadow: none;
 }
 
-/* Red is for an Add that will work. Out of stock and Enquire read as plain outlines. */
+/* Red is for an Add that will work. Any other reads as a plain outline. */
 html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='success']) {
   border-color: var(--u-rule);
   background: var(--u-ground);
@@ -3908,7 +3908,7 @@ html body .u-footer__heading {
     margin-right: 12px;
   }
 
-  .facets-container .facet-filters__sort {
+  .facets-container .facet-filters__field .facet-filters__sort {
     min-height: 44px;
   }
 }

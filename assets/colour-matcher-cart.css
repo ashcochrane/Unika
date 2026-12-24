@@ -110,6 +110,18 @@ div.dt-container .dt-length select.dt-input {
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
 
+@media screen and (max-width: 767px) {
+  .colour-matcher-wrapper div.dt-container :is(.dt-length, .dt-search) {
+    text-align: left;
+  }
+
+  .colour-matcher-wrapper div.dt-container .dt-search input.u-input {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+  }
+}
+
 @media screen and (max-width: 749px) {
   #colour-matcher-table {
     font-size: 1.5rem;
