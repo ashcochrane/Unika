@@ -8,8 +8,11 @@
 
   Accepts:
   - title: {String} the stored title
+  - raw: {Boolean} leave it unescaped, for the t filter, which escapes what it
+    is given (optional)
 
   Usage, already escaped:
   {% render 'product-display-title', title: product.title %}
 {%- endcomment -%}
-{{- title | replace: ' - ', ' ' | replace: ' – ', ' ' | escape -}}
+{%- assign shown_title = title | replace: ' - ', ' ' | replace: ' – ', ' ' -%}
+{%- if raw -%}{{- shown_title -}}{%- else -%}{{- shown_title | escape -}}{%- endif -%}

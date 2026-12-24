@@ -239,9 +239,19 @@ html body div.dt-container .dt-length select.u-input {
     grid-column: 1 / -1;
   }
 
-  #colour-matcher-table tbody .hide-on-mobile:not(.u-matcher-colorfill-chip),
-  #colour-matcher-table tbody td:empty:not([data-label]) {
+  #colour-matcher-table tbody .hide-on-mobile:not(.u-matcher-colorfill-chip) {
     display: none;
+  }
+
+  /* Still a cell to a screen reader, or the ones after it would be read under
+     the wrong headings. */
+  #colour-matcher-table tbody td:empty:not([data-label], .hide-on-mobile) {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   #colour-matcher-table tbody .u-matcher-colorfill-chip {
@@ -309,6 +319,10 @@ html body div.dt-container .dt-length select.u-input {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  #colour-matcher-table :is(.u-matcher-colorfill, .u-matcher-topseal):empty::before {
+    content: attr(data-label) ' none';
   }
 
   /* The cell gives way to its button and, under the whole card, the reason. */

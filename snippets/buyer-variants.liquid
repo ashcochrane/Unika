@@ -1,11 +1,12 @@
 {% comment %}
-  The ids of the variants of a ColorFill colour that this buyer may add, as
+  The ids of the variants of a product that this buyer may add, as
   ";123;;456;", in stock or not. An AU trade buyer buys outers only, so for that
   buyer Singles, and a product with no options, are left out.
 
   The one place the outers-only rule is applied to variants. The code map
   (snippets/variant-code-map-entries.liquid), the range pages
-  (sections/colour-range.liquid), whether a colour is sold out on
+  (sections/colour-range.liquid), the order pad
+  (sections/trade-order-pad.liquid), whether a colour is sold out on
   its page and its card (snippets/buyer-can-buy.liquid) and the band of colours
   in stock (snippets/colorfill-siblings.liquid) all read it, so they cannot
   disagree.

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 // Theme scripts, run as classic scripts (see unika-colour.test.mjs).
-function load(file) {
-  const sandbox = { module: { exports: {} } };
+function load(file, globals) {
+  const sandbox = { module: { exports: {} }, ...globals };
   vm.runInNewContext(readFileSync(new URL('../../assets/' + file, import.meta.url), 'utf8'), sandbox);
   return sandbox.module.exports;
 }
@@ -57,12 +57,12 @@ test("matcher Add: a stock refusal shows the store's sentence and stays disabled
   assert.equal(soldOut.message, "The product 'ColorFill – Brown' is already sold out.");
 });
 
-test('matcher Add: a network or server failure keeps Try again and can be pressed', () => {
+test('matcher Add: a network or server failure says to check the cart and can be pressed again', () => {
   for (const failure of [addFailure(0, null), addFailure(503, null)]) {
     const failed = view(inStock, failure);
     assert.equal(failed.label, 'Try again');
     assert.equal(failed.disabled, false);
-    assert.equal(failed.message, '');
+    assert.equal(failed.message, 'The cart did not answer. Check your cart before trying again.');
   }
 });
 
@@ -125,17 +125,42 @@ function page(variants) {
       return true;
     },
   };
+  const setTimer = (handler, ms) => {
+    timers.push({ at: now + ms, handler });
+    return timers.length;
+  };
+  const clearTimer = (id) => {
+    if (timers[id - 1]) timers[id - 1].handler = null;
+  };
+  // The store: what the cart holds, and whether it can be read.
+  const cart = { quantities: {}, readable: true, reads: 0 };
+  const reply = (status, body, isJson = true) => ({
+    ok: status === 200,
+    status,
+    json: async () => {
+      if (!isJson) throw new SyntaxError('not JSON');
+      return body;
+    },
+  });
   const window = {
-    UnikaColour: load('unika-colour.js'),
+    UnikaColour: load('unika-colour.js', { AbortController, setTimeout: setTimer, clearTimeout: clearTimer }),
+    fetch(url, options) {
+      if (url === '/cart.js') {
+        cart.reads += 1;
+        if (!cart.readable) return Promise.reject(new TypeError('network'));
+        const items = Object.entries(cart.quantities).map(([id, quantity]) => ({ variant_id: Number(id), quantity }));
+        return Promise.resolve(reply(200, { items }));
+      }
+      return new Promise((resolve, reject) => {
+        const id = JSON.parse(options.body).items[0].id;
+        posts.push({ url, id, resolve, reject });
+        options.signal.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError')));
+      });
+    },
     refreshCartCount() {}, // assets/global.js
     addEventListener() {},
-    setTimeout(handler, ms) {
-      timers.push({ at: now + ms, handler });
-      return timers.length;
-    },
-    clearTimeout(id) {
-      if (timers[id - 1]) timers[id - 1].handler = null;
-    },
+    setTimeout: setTimer,
+    clearTimeout: clearTimer,
   };
   class FakeEvent {
     constructor(type, init) {
@@ -148,8 +173,6 @@ function page(variants) {
     document,
     console: { error() {} },
     requestAnimationFrame() {},
-    fetch: (url, options) =>
-      new Promise((resolve) => posts.push({ id: JSON.parse(options.body).items[0].id, resolve })),
     Event: FakeEvent,
     CustomEvent: FakeEvent,
     MutationObserver: class {
@@ -157,14 +180,24 @@ function page(variants) {
     },
     Element: class {},
   });
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  };
+  const take = (id) => {
+    cart.quantities[id] = (cart.quantities[id] || 0) + 1;
+  };
   return {
     button,
     row,
     posts,
     events,
+    cart,
+    settle,
+    take,
+    count: (type) => events.filter((event) => event.type === type).length,
     click() {
-      (listeners.click || []).forEach((handler) => handler({ target: button }));
+      if (!button.disabled) (listeners.click || []).forEach((handler) => handler({ target: button }));
+      return settle();
     },
     // What assets/swatch-fan.js does when another colour comes to the front.
     // (It also used to clear the last colour's "Added" itself; kept here so
@@ -176,7 +209,19 @@ function page(variants) {
       document.dispatchEvent(new FakeEvent('draw.dt'));
     },
     async answer(index, status, body) {
-      posts[index].resolve({ ok: status === 200, status, json: async () => body || {} });
+      if (status === 200) take(posts[index].id);
+      posts[index].resolve(reply(status, body || {}));
+      await settle();
+    },
+    // The store took the add or not; either way its answer never came.
+    async lose(index, taken) {
+      if (taken) take(posts[index].id);
+      posts[index].reject(new TypeError('network'));
+      await settle();
+    },
+    async answerPage(index, taken) {
+      if (taken) take(posts[index].id);
+      posts[index].resolve(reply(200, null, false));
       await settle();
     },
     advance(ms) {
@@ -196,13 +241,13 @@ const twoColours = { CFA: { id: 1, available: true }, CFB: { id: 2, available: t
 
 test("one button, two colours: the first colour's Added timer cannot reopen the second colour's add", async () => {
   const p = page(twoColours);
-  p.click();
+  await p.click();
   await p.answer(0, 200);
   assert.equal(p.button.textContent, 'Added');
 
   p.advance(2300);
   p.show('CFB');
-  p.click();
+  await p.click();
   assert.equal(p.posts.length, 2);
   assert.equal(p.button.textContent, 'Adding');
   assert.equal(p.button.disabled, true);
@@ -211,7 +256,7 @@ test("one button, two colours: the first colour's Added timer cannot reopen the 
   p.advance(100);
   assert.equal(p.button.textContent, 'Adding');
   assert.equal(p.button.disabled, true);
-  p.click();
+  await p.click();
   assert.deepEqual(
     p.posts.map((post) => post.id),
     [1, 2],
@@ -229,7 +274,7 @@ test("one button, two colours: the first colour's Added timer cannot reopen the 
 
 test('one button, two colours: the button always shows the state of the colour it holds', async () => {
   const p = page(twoColours);
-  p.click();
+  await p.click();
   assert.equal(p.button.textContent, 'Adding');
 
   // Another colour comes forward while A is still being added: B can be added.
@@ -242,7 +287,7 @@ test('one button, two colours: the button always shows the state of the colour i
   p.show('CFA');
   assert.equal(p.button.textContent, 'Adding');
   assert.equal(p.button.disabled, true);
-  p.click();
+  await p.click();
   assert.equal(p.posts.length, 1);
 
   // A is refused while B is showing: B's button is untouched, and the page is told.
@@ -275,4 +320,118 @@ test('matcher Add: a colour being added reads Adding, one just added reads Added
   assert.equal(view(inStock, undefined, 'added').disabled, true);
   // No product, no add: the phase cannot make one.
   assert.equal(view(undefined, undefined, 'busy').label, 'Not stocked');
+});
+
+/* ---------- A reply that never comes ---------- */
+
+const CHECK = 'The cart did not answer. Check your cart before trying again.';
+
+test('a lost reply after the cart took it ends Added, with no second add', async () => {
+  const p = page(twoColours);
+  p.cart.quantities[1] = 4;
+  await p.click();
+  await p.lose(0, true);
+  assert.equal(p.button.textContent, 'Added');
+  assert.equal(p.count('colour-matcher:added'), 1);
+  assert.equal(p.count('colour-matcher:refused'), 0);
+  assert.equal(p.cart.quantities[1], 5);
+});
+
+test('an add that never arrived says so beside the button, and the retry adds one', async () => {
+  const p = page(twoColours);
+  await p.click();
+  await p.lose(0, false);
+  assert.equal(p.button.textContent, 'Try again');
+  assert.equal(p.button.disabled, false);
+  assert.equal(p.row.line.textContent, CHECK);
+  assert.equal(p.row.line.hidden, false);
+
+  await p.click();
+  assert.equal(p.posts.length, 2);
+  await p.answer(1, 200);
+  assert.equal(p.button.textContent, 'Added');
+  assert.equal(p.row.line.hidden, true);
+  assert.equal(p.cart.quantities[1], 1);
+});
+
+test('an add that lands late is found by the retry, which sends nothing', async () => {
+  const p = page(twoColours);
+  await p.click();
+  await p.lose(0, false);
+  p.take(1);
+  await p.click();
+  assert.equal(p.posts.length, 1);
+  assert.equal(p.button.textContent, 'Added');
+  assert.equal(p.count('colour-matcher:added'), 1);
+});
+
+test('an add that lands late is found without a press too', async () => {
+  const p = page(twoColours);
+  await p.click();
+  await p.lose(0, false);
+  p.take(1);
+  p.advance(4000);
+  await p.settle();
+  assert.equal(p.button.textContent, 'Added');
+  assert.equal(p.row.line.hidden, true);
+  assert.equal(p.posts.length, 1);
+});
+
+test('a request that hangs is given up on, and does not stay on Adding', async () => {
+  const p = page(twoColours);
+  await p.click();
+  assert.equal(p.button.textContent, 'Adding');
+  p.advance(12000);
+  await p.settle();
+  assert.equal(p.button.textContent, 'Try again');
+  assert.equal(p.row.line.textContent, CHECK);
+});
+
+test("a 200 that is not the cart's JSON is no proof: the cart decides", async () => {
+  const taken = page(twoColours);
+  await taken.click();
+  await taken.answerPage(0, true);
+  assert.equal(taken.button.textContent, 'Added');
+
+  const lost = page(twoColours);
+  await lost.click();
+  await lost.answerPage(0, false);
+  assert.equal(lost.button.textContent, 'Try again');
+  assert.equal(lost.row.line.textContent, CHECK);
+  assert.equal(lost.count('colour-matcher:added'), 0);
+});
+
+test('while the cart cannot be read nothing is sent, first press or retry', async () => {
+  const p = page(twoColours);
+  p.cart.readable = false;
+  await p.click();
+  assert.equal(p.posts.length, 0);
+  assert.equal(p.button.textContent, 'Try again');
+  assert.equal(p.row.line.textContent, CHECK);
+
+  // Another tab adds one: not this press, which sent nothing.
+  p.cart.readable = true;
+  p.take(1);
+  await p.click();
+  assert.equal(p.posts.length, 1);
+  await p.lose(0, false);
+
+  p.cart.readable = false;
+  await p.click();
+  assert.equal(p.posts.length, 1);
+  assert.equal(p.button.textContent, 'Try again');
+});
+
+test('a lost reply for a colour that has left the front is told to the page and kept for its return', async () => {
+  const p = page(twoColours);
+  await p.click();
+  p.show('CFB');
+  await p.lose(0, false);
+  assert.equal(p.button.textContent, 'Add');
+  const refused = p.events.find((event) => event.type === 'colour-matcher:refused');
+  assert.equal(refused.detail.code, 'CFA');
+  assert.equal(refused.detail.failure.message, CHECK);
+  p.show('CFA');
+  assert.equal(p.button.textContent, 'Try again');
+  assert.equal(p.row.line.textContent, CHECK);
 });

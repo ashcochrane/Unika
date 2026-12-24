@@ -25,19 +25,6 @@
   endif
 -%}
 
-{%- comment -%}
-  Australian trade buys outers only, so Single variants are left off the pad
-  there. This is presentation, not enforcement: the AU Trade catalog's quantity
-  rules are what stop a Single being bought.
-{%- endcomment -%}
-{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
-{%- liquid
-  assign hide_singles = false
-  if au_trade contains 'true'
-    assign hide_singles = true
-  endif
--%}
-
 {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
 {%- assign hex_map = hex_map | strip -%}
 
@@ -114,19 +101,15 @@
           {%- endcomment -%}
           {%- paginate pad_collection.products by 250 -%}
             {%- for product in pad_collection.products -%}
-              {%- liquid
-                if hide_singles
-                  assign shown = 0
-                  for variant in product.variants
-                    unless variant.options contains 'Single'
-                      assign shown = shown | plus: 1
-                    endunless
-                  endfor
-                  if shown == 0
-                    continue
-                  endif
-                endif
-              -%}
+              {%- comment -%}
+                Only what this buyer may add has a row. This is presentation, not
+                enforcement: the AU Trade catalog's quantity rules are what stop a
+                Single being bought there.
+              {%- endcomment -%}
+              {%- capture may_add -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
+              {%- if may_add == blank -%}
+                {%- continue -%}
+              {%- endif -%}
               {%- capture display_title -%}{%- render 'product-display-title', title: product.title -%}{%- endcapture -%}
               <tbody class="order-pad__group" data-order-pad-group>
                 {%- if product.variants.size > 1 -%}
@@ -138,9 +121,10 @@
                 {%- endif -%}
 
                 {%- for variant in product.variants -%}
-                  {%- if hide_singles and variant.options contains 'Single' -%}
+                  {%- assign may_add_id = ';' | append: variant.id | append: ';' -%}
+                  {%- unless may_add contains may_add_id -%}
                     {%- continue -%}
-                  {%- endif -%}
+                  {%- endunless -%}
                   {%- liquid
                     assign parts = variant.sku | split: '-'
                     assign code = ''

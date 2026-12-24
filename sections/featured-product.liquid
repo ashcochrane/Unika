@@ -184,7 +184,7 @@
                       </span>
                     </label>
                     <div class="price-per-item__container">
-                      {%- capture display_title -%}{%- render 'product-display-title', title: product.title -%}{%- endcapture -%}
+                      {%- capture display_title -%}{%- render 'product-display-title', title: product.title, raw: true -%}{%- endcapture -%}
                       <quantity-input class="quantity">
                         <button class="quantity__button" name="minus" type="button">
                           <span class="visually-hidden">

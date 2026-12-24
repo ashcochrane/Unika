@@ -116,3 +116,101 @@ test('order pad search: a short number finds packs, not every code with those di
   assert.equal(matchesSearch('colorfill black tube 25g / single 71101298-cf319', '25'), true);
   assert.equal(matchesSearch('colorfill black tube 25g / single 71101298-cf319', '319'), true);
 });
+
+test('order pad: with no answer and nothing in the cart yet, it says to look before trying again', () => {
+  const lines = settleOrder([black], {}, {});
+  assert.equal(
+    orderMessage(lines, 'The cart did not answer. Check your cart before trying again.', [black], true),
+    'Nothing from this order is in your cart yet. The cart did not answer. Check your cart before trying again.',
+  );
+});
+
+/* ---------- The whole script, on a pad with one row ---------- */
+
+function load(file, globals) {
+  const box = { module: { exports: {} }, ...globals };
+  vm.runInNewContext(readFileSync(new URL('../../assets/' + file, import.meta.url), 'utf8'), box);
+  return box.module.exports;
+}
+
+// taken: whether the store takes the order. status: its answer, 0 for none.
+async function order({ taken, status }) {
+  const log = [];
+  const held = {};
+  const element = (extra) => ({
+    dataset: {},
+    hidden: true,
+    disabled: false,
+    textContent: '',
+    classList: { toggle() {} },
+    setAttribute() {},
+    removeAttribute() {},
+    addEventListener(type, handler) {
+      this['on' + type] = handler;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    ...extra,
+  });
+  const input = element({
+    value: '2',
+    dataset: { variantId: '7', name: 'Compact Bolt', price: '100' },
+    checkValidity: () => true,
+    closest: () => ({ querySelector: () => null }),
+  });
+  const form = element();
+  const error = element();
+  const parts = {
+    '[data-order-pad-form]': form,
+    '[data-order-pad-submit]': element(),
+    '[data-order-pad-error]': error,
+  };
+  const root = element({
+    dataset: { cartAddUrl: '/cart/add', cartUrl: '/cart', currency: 'NZD', locale: 'en' },
+    querySelector: (selector) => parts[selector] || null,
+    querySelectorAll: (selector) => (selector === '[data-order-pad-qty]' ? [input] : []),
+  });
+  const setTimer = (handler, ms) => (ms < 10000 ? setImmediate(handler) : 0);
+  const window = {
+    UnikaColour: load('unika-colour.js', { AbortController, setTimeout: setTimer, clearTimeout() {} }),
+    refreshCartCount: () => log.push('count'),
+    setTimeout: setTimer,
+    location: {
+      set href(url) {
+        log.push('to ' + url);
+      },
+    },
+    async fetch(url) {
+      if (url === '/cart.js') {
+        const items = Object.keys(held).map((id) => ({ variant_id: Number(id), quantity: held[id] }));
+        return { ok: true, status: 200, json: async () => ({ items }) };
+      }
+      if (taken) held[7] = 2;
+      if (!status) throw new TypeError('network');
+      return { ok: status === 200, status, json: async () => ({}) };
+    },
+  };
+  vm.runInNewContext(readFileSync(new URL('../../assets/trade-order-pad.js', import.meta.url), 'utf8'), {
+    window,
+    document: { querySelector: () => root },
+    console: { error() {} },
+    Intl,
+  });
+  form.onsubmit({ preventDefault() {} });
+  for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  return { log, error };
+}
+
+test('order pad: the header count is asked for before the pad leaves for the cart', async () => {
+  const { log } = await order({ taken: true, status: 200 });
+  assert.deepEqual(log, ['count', 'to /cart']);
+});
+
+test('order pad: a lost order is not called refused, and the buyer is told to look first', async () => {
+  const { log, error } = await order({ taken: false, status: 0 });
+  assert.deepEqual(log, ['count']);
+  assert.equal(
+    error.textContent,
+    'Nothing from this order is in your cart yet. The cart did not answer. Check your cart before trying again.',
+  );
+});

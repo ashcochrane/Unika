@@ -44,9 +44,11 @@
      "Only 1 item was added" counts one line of many, so beside our own list it
      would be wrong and is left out. waiting is every line on the pad now, once
      what went in is taken off: [{id, quantity, name}]. What it has beyond the
-     lines that were not added was typed after the order was sent. Not added
-     comes first: a long order may need scrolling to read. */
-  function orderMessage(lines, reason, waiting) {
+     lines that were not added was typed after the order was sent. unanswered
+     is true when no reply came: the order may still land, so with nothing added
+     it is not said to have failed. Not added comes first: a long order may need
+     scrolling to read. */
+  function orderMessage(lines, reason, waiting, unanswered) {
     const added = lineList(lines, 'added');
     const left = lineList(lines, 'left');
     const unsent = lineList(
@@ -60,8 +62,9 @@
     );
     if (!left && !unsent) return '';
     const said = left && !(added && /\badded\b/i.test(reason)) ? reason : '';
+    const nothing = unanswered ? 'Nothing from this order is in your cart yet.' : 'Nothing was added to your cart.';
     return [
-      added ? '' : ['Nothing was added to your cart.', said].filter(Boolean).join(' '),
+      added ? '' : [nothing, said].filter(Boolean).join(' '),
       added && left ? 'Not added: ' + left + '.' : '',
       added ? said : '',
       unsent ? 'Not sent yet: ' + unsent + '.' : '',
@@ -328,15 +331,16 @@
   /* An order whose lines are known: the pad keeps only what is still to be
      added. On to the cart when that is nothing; otherwise the buyer stays and is
      told what is in the cart and what is not. */
-  function settle(lines, reason) {
+  function settle(lines, reason, unanswered) {
     takeOff(lines);
-    const message = orderMessage(lines, reason, lineItems());
+    // Before leaving too: Back from the cart may show this page as it was left.
+    window.refreshCartCount(); // assets/global.js
+    const message = orderMessage(lines, reason, lineItems(), unanswered);
     if (!message) {
       window.location.href = cartUrl;
       return;
     }
     showError(message);
-    window.refreshCartCount(); // assets/global.js
   }
 
   function anyAdded(order, after) {
@@ -406,7 +410,8 @@
     if (refused || anyAdded(order, after)) unsettled = null;
     settle(
       settleOrder(order.asked, order.before, after),
-      refused ? String(reason) : 'The cart did not answer. Please try again.'
+      refused ? String(reason) : window.UnikaColour.addFailure(result.status, null).message,
+      !refused
     );
   }
 

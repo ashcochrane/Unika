@@ -31,6 +31,10 @@ function refreshCartCount() {
       console.error('[cart count] refresh failed', error);
     });
 }
+// Back to a page the browser kept as it was left: its count may be old.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) refreshCartCount();
+});
 
 class SectionId {
   static #separator = '__';

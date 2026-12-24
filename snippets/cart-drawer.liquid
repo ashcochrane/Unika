@@ -281,7 +281,7 @@
                           <quantity-popover>
                             <div class="cart-item__quantity-wrapper quantity-popover-wrapper">
                               <div class="quantity-popover-container{% if has_qty_rules or has_vol_pricing %} quantity-popover-container--hover{% endif %}">
-                                {%- capture display_title -%}{%- render 'product-display-title', title: item.product.title -%}{%- endcapture -%}
+                                {%- capture display_title -%}{%- render 'product-display-title', title: item.product.title, raw: true -%}{%- endcapture -%}
                                 <quantity-input class="quantity cart-quantity">
                                   <button class="quantity__button" name="minus" type="button">
                                     <span class="visually-hidden">

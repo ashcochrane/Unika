@@ -75,25 +75,15 @@
     return item;
   }
 
-  /* What the shared script leaves to the card after a refused add. Sold out, or
-     no more to be had: the card stops saying "in stock". No answer from the cart: the button says "Try
-     again" and the reason is only read out, but the buyer may already have the
-     colour in the cart, so the card says it too, until the next press. */
+  /* Sold out, or no more to be had: the card stops saying "in stock". The
+     reason itself is colour-matcher-cart.js's own line in the card. */
   function followRefusals(list) {
-    const line = (item) => item.querySelector('.u-closest__lost');
-    const cardOf = (code) => Array.from(list.children).find((item) => item.querySelector('[data-code]').dataset.code === code);
-
     document.addEventListener('colour-matcher:refused', function (event) {
-      const item = cardOf(event.detail.code);
+      const code = event.detail.code;
       const kind = event.detail.failure.kind;
-      if (item && (kind === 'soldout' || kind === 'maxed')) item.querySelector('.u-closest__meta').textContent = event.detail.code;
-      if (!item || kind !== 'retry') return;
-      const lost = line(item) || item.appendChild(element('p', 'u-closest__lost'));
-      lost.textContent = event.detail.failure.message;
-    });
-    list.addEventListener('click', function (event) {
-      const add = event.target.closest('.colour-matcher-add');
-      if (add) line(add.parentElement)?.remove();
+      if (kind !== 'soldout' && kind !== 'maxed') return;
+      const item = Array.from(list.children).find((each) => each.querySelector('[data-code]').dataset.code === code);
+      if (item) item.querySelector('.u-closest__meta').textContent = code;
     });
   }
 

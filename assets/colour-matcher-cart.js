@@ -8,6 +8,11 @@
  * button, read by the same addFailure() as the colour range page
  * (assets/unika-colour.js, which must load first).
  *
+ * A reply can be lost after the cart took the item, so what went in is read
+ * from the cart: its count for the variant before the add is sent, and again
+ * when no answer comes. Risen, the button says "Added"; otherwise it says to
+ * check the cart, and the next press looks there before it sends anything.
+ *
  * Event delegation is used deliberately: DataTables re-renders rows on paging,
  * search and sort, which destroys any listener bound directly to a button.
  */
@@ -22,7 +27,7 @@
      Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
   function addView(variant, failure, phase, missing) {
     const kind = failure ? failure.kind : '';
-    const message = failure && kind !== 'retry' ? failure.message : '';
+    const message = failure ? failure.message : '';
     if (!variant) {
       return { label: missing || 'Not stocked', state: 'unstocked', disabled: true, title: '', message: '' };
     }
@@ -96,6 +101,10 @@
   }
 
   const RESET_DELAY = 2400;
+  // One request that hangs must not leave a button on "Adding".
+  const REQUEST_TIMEOUT = 12000;
+  // After an add with no answer: time for the store to finish it unseen.
+  const LATE_ADD_CHECK = 4000;
   // Everything a button shows is kept per colour code, not on the button: a
   // row drawn again still shows it, and a button that changes colour (the home
   // fan has one for every colour) shows the state of the colour it now holds.
@@ -164,62 +173,117 @@
     document.querySelectorAll('.colour-matcher-add').forEach(refresh);
   }
 
+  const shared = window.UnikaColour;
+  const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+  const fetcher = window.fetch.bind(window);
+
+  /* How many of a variant the cart holds now, or null when it cannot be read. */
+  function inCart(id) {
+    return shared.readCart(fetcher, root, REQUEST_TIMEOUT).then(function (result) {
+      return result.ok && result.body ? shared.cartQuantities(result.body.items)[id] || 0 : null;
+    });
+  }
+
+  /* Whether the add that got no answer is in the cart after all. before is the
+     count when it was sent; without one, nothing was sent. */
+  function landed(failure, quantity) {
+    return Boolean(failure) && failure.before >= 0 && quantity > failure.before;
+  }
+
+  function showAdded(code) {
+    delete busy[code];
+    delete failures[code];
+    added[code] = window.setTimeout(function () {
+      delete added[code];
+      refreshAll();
+    }, RESET_DELAY);
+    refreshAll();
+    document.dispatchEvent(
+      new CustomEvent('colour-matcher:added', { detail: { code: code, variant: variants[code] } })
+    );
+  }
+
+  function showRefused(code, status, failure) {
+    delete busy[code];
+    console.error('[colour-matcher] add to cart refused', status, failure.message);
+    failures[code] = failure;
+    // Every button with this colour, not only the one pressed.
+    refreshAll();
+    announce('ColorFill ' + code + ': ' + failure.message);
+    // For a page whose button has moved on to another colour (the home fan).
+    document.dispatchEvent(
+      new CustomEvent('colour-matcher:refused', { detail: { code: code, failure: failure } })
+    );
+  }
+
+  /* Look once more, later, for an add given up on, unless it has been pressed
+     again or settled since. */
+  function checkLate(code, failure) {
+    window.setTimeout(function () {
+      if (failures[code] !== failure || busy[code]) return;
+      inCart(variants[code].id).then(function (quantity) {
+        if (failures[code] !== failure || busy[code] || !landed(failure, quantity)) return;
+        showAdded(code);
+        announce('ColorFill ' + code + ': Added');
+      });
+    }, LATE_ADD_CHECK);
+  }
+
+  async function sendAdd(code) {
+    const id = variants[code].id;
+    const before = await inCart(id);
+    if (before === null) {
+      // Nothing was sent. An earlier add may still be waiting to be found.
+      const earlier = failures[code];
+      const failure = shared.addFailure(0, null);
+      if (earlier && earlier.before >= 0) failure.before = earlier.before;
+      showRefused(code, 0, failure);
+      return;
+    }
+    if (landed(failures[code], before)) {
+      showAdded(code);
+      return;
+    }
+
+    const result = await shared.request(
+      fetcher,
+      root + 'cart/add.js',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ items: [{ id: id, quantity: 1 }] }),
+      },
+      REQUEST_TIMEOUT
+    );
+    // Only the cart's own JSON says so: any other page may come with a 200.
+    if (result.ok && result.body) {
+      showAdded(code);
+      return;
+    }
+    const failure = shared.addFailure(result.status, result.body);
+    if (failure.kind === 'retry') {
+      failure.before = before;
+      if (landed(failure, await inCart(id))) {
+        showAdded(code);
+        return;
+      }
+    }
+    showRefused(code, result.status, failure);
+    if (failure.kind === 'retry') checkLate(code, failure);
+  }
+
   function addToCart(button) {
     const code = button.dataset.code;
-    const variant = variants[code];
     // One add of a colour at a time, whichever of its buttons is pressed.
-    if (!variant || busy[code]) return;
+    if (!variants[code] || busy[code]) return;
 
     busy[code] = true;
     window.clearTimeout(added[code]);
     delete added[code];
     refreshAll();
-
-    const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-
-    fetch(root + 'cart/add.js', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ items: [{ id: variant.id, quantity: 1 }] }),
-    })
-      .then(function (response) {
-        return response
-          .json()
-          .catch(function () {
-            return null;
-          })
-          .then(function (body) {
-            return { status: response.status, ok: response.ok, body: body };
-          });
-      })
-      .catch(function () {
-        return { status: 0, ok: false, body: null };
-      })
-      .then(function (result) {
-        delete busy[code];
-        if (result.ok) {
-          delete failures[code];
-          added[code] = window.setTimeout(function () {
-            delete added[code];
-            refreshAll();
-          }, RESET_DELAY);
-          refreshAll();
-          document.dispatchEvent(
-            new CustomEvent('colour-matcher:added', { detail: { code: code, variant: variant } })
-          );
-          return;
-        }
-        const failure = window.UnikaColour.addFailure(result.status, result.body);
-        console.error('[colour-matcher] add to cart refused', result.status, failure.message);
-        failures[code] = failure;
-        // Every button with this colour, not only the one pressed.
-        refreshAll();
-        announce('ColorFill ' + code + ': ' + failure.message);
-        // For a page whose button has moved on to another colour (the home fan).
-        document.dispatchEvent(
-          new CustomEvent('colour-matcher:refused', { detail: { code: code, failure: failure } })
-        );
-      });
+    sendAdd(code).catch(function (error) {
+      showRefused(code, String(error), shared.addFailure(0, null));
+    });
   }
 
   refreshAll();

@@ -1857,8 +1857,7 @@ html body .u-closest__card .colour-matcher-add:hover:not(:disabled) {
   background: var(--u-rule);
 }
 
-.u-closest__card .colour-matcher-message,
-.u-closest__lost {
+.u-closest__card .colour-matcher-message {
   grid-column: 1 / -1;
   margin: 8px 0 2px;
   color: var(--u-ink);
