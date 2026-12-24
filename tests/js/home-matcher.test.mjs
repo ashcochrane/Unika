@@ -6,7 +6,8 @@ import vm from 'node:vm';
 // Theme script, run as a classic script (see unika-colour.test.mjs).
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL('../../assets/home-matcher.js', import.meta.url), 'utf8'), sandbox);
-const { brandsFromRanges, brandLine, shouldSearch, matcherLink, panelState, restIntent } = sandbox.module.exports;
+const { brandsFromRanges, brandLine, shouldSearch, matcherLink, panelState, restIntent, latestOnly } =
+  sandbox.module.exports;
 
 const brand = (name, count) => ({ name, count });
 // Objects made inside the sandbox have another realm's prototype; copy them out.
@@ -134,4 +135,16 @@ test('leaving a row starts over, and a row with no colour to show is never picke
   assert.equal(rest.move(null, 10, 60, 100), null);
   assert.equal(rest.move(null, 10, 60, 400), null);
   assert.equal(rest.waiting(), false);
+});
+
+test('of several questions asked while the laminates load, only the last is answered', () => {
+  const answers = [];
+  const latest = latestOnly();
+  const first = latest((loaded) => answers.push(['first', loaded]));
+  const second = latest((loaded) => answers.push(['second', loaded]));
+  first(true);
+  second(true);
+  assert.deepEqual(answers, [['second', true]]);
+  latest((loaded) => answers.push(['third', loaded]))(false);
+  assert.deepEqual(answers[1], ['third', false]);
 });

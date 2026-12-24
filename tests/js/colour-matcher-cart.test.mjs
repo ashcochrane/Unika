@@ -34,6 +34,14 @@ test('matcher Add: a product with no stock is Sold out, no product is Not stocke
   assert.equal(none.disabled, true);
 });
 
+test('matcher Add: a code with no variant this buyer may add offers nothing and says why truly', () => {
+  // An outers-only buyer: the colour may well be stocked, in Singles.
+  const none = JSON.parse(JSON.stringify(addView(undefined, undefined, '', 'Not sold in outers')));
+  assert.equal(none.title, 'Not sold in outers');
+  assert.equal(none.disabled, true);
+  assert.notEqual(none.label, 'Add');
+});
+
 test("matcher Add: a stock refusal shows the store's sentence and stays disabled", () => {
   const sentence = "You can't add more ColorFill – Brown - Tube 25g / Single to the cart.";
   assert.deepEqual(view(inStock, refuse(sentence)), {
@@ -104,7 +112,8 @@ function page(variants) {
   };
   const document = {
     body: { appendChild() {} },
-    getElementById: (id) => (id === 'ColourMatcherVariants' ? { textContent: JSON.stringify(variants) } : null),
+    getElementById: (id) =>
+      id === 'ColourMatcherVariants' ? { textContent: JSON.stringify(variants), dataset: {} } : null,
     createElement: () => ({ className: '', textContent: '', hidden: false, setAttribute() {} }),
     querySelectorAll: (selector) => (selector === '.colour-matcher-add' ? [button] : []),
     addEventListener(type, handler) {

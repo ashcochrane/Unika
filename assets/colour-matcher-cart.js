@@ -15,13 +15,16 @@
   'use strict';
 
   /* What an Add button shows. variant is its entry in the map, or undefined
-     when no product sells the colour; failure is the last addFailure() for it;
+     when there is none this buyer may add, which missing puts in words (by
+     default that no product sells the colour); failure is the last addFailure() for it;
      phase is 'busy' while that colour is being added and 'added' just after.
      Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
-  function addView(variant, failure, phase) {
+  function addView(variant, failure, phase, missing) {
     const kind = failure ? failure.kind : '';
     const message = failure && kind !== 'retry' ? failure.message : '';
-    if (!variant) return { label: 'Enquire', state: 'unstocked', disabled: true, title: 'Not stocked', message: '' };
+    if (!variant) {
+      return { label: 'Enquire', state: 'unstocked', disabled: true, title: missing || 'Not stocked', message: '' };
+    }
     if (phase === 'busy') return { label: 'Adding', state: 'busy', disabled: true, title: '', message: '' };
     if (phase === 'added') return { label: 'Added', state: 'success', disabled: true, title: '', message: '' };
     if (!variant.available || kind === 'soldout') {
@@ -164,7 +167,7 @@
   function refresh(button) {
     const code = button.dataset.code;
     const phase = busy[code] ? 'busy' : added[code] ? 'added' : '';
-    const view = addView(variants[code], failures[code], phase);
+    const view = addView(variants[code], failures[code], phase, mapEl.dataset.missing);
     if (!button.dataset.name) button.dataset.name = button.getAttribute('aria-label') || '';
     setState(button, view.label, view.state);
     button.disabled = view.disabled;

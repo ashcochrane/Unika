@@ -691,7 +691,8 @@
           // With no count from before the press, the read just made will do.
           failure.before = before === null && this.cartKnown ? this.quantities[variant.id] || 0 : before;
           window.clearTimeout(this.lateTimer);
-          this.lateTimer = window.setTimeout(() => this.refreshCart(), LATE_ADD_CHECK);
+          // The answer may be given up on after the grid has left the page.
+          if (this.isConnected) this.lateTimer = window.setTimeout(() => this.refreshCart(), LATE_ADD_CHECK);
         }
         this.failures[variant.id] = failure;
         finish();

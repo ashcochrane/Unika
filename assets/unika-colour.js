@@ -158,7 +158,7 @@
     if (text.indexOf('sold out') !== -1) {
       kind = 'soldout';
     } else if (
-      /can(no|'|’)t add more|maximum quantity of this item is already in your cart|all \d+ .*in your cart|only \d+ .*(in stock|available)|you can only add/.test(text)
+      /can(no|'|’)t add more|maximum quantity of this item is already in your cart|all \d+ .*in your cart|only \d+ .*(in stock|available)/.test(text)
     ) {
       kind = 'maxed';
     }

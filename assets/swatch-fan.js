@@ -259,6 +259,15 @@
     return { follow: false, goTo: click.held ? null : key };
   }
 
+  /* The line under the bar for an add refused after its colour left the front.
+     A lost reply keeps the shared sentence: the colour may be in the cart. */
+  function refusalNote(card, failure) {
+    let why = failure.message;
+    if (failure.kind === 'soldout') why = 'sold out';
+    else if (failure.kind === 'maxed') why = 'no more in stock';
+    return card.name + ' ' + card.code + ': ' + why;
+  }
+
   const api = {
     wrapOffset: wrapOffset,
     cardState: cardState,
@@ -269,6 +278,7 @@
     splitShadows: splitShadows,
     hoverIntent: hoverIntent,
     clickOutcome: clickOutcome,
+    refusalNote: refusalNote,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -310,7 +320,7 @@
         this.abort.abort();
         this.sight.disconnect();
         this.size.disconnect();
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
         window.clearTimeout(this.noteTimer);
         if (this.frame) cancelAnimationFrame(this.frame);
         this.frame = 0;
@@ -427,6 +437,7 @@
         this.pointer = { x: 0, y: 0 };
         this.intent = hoverIntent();
         this.hoverTimer = 0;
+        this.hoverFrame = 0;
         this.drag = null;
         this.press = null; // the card a button or finger went down on
         this.swallowUntil = 0;
@@ -475,7 +486,7 @@
               this.openClock = -OPEN_DELAY_MS;
               // Cards are about to fan out under the pointer, wherever it is.
               this.intent.changed(this.pointer.x, this.pointer.y);
-              window.clearTimeout(this.hoverTimer);
+              this.stopHover();
             }
             if (this.onScreen) this.kick();
             else this.pause();
@@ -539,7 +550,7 @@
         this.select(index);
         // Hover stays off until the pointer moves away from where it is now.
         this.intent.changed(this.pointer.x, this.pointer.y, byHover === true, time);
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
         this.resting = false;
         if (this.motion.matches || !this.onScreen) this.arrive();
         else this.kick();
@@ -569,12 +580,7 @@
         const detail = event.detail || {};
         const card = this.cards.find((each) => each.code === detail.code);
         if (!card || !detail.failure || detail.code === this.addEl.dataset.code) return;
-        const kind = detail.failure.kind;
-        let why = detail.failure.message;
-        if (kind === 'soldout') why = 'sold out';
-        else if (kind === 'maxed') why = 'no more in stock';
-        else if (kind === 'retry') why = 'not added, try again';
-        this.note(card.name + ' ' + card.code + ': ' + why, card.code);
+        this.note(refusalNote(card, detail.failure), card.code);
       }
 
       /* Show the line under the bar for a while, or clear it with ''. */
@@ -777,7 +783,7 @@
         // been parked here as the page loaded or scrolled. Hover starts once
         // it has travelled a little inside.
         this.intent.changed(this.pointer.x, this.pointer.y);
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
       }
 
       onPointerMove(event) {
@@ -802,27 +808,40 @@
       onScroll() {
         if (!this.onScreen) return;
         this.intent.changed(this.pointer.x, this.pointer.y);
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
       }
 
       onPointerLeave(event) {
         if (event.pointerType !== 'mouse') return;
         this.intent.leave();
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
       }
 
       hover(key, time) {
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
         const hit = this.intent.move(key, this.pointer.x, this.pointer.y, time);
         if (hit !== null) this.goTo(hit, true, time);
         else if (this.intent.waiting()) this.hoverTimer = window.setTimeout(this.checkHover, this.intent.restMs);
       }
 
       /* The pointer has been still: look again at what is under it, since the
-         deck may have turned since the last move. */
+         deck may have turned since the last move. A timer that comes due while
+         the page is busy runs before the moves that waited behind it, so the
+         decision is left to the next frame, which comes after them: a pointer
+         that was only passing calls it off (stopHover). */
       checkHover() {
-        const under = document.elementFromPoint(this.pointer.x, this.pointer.y);
-        this.hover(under && this.stage.contains(under) ? this.keyAt(under) : null, performance.now());
+        this.stopHover();
+        this.hoverFrame = requestAnimationFrame(() => {
+          this.hoverFrame = 0;
+          const under = document.elementFromPoint(this.pointer.x, this.pointer.y);
+          this.hover(under && this.stage.contains(under) ? this.keyAt(under) : null, performance.now());
+        });
+      }
+
+      stopHover() {
+        window.clearTimeout(this.hoverTimer);
+        if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame);
+        this.hoverFrame = 0;
       }
 
       onClick(event) {
@@ -856,7 +875,7 @@
         this.press = { key: this.keyAt(event.target) };
         // From here it is a click: a rest that was being timed must not fire
         // during the press or after it.
-        window.clearTimeout(this.hoverTimer);
+        this.stopHover();
         this.intent.leave();
         if (event.pointerType === 'mouse' || !event.isPrimary || this.cards.length < 2) return;
         this.drag = {

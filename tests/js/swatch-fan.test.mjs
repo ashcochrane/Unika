@@ -18,7 +18,14 @@ const {
   splitShadows,
   hoverIntent,
   clickOutcome,
+  refusalNote,
 } = sandbox.module.exports;
+
+function loadShared() {
+  const shared = { module: { exports: {} } };
+  vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), shared);
+  return shared.module.exports;
+}
 
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, message || `${actual} is not within ${tolerance} of ${expected}`);
@@ -622,4 +629,146 @@ test('Enter on the focused front card always follows its link', () => {
   assert.deepEqual(click({ byKey: true, under: 3, settling: true }), { follow: true, goTo: null });
   // A press left over from the mouse does not redirect it.
   assert.deepEqual(click({ byKey: true, pressed: 5, under: null }), { follow: true, goTo: null });
+});
+
+/* ---------- The element, without a page ---------- */
+
+// The class as the browser would define it, with its frames and timers held
+// until the test runs them. Only what a method touches is filled in.
+function fanClass() {
+  let Fan = null;
+  const frames = new Map();
+  const timers = new Map();
+  let id = 0;
+  const hold = (queue) => (handler) => {
+    id += 1;
+    queue.set(id, handler);
+    return id;
+  };
+  const run =
+    (queue) =>
+    (...args) => {
+      const due = Array.from(queue.values());
+      queue.clear();
+      due.forEach((handler) => handler(...args));
+    };
+  const box = {
+    module: { exports: {} },
+    HTMLElement: class {},
+    customElements: { get: () => undefined, define: (name, element) => (Fan = element) },
+    requestAnimationFrame: hold(frames),
+    cancelAnimationFrame: (key) => frames.delete(key),
+    performance: { now: () => 1000 },
+    document: { hidden: false, elementFromPoint: () => 'a card' },
+    window: { setTimeout: hold(timers), clearTimeout: (key) => timers.delete(key) },
+  };
+  vm.runInNewContext(readFileSync(new URL('../../assets/swatch-fan.js', import.meta.url), 'utf8'), box);
+  return { Fan, frames, timers, runFrames: run(frames), runTimers: run(timers), document: box.document };
+}
+
+test('the loop asks for frames only while the deck moves, and none once it is at rest', () => {
+  const { Fan, frames, runFrames } = fanClass();
+  const fan = Object.create(Fan.prototype);
+  let drawn = 0;
+  let arrived = 0;
+  Object.assign(fan, {
+    frame: 0,
+    last: null,
+    onScreen: true,
+    opening: false,
+    drag: null,
+    resting: false,
+    position: 0,
+    velocity: 0,
+    target: 1,
+    render: () => (drawn += 1),
+    arrive() {
+      arrived += 1;
+      this.resting = true;
+    },
+  });
+  fan.tick = fan.tick.bind(fan);
+  fan.kick();
+  fan.kick();
+  assert.equal(frames.size, 1, 'two kicks are one loop');
+  let now = 0;
+  while (frames.size && drawn < 200) runFrames((now += 1000 / 60));
+  assert.equal(arrived, 1);
+  assert.ok(drawn > 20 && drawn < 60, `${drawn} frames for one step`);
+  assert.equal(frames.size, 0, 'at rest nothing is scheduled');
+});
+
+test('the loop does not run off screen or in a hidden tab', () => {
+  const { Fan, frames, document } = fanClass();
+  const fan = Object.assign(Object.create(Fan.prototype), { frame: 0, onScreen: false });
+  fan.kick();
+  fan.onScreen = true;
+  document.hidden = true;
+  fan.kick();
+  assert.equal(frames.size, 0);
+});
+
+function hoveringFan(tools) {
+  const chosen = [];
+  const fan = Object.assign(Object.create(tools.Fan.prototype), {
+    hoverTimer: 0,
+    hoverFrame: 0,
+    pointer: { x: 10, y: 10 },
+    onScreen: true,
+    drag: null,
+    cards: [],
+    stage: { contains: () => true },
+    keyAt: () => 4,
+    goTo: (index) => chosen.push(index),
+  });
+  fan.checkHover = fan.checkHover.bind(fan);
+  // A pointer that has rested on card 4 since time 0; the clock says 1000.
+  fan.intent = hoverIntent();
+  fan.intent.move(4, 10, 10, 0);
+  fan.hoverTimer = tools.timers.size;
+  return { fan, chosen };
+}
+
+test('a rest is decided one frame after its timer, not in it', () => {
+  const tools = fanClass();
+  const { fan, chosen } = hoveringFan(tools);
+  fan.checkHover();
+  assert.deepEqual(chosen, []);
+  tools.runFrames(1000);
+  assert.deepEqual(chosen, [4]);
+});
+
+test('anything the pointer did during a stall comes before the decision and calls it off', () => {
+  const mouse = { pointerType: 'mouse', clientX: 60, clientY: 10, timeStamp: 1000, target: null, buttons: 0 };
+  const causes = {
+    move: (fan) => fan.onPointerMove(mouse),
+    leave: (fan) => fan.onPointerLeave(mouse),
+    press: (fan) => fan.onPointerDown(mouse),
+    scroll: (fan) => fan.onScroll(),
+    enter: (fan) => fan.onPointerEnter(mouse),
+    change: (fan) => fan.stopHover(),
+  };
+  Object.keys(causes).forEach((cause) => {
+    const tools = fanClass();
+    const { fan, chosen } = hoveringFan(tools);
+    fan.checkHover();
+    causes[cause](fan);
+    tools.runFrames(1000);
+    assert.deepEqual(chosen, [], cause);
+  });
+});
+
+test('a refusal for a colour no longer in front says which colour and why', () => {
+  const card = { name: 'Soft White', code: 'CF081' };
+  const note = (kind, message) => refusalNote(card, { kind, message });
+  assert.equal(note('soldout', 'x'), 'Soft White CF081: sold out');
+  assert.equal(note('maxed', 'x'), 'Soft White CF081: no more in stock');
+  assert.equal(note('refused', 'Not in your market.'), 'Soft White CF081: Not in your market.');
+  // The cart may have it all the same: the shared sentence, not "not added".
+  const { addFailure } = loadShared();
+  const lost = addFailure(0, null);
+  assert.equal(
+    refusalNote(card, lost),
+    'Soft White CF081: The cart did not answer. Check your cart before trying again.',
+  );
 });

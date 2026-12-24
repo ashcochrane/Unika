@@ -131,6 +131,20 @@
     };
   }
 
+  /* Wraps callbacks so that only the one wrapped last does anything: a second
+     Enter while the first still waits for the laminates must not draw the rows
+     again under the focus the first has just put on them. */
+  function latestOnly() {
+    var last = 0;
+    return function (callback) {
+      last += 1;
+      var mine = last;
+      return function (value) {
+        if (mine === last) callback(value);
+      };
+    };
+  }
+
   var api = {
     brandsFromRanges: brandsFromRanges,
     brandLine: brandLine,
@@ -138,6 +152,7 @@
     matcherLink: matcherLink,
     panelState: panelState,
     restIntent: restIntent,
+    latestOnly: latestOnly,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
@@ -164,15 +179,17 @@
   var failed = root.querySelector('[data-u-match-failed]');
   var status = root.querySelector('[data-u-match-status]');
 
+  var mapEl = document.getElementById('ColourMatcherVariants');
+  // Why a colour with no variant in the map has no Add.
+  var missing = (mapEl && mapEl.dataset.missing) || 'Not stocked';
   var variants = readVariants();
   var rows = null;
   var loading = null;
 
   function readVariants() {
-    var el = document.getElementById('ColourMatcherVariants');
-    if (!el) return {};
+    if (!mapEl) return {};
     try {
-      return JSON.parse(el.textContent) || {};
+      return JSON.parse(mapEl.textContent) || {};
     } catch (error) {
       console.error('[home-matcher] variant map is not valid JSON', error);
       return {};
@@ -261,7 +278,7 @@
       button.setAttribute('aria-label', 'Add ColorFill ' + row.cf + ' for ' + row.n);
       item.appendChild(button);
     } else {
-      item.appendChild(el('span', 'u-find__no-add', row.soldOut ? 'Sold out' : 'Not stocked'));
+      item.appendChild(el('span', 'u-find__no-add', row.soldOut ? 'Sold out' : missing));
     }
 
     return item;
@@ -353,18 +370,22 @@
     });
   }
 
+  var latest = latestOnly();
+
   /* Search for what is in the field now. done(loaded) runs once the rows are
      drawn, and only if the visitor is still where they asked, inside `asker`,
      with the same query: nobody's focus is taken while they type or read on. */
   function ask(asker, done) {
     var query = input.value;
     setPending(rows === null);
-    load().then(function (loaded) {
-      setPending(false);
-      var same = input.value === query;
-      render(same);
-      if (same && asker.contains(document.activeElement)) done(loaded);
-    });
+    load().then(
+      latest(function (loaded) {
+        setPending(false);
+        var same = input.value === query;
+        render(same);
+        if (same && asker.contains(document.activeElement)) done(loaded);
+      })
+    );
   }
 
   function focusFirstRow() {

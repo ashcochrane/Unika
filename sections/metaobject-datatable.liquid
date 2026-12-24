@@ -18,7 +18,15 @@
     assign orderable = collections.colorfill
   endif
 -%}
-<script id="ColourMatcherVariants" type="application/json">
+{%- comment -%} A colour with no variant in the map: outers-only buyers may see it sold as Singles elsewhere. {%- endcomment -%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+<script
+  id="ColourMatcherVariants"
+  type="application/json"
+  {% if au_trade contains 'true' %}
+    data-missing="Not sold in outers"
+  {% endif %}
+>
   {%- if orderable != blank and orderable.products_count > 0 -%}
     {%- render 'variant-code-map', collection_handle: orderable.handle -%}
   {%- else -%}

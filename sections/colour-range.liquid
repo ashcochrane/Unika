@@ -92,15 +92,22 @@
 
 {%- comment -%}
   Which variants this buyer may add, by format, before anything is built on it:
-  single_ids holds the Singles, format_ids each variant as ",tube:123,". A format
+  addable_ids holds those (snippets/buyer-variants.liquid), single_ids the
+  Singles, which are named as such, and format_ids each variant as
+  ",tube:123,". A format
   is in the range when some colour has a variant in it that this buyer may add;
   the first of those is the one the page opens with.
 {%- endcomment -%}
 {%- liquid
+  assign addable_ids = ''
   assign single_ids = ''
   assign format_ids = ''
   assign seen_formats = ''
   for colour in colours
+    capture colour_addable
+      render 'buyer-variants', product: colour
+    endcapture
+    assign addable_ids = addable_ids | append: colour_addable
     for variant in colour.variants
       assign variant_format = 'one'
       if line == 'colorfill'
@@ -112,15 +119,12 @@
       endif
       assign format_ids = format_ids | append: ',' | append: variant_format | append: ':' | append: variant.id | append: ','
 
-      assign may_add = true
       assign pack_value = variant.options | last
       if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
         assign single_ids = single_ids | append: ',' | append: variant.id | append: ','
-        if wants == 'Outer'
-          assign may_add = false
-        endif
       endif
-      if may_add
+      assign addable_id = ';' | append: variant.id | append: ';'
+      if colour_addable contains addable_id
         unless seen_formats contains variant_format
           assign seen_formats = seen_formats | append: variant_format | append: ' '
         endunless
@@ -204,6 +208,7 @@
           continue
         endunless
 
+        assign addable_id = ';' | append: variant.id | append: ';'
         assign single_id = ',' | append: variant.id | append: ','
         assign is_single = false
         assign pack_value = variant.options | last
@@ -225,7 +230,8 @@
         assign packs_json = packs_json | append: entry
 
         # The pick is the Single, or the pack named Outer. Without one, the
-        # fallback is the first variant, or the last that is not a Single.
+        # fallback is the first variant, or for an AU trade buyer the last that
+        # buyer may add.
         assign is_pick = false
         assign is_fallback = false
         if wants == 'Single'
@@ -234,7 +240,7 @@
           elsif fallback == null
             assign is_fallback = true
           endif
-        elsif is_single == false
+        elsif addable_ids contains addable_id
           assign is_fallback = true
           if pack_value contains 'Outer' and pick == null
             assign is_pick = true

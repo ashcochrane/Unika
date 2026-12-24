@@ -45,7 +45,15 @@
     {%- render 'variant-code-map', product_handles: section.settings.orderable_handles, compact: true -%}
   {%- endif -%}
 {%- endcapture -%}
-<script id="ColourMatcherVariants" type="application/json">
+{%- comment -%} A colour with no variant in the map: outers-only buyers may see it sold as Singles elsewhere. {%- endcomment -%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+<script
+  id="ColourMatcherVariants"
+  type="application/json"
+  {% if au_trade contains 'true' %}
+    data-missing="Not sold in outers"
+  {% endif %}
+>
   {{ variant_map }}
 </script>
 

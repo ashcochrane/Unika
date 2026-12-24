@@ -328,9 +328,43 @@ test('a 422 is read for whether any more can be added', () => {
   assert.equal(kind('Only 3 of Brown are available.'), 'maxed');
   assert.equal(kind('The maximum quantity of this item is already in your cart.'), 'maxed');
   assert.equal(kind('This item is not available in your market.'), 'refused');
+  // Not a sentence Shopify's cart gives, and as the theme words it (a step of
+  // 9) more can be added: the reason shows and Add stays.
+  assert.equal(kind('You can only add this item in increments of 9'), 'refused');
   assert.equal(addFailure(422, null).message, 'This colour cannot be added right now.');
   assert.equal(addFailure(500, { description: 'x' }).kind, 'retry');
   assert.equal(addFailure(0, null).kind, 'retry');
+});
+
+test('an answer lost after the grid has left the page starts no timer', () => {
+  let Range = null;
+  let timers = 0;
+  const window = {
+    UnikaColour: shared.module.exports,
+    setTimeout: () => (timers += 1),
+    clearTimeout() {},
+  };
+  vm.runInNewContext(readFileSync(new URL('../../assets/colour-range.js', import.meta.url), 'utf8'), {
+    window,
+    console: { error() {} },
+    HTMLElement: class {},
+    customElements: { get: () => undefined, define: (name, element) => (Range = element) },
+  });
+  const lose = (isConnected) => {
+    const grid = Object.assign(Object.create(Range.prototype), {
+      isConnected,
+      cartKnown: true,
+      quantities: {},
+      failures: {},
+      announce() {},
+    });
+    grid.refused({ status: 0, body: null }, 0, { id: 11 }, 'Light Stone', () => {});
+    return grid.failures[11].kind;
+  };
+  assert.equal(lose(false), 'retry');
+  assert.equal(timers, 0);
+  assert.equal(lose(true), 'retry');
+  assert.equal(timers, 1);
 });
 
 test('cart quantities add up lines of the same variant', () => {

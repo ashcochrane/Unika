@@ -6,7 +6,9 @@
   A ColorFill colour sells a Single and an Outer under the same code
   ("71101000-CF007" and "71101000-CF007-9"), so the variant is chosen by option
   value, not position: the first variant for the code with an option value
-  containing `prefer`, else the first variant for the code.
+  containing `prefer`, else the first one for the code. Only variants this buyer
+  may add count (snippets/buyer-variants.liquid), so an AU trade buyer is never
+  handed a Single; a code with none has no record.
 
   Accepts:
   - target: {Product}
@@ -14,6 +16,7 @@
   - compact: {Boolean} emit only id and available, without title and price (optional)
 {% endcomment %}
 
+{%- capture may_add -%}{%- render 'buyer-variants', product: target -%}{%- endcapture -%}
 {%- assign seen = ';' -%}
 {%- for variant in target.variants -%}
   {%- assign parts = variant.sku | split: '-' -%}
@@ -23,11 +26,18 @@
     {%- unless seen contains needle -%}
       {%- liquid
         assign seen = seen | append: code | append: ';'
-        assign chosen = variant
+        assign chosen = null
         for candidate in target.variants
+          assign candidate_needle = ';' | append: candidate.id | append: ';'
+          unless may_add contains candidate_needle
+            continue
+          endunless
           assign candidate_parts = candidate.sku | split: '-'
           assign candidate_code = candidate_parts[1] | strip | upcase
           if candidate_code == code
+            if chosen == null
+              assign chosen = candidate
+            endif
             assign candidate_options = candidate.options | join: '|'
             if candidate_options contains prefer
               assign chosen = candidate
@@ -35,6 +45,9 @@
             endif
           endif
         endfor
+        if chosen == null
+          continue
+        endif
 
         assign label = target.title
         if target.variants.size > 1
