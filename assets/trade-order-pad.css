@@ -148,9 +148,10 @@
 }
 
 .order-pad__group-head th {
-  padding: 2.4rem 0 0.8rem;
-  font-size: 1.3rem;
-  color: var(--u-muted-2);
+  padding: 3.2rem 0 0.4rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--u-ink);
 }
 
 .order-pad__group-head a {
@@ -208,14 +209,6 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-}
-
-/* The row stays as low, the link reaches 44px. */
-.order-pad__name a {
-  display: inline-block;
-  margin: -12px 0;
-  padding: 12px 0;
-  color: inherit;
 }
 
 /* A control reached with Tab stops clear of the header and of the total. */

@@ -24,14 +24,14 @@
         "heading_K8qG9p": {
           "type": "heading",
           "settings": {
-            "heading": "<strong>Colour match our Unika range to all laminate surfaces</strong>",
+            "heading": "Colour matcher",
             "heading_size": "h1"
           }
         },
         "text_yqbh6Y": {
           "type": "text",
           "settings": {
-            "text": "<p>Finding the matching adhesive for your laminate surfaces has never been easier! Use our tool below to match any laminate surface with our Unika ColorFill and TopSeal ranges.</p>"
+            "text": "<p>Find the ColorFill and TopSeal colour for a laminate. Search by name, range or code.</p>"
           }
         }
       },

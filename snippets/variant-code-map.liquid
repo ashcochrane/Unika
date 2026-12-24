@@ -3,11 +3,10 @@
 
   Variant SKUs are shaped "<internal>-<code>[-<packsize>]", e.g.
   "71100961-CB402" or "71101000-CF007-9". The code is index 1 after splitting
-  on "-". Where a code has a Single and an Outer, the Outer is chosen for AU
-  trade buyers (who buy outers only) and the Single for everyone else. A code
-  with nothing this buyer may add is left out, so every reader must treat a
-  missing code as one it cannot add. A code
-  appears once: the first product listing it wins. TopSeal has two variants per
+  on "-". Which of a code's variants is chosen, and whether it is in stock, is
+  snippets/buyer-colour-state.liquid's answer. A code with nothing this buyer
+  may add is left out, so every reader must treat a missing code as one it
+  cannot add. A code appears once: the first product listing it wins. TopSeal has two variants per
   code too, so this stays ColorFill-only until the value shape becomes an array.
 
   Accepts:
@@ -15,7 +14,7 @@
     so it is not capped by all_products' 20-handle limit). Preferred.
   - product_handles: {String} comma-separated product handles. Fallback for when
     the collection has no products yet; capped at 20 handles by all_products; handles past the 20th are skipped so the JSON stays valid.
-  - compact: {Boolean} only id and available per code, no title or price. The home
+  - compact: {Boolean} only id and available per code, no title, price or url. The home
     page uses it: its Add buttons need no tooltip, and it keeps the page light (optional).
 
   Never render this inside another paginate tag.

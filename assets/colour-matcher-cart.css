@@ -27,12 +27,14 @@
 }
 
 /* Words in place of a button: why this colour cannot be added. */
-html body .colour-matcher-add[data-state='unstocked']:disabled {
+html body :is(.colour-matcher-add[data-state='unstocked'], #colour-matcher-table .colour-matcher-add[data-state='error']):disabled {
   padding-right: 0;
   padding-left: 0;
   border-color: transparent;
   background: none;
+  color: var(--u-muted);
   font-weight: 400;
+  opacity: 1;
   white-space: nowrap;
 }
 
@@ -126,6 +128,26 @@ html body div.dt-container .dt-length select.u-input {
   color: var(--u-muted);
 }
 
+/* To the colour's page, which takes the request for an email. The row stays as
+   low, the link reaches 44px. */
+.u-matcher-sold {
+  display: inline-block;
+  margin: -10px 0;
+  padding: 10px 0;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.u-matcher-sold:hover {
+  color: var(--u-ink);
+}
+
+.u-matcher-sold:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 #colour-matcher-table {
   font-variant-numeric: tabular-nums;
 }
@@ -142,6 +164,22 @@ html body div.dt-container .dt-length select.u-input {
 
 .colour-matcher-tick {
   color: var(--u-green);
+}
+
+.colour-matcher-tick svg {
+  vertical-align: middle;
+}
+
+/* The column says it to the eye. */
+@media screen and (min-width: 750px) {
+  .u-matcher-tick-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Between a phone and a desktop the table keeps its columns and scrolls
@@ -164,6 +202,21 @@ html body div.dt-container .dt-length select.u-input {
 .colour-matcher-wrapper div.dt-container div.dt-layout-row.dt-layout-table div.dt-layout-cell[data-u-more] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
+/* All seven columns fit a tablet held upright. */
+@media screen and (min-width: 750px) and (max-width: 989px) {
+  #colour-matcher-table :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  #colour-matcher-table thead th {
+    padding-right: 24px;
+  }
+
+  #colour-matcher-table thead th span.dt-column-order {
+    right: 6px;
+  }
 }
 
 /* Where DataTables stacks its controls: the search fills the line, and the
@@ -304,10 +357,6 @@ html body div.dt-container .dt-length select.u-input {
   #colour-matcher-table :is(.u-matcher-colorfill-tick, .u-matcher-topseal-tick) {
     grid-column: 3 / -1;
     font-size: 1.4rem;
-  }
-
-  #colour-matcher-table .colour-matcher-tick::after {
-    content: ' In stock';
   }
 
   /* Plain to the eye from where they stand, so only a screen reader is told. */

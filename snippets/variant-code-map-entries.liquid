@@ -7,11 +7,12 @@
   ("71101000-CF007" and "71101000-CF007-9"). Which variant stands for the code
   is snippets/buyer-colour-state.liquid's answer: the usual pack of the code's
   format, or with that sold out whatever is left of the colour, whose pack and
-  price are then in "note". A code with nothing this buyer may add has no record.
+  price are then in "note". A sold-out colour has its page in "url". A code with
+  nothing this buyer may add has no record.
 
   Accepts:
   - target: {Product}
-  - compact: {Boolean} leave out title and price (optional)
+  - compact: {Boolean} leave out title, price and url (optional)
 {% endcomment %}
 
 {%- assign seen = ';' -%}
@@ -55,6 +56,11 @@
           assign note = colour_state[3] | capitalize | append: ', ' | append: note_price | json | prepend: ',"note":'
         endif
 
+        assign url = ''
+        if available == false
+          assign url = target.url | json | prepend: ',"url":'
+        endif
+
         assign label = target.title
         if target.variants.size > 1
           assign label = target.title | append: ', ' | append: chosen.title
@@ -65,6 +71,7 @@
         {{- note }}}
       {%- else -%}
         |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ available -}}
+        {{- url -}}
         {{- note }},"title":{{ label | json }},"price":
         {{- chosen.price | money_with_currency | json -}}
         }

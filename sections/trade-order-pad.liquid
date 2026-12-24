@@ -112,13 +112,11 @@
               {%- endif -%}
               {%- capture display_title -%}{%- render 'product-display-title', title: product.title -%}{%- endcapture -%}
               <tbody class="order-pad__group" data-order-pad-group>
-                {%- if product.variants.size > 1 -%}
-                  <tr class="order-pad__group-head">
-                    <th scope="colgroup" colspan="5">
-                      <a href="{{ product.url }}">{{ display_title }}</a>
-                    </th>
-                  </tr>
-                {%- endif -%}
+                <tr class="order-pad__group-head">
+                  <th scope="colgroup" colspan="5">
+                    <a href="{{ product.url }}">{{ display_title }}</a>
+                  </th>
+                </tr>
 
                 {%- for variant in product.variants -%}
                   {%- assign may_add_id = ';' | append: variant.id | append: ';' -%}
@@ -160,10 +158,11 @@
                       nothing on their own. Their option name is "Quantity", which collides
                       with this table's own Quantity column and reads as though ten are
                       already in the box, so they are set as multiples instead. Titles that
-                      already read as names, like "500ml / 1", are left alone. The message
+                      already read as names, like "500ml / 1", are left alone, and a product
+                      with no options is sold as "Each" under its own heading. The message
                       after an order names the item as its row does.
                     endcomment
-                    assign row_label = display_title
+                    assign row_label = 'Each'
                     assign item_name = display_title
                     if product.variants.size > 1
                       assign row_label = variant.title | escape
@@ -186,16 +185,10 @@
                       {%- if chip != blank -%}
                         <span class="order-pad__chip" style="--chip: {{ chip }}"></span>
                       {%- endif -%}
-                      <span class="order-pad__name">
-                        {%- if product.variants.size > 1 -%}
-                          {{ row_label }}
-                        {%- else -%}
-                          <a href="{{ product.url }}">{{ row_label }}</a>
-                        {%- endif -%}
-                      </span>
+                      <span class="order-pad__name">{{ row_label }}</span>
                     </td>
 
-                    <td class="order-pad__col-code" data-label="Code">{{ variant.sku }}</td>
+                    <td class="order-pad__col-code" data-label="Code">{{ variant.sku | escape }}</td>
 
                     <td class="order-pad__col-price" data-label="Price">
                       {{ variant.price | money_with_currency }}
@@ -208,7 +201,7 @@
                       {%- if variant.available -%}
                         <label class="visually-hidden" for="OrderPad-{{ variant.id }}">
                           Quantity of {{ display_title }}
-                          {{ variant.title }}
+                          {% unless product.has_only_default_variant %}{{ variant.title | escape }}{% endunless %}
                         </label>
                         <input
                           class="order-pad__qty u-input"
@@ -229,7 +222,7 @@
                           data-price="{{ variant.price }}"
                         >
                       {%- else -%}
-                        <span class="order-pad__unavailable">Out of stock</span>
+                        <span class="order-pad__unavailable">Sold out</span>
                       {%- endif -%}
                     </td>
 

@@ -36,6 +36,21 @@
     assign in_stock_codes = in_stock_codes | append: marks[code_at] | append: ';'
   endfor
 
+  # The page of each colour that is sold out, as ";CF436=/products/...;": the
+  # row links to it, as it takes the request for an email when it is back.
+  assign sold_pages = ';'
+  assign sold_code = ''
+  assign map_parts = variant_map | split: '"available":false,"url":"'
+  for part in map_parts
+    unless forloop.first
+      assign sold_page = part | split: '"' | first | replace: '\/', '/'
+      assign sold_pages = sold_pages | append: sold_code | append: '=' | append: sold_page | append: ';'
+    endunless
+    assign marks = part | split: '"'
+    assign code_at = marks.size | minus: 4
+    assign sold_code = marks[code_at]
+  endfor
+
   # Every code this buyer may add, in stock or not. Any other row says why in
   # plain words where the button would be.
   assign known_codes = ';'
@@ -69,7 +84,6 @@
       display: flex;
     }
     .colour-matcher-tick {
-      text-align: center;
       vertical-align: middle;
     }
     @media (max-width: 768px) {
@@ -103,10 +117,10 @@
               <th role="columnheader">ColorFill code</th>
               <th role="columnheader" class="colour-matcher-order-col">Order</th>
               <th role="columnheader" class="hide-on-mobile">ColorFill colour</th>
-              <th role="columnheader">In stock</th>
+              <th role="columnheader">ColorFill in stock</th>
               <th role="columnheader">TopSeal code</th>
               <th role="columnheader" class="hide-on-mobile">TopSeal colour</th>
-              <th role="columnheader">In stock</th>
+              <th role="columnheader">TopSeal in stock</th>
             </tr>
           </thead>
           <tbody role="rowgroup">
@@ -139,7 +153,16 @@
                     {{- referenced_metaobject.colorfill_code | escape -}}
                   </td>
                   <td role="cell" class="colour-matcher-order-col">
-                    {%- if cf_code != blank and known_codes contains cf_needle -%}
+                    {%- assign sold_needle = ';' | append: cf_code | append: '=' -%}
+                    {%- if cf_code != blank and sold_pages contains sold_needle -%}
+                      <a
+                        class="u-matcher-none u-matcher-sold"
+                        href="{{ sold_pages | split: sold_needle | last | split: ';' | first | escape }}"
+                        aria-label="Sold out. Get told when it is back"
+                      >
+                        {{- 'Sold out' -}}
+                      </a>
+                    {%- elsif cf_code != blank and known_codes contains cf_needle -%}
                       <button
                         type="button"
                         class="colour-matcher-add"
@@ -166,13 +189,17 @@
                     {%- endif -%}
                   </td>
                   {% if cf_code != blank and in_stock_codes contains cf_needle %}
-                    <td role="cell" class="colour-matcher-tick u-matcher-colorfill-tick">&#10004;</td>
+                    <td role="cell" class="colour-matcher-tick u-matcher-colorfill-tick" data-order="yes">
+                      {%- render 'icon-tick-line', size: 18 -%}
+                      <span class="u-matcher-tick-text">In stock</span>
+                    </td>
                   {% else %}
                     <td
                       role="cell"
                       class="u-matcher-colorfill-tick"
+                      data-order="no"
                       {% if cf_code != blank %}
-                        data-label="Not in stock"
+                        data-label="ColorFill not in stock"
                       {% endif %}
                     ></td>
                   {% endif %}
@@ -189,13 +216,17 @@
                     {%- endif -%}
                   </td>
                   {% if referenced_metaobject.topseal_in_stock %}
-                    <td role="cell" class="colour-matcher-tick u-matcher-topseal-tick">&#10004;</td>
+                    <td role="cell" class="colour-matcher-tick u-matcher-topseal-tick" data-order="yes">
+                      {%- render 'icon-tick-line', size: 18 -%}
+                      <span class="u-matcher-tick-text">In stock</span>
+                    </td>
                   {% else %}
                     <td
                       role="cell"
                       class="u-matcher-topseal-tick"
+                      data-order="no"
                       {% if referenced_metaobject.topseal_code != blank %}
-                        data-label="Not in stock"
+                        data-label="TopSeal not in stock"
                       {% endif %}
                     ></td>
                   {% endif %}
