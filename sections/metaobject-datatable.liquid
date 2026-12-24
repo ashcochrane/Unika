@@ -39,6 +39,25 @@
     assign code_at = marks.size | minus: 4
     assign in_stock_codes = in_stock_codes | append: marks[code_at] | append: ';'
   endfor
+
+  # Every code this buyer may add, in stock or not. Any other row says why in
+  # plain words where the button would be.
+  assign known_codes = ';'
+  assign map_parts = variant_map | split: '":{"id":'
+  for part in map_parts
+    if forloop.last
+      break
+    endif
+    assign known_code = part | split: '"' | last
+    assign known_codes = known_codes | append: known_code | append: ';'
+  endfor
+-%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- liquid
+  assign missing_text = 'Not stocked'
+  if au_trade contains 'true'
+    assign missing_text = 'Not sold in outers'
+  endif
 -%}
 {% render 'colour-matcher-variants', map: variant_map %}
 
@@ -94,10 +113,15 @@
           <tbody>
             {% for metaobject in metaobjects %}
               {%- comment -%} The search finds a laminate by this code too (assets/matcher-table.js). {%- endcomment -%}
-              <tr data-laminate-code="{{ metaobject.code.value | strip | escape }}">
-                <td>
-                  {{ metaobject.range.value | escape }}
-                </td>
+              {%- assign range = metaobject.range.value | strip -%}
+              {%- capture brand -%}{%- render 'laminate-brand', range: range -%}{%- endcapture -%}
+              <tr
+                data-laminate-code="{{ metaobject.code.value | strip | escape }}"
+                {% if brand != range %}
+                  data-range="{{ range | escape }}"
+                {% endif %}
+              >
+                <td class="u-matcher-brand">{{ brand | escape }}</td>
                 {% comment %}
                   <td class="hide-on-mobile">
                     {{ metaobject.finish.value }}
@@ -106,15 +130,16 @@
                     {{ metaobject.code.value }}
                   </td>
                 {% endcomment %}
-                <td>
-                  {{ metaobject.name.value | escape }}
-                </td>
+                <td class="u-matcher-name">{{ metaobject.name.value | escape }}</td>
                 {% if metaobject.reference %}
                   {% assign referenced_metaobject = metaobject.reference.value %}
-                  <td>{{ referenced_metaobject.colorfill_code | escape }}</td>
+                  {%- assign cf_code = referenced_metaobject.colorfill_code | strip | upcase -%}
+                  {%- assign cf_needle = ';' | append: cf_code | append: ';' -%}
+                  <td class="u-matcher-colorfill" data-label="ColorFill">
+                    {{- referenced_metaobject.colorfill_code | escape -}}
+                  </td>
                   <td class="colour-matcher-order-col">
-                    {%- assign cf_code = referenced_metaobject.colorfill_code | strip | upcase -%}
-                    {%- if cf_code != blank -%}
+                    {%- if cf_code != blank and known_codes contains cf_needle -%}
                       <button
                         type="button"
                         class="colour-matcher-add"
@@ -123,10 +148,15 @@
                       >
                         Add
                       </button>
+                    {%- elsif cf_code != blank -%}
+                      <span class="u-matcher-none">{{ missing_text }}</span>
                     {%- endif -%}
                   </td>
                   {%- assign cf_hex = referenced_metaobject.colorfill_hex | strip -%}
-                  <td class="hide-on-mobile u-matcher-chip-cell" data-hex="{{ cf_hex | escape }}">
+                  <td
+                    class="hide-on-mobile u-matcher-chip-cell u-matcher-colorfill-chip"
+                    data-hex="{{ cf_hex | escape }}"
+                  >
                     {%- if cf_hex != blank -%}
                       {%- assign cf_label = 'ColorFill ' | append: cf_code -%}
                       <span class="u-matcher-chip">
@@ -134,13 +164,14 @@
                       </span>
                     {%- endif -%}
                   </td>
-                  {%- assign cf_needle = ';' | append: cf_code | append: ';' -%}
                   {% if cf_code != blank and in_stock_codes contains cf_needle %}
-                    <td class="colour-matcher-tick">&#10004;</td>
+                    <td class="colour-matcher-tick u-matcher-colorfill-tick">&#10004;</td>
                   {% else %}
-                    <td />
+                    <td class="u-matcher-colorfill-tick"></td>
                   {% endif %}
-                  <td>{{ referenced_metaobject.topseal_code | escape }}</td>
+                  <td class="u-matcher-topseal" data-label="TopSeal">
+                    {{- referenced_metaobject.topseal_code | escape -}}
+                  </td>
                   {%- assign ts_hex = referenced_metaobject.topseal_hex | strip -%}
                   <td class="hide-on-mobile u-matcher-chip-cell">
                     {%- if ts_hex != blank -%}
@@ -151,9 +182,9 @@
                     {%- endif -%}
                   </td>
                   {% if referenced_metaobject.topseal_in_stock %}
-                    <td class="colour-matcher-tick">&#10004;</td>
+                    <td class="colour-matcher-tick u-matcher-topseal-tick">&#10004;</td>
                   {% else %}
-                    <td />
+                    <td class="u-matcher-topseal-tick"></td>
                   {% endif %}
                 {% endif %}
               </tr>

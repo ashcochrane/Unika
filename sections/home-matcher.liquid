@@ -163,7 +163,7 @@
   {% # theme-check-disable PaginationSize %}
   {%- paginate shop.metaobjects.laminates.values by 300 -%}
     {%- for laminate in shop.metaobjects.laminates.values -%}
-      {%- assign laminate_range = laminate.range.value | strip -%}
+      {%- capture laminate_range -%}{%- render 'laminate-brand', range: laminate.range.value -%}{%- endcapture -%}
       {%- assign laminate_cf = laminate.reference.value.colorfill_code | strip -%}
       {{- laminate.name.value | strip }} {{ laminate_range }} {{ laminate.code.value | strip -}}
       |#|
@@ -186,11 +186,12 @@
   endfor
   assign laminate_text = laminate_text | downcase
   assign matched_list = matched_ranges | split: ';'
-  assign matched_count = matched_list.size
   assign range_names = matched_list | uniq
 
   assign try_terms = section.settings.try_terms | split: ','
 -%}
+{%- capture matched_count -%}{%- render 'laminate-count' -%}{%- endcapture -%}
+{%- assign matched_count = matched_count | strip | plus: 0 -%}
 {%- capture range_counts -%}
   {
   {%- for range_name in range_names -%}

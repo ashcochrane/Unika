@@ -1,0 +1,15 @@
+{%- comment -%}
+  A product's title as the pages show it. The stored titles set their colour off
+  with a spaced hyphen or dash ("TopSeal Cartridge - Dark Brown"), which can end
+  or start a line where the title wraps; shown, it is a space.
+
+  Only for text on the page. The document title, meta tags, structured data and
+  anything sent to Shopify keep the stored title.
+
+  Accepts:
+  - title: {String} the stored title
+
+  Usage, already escaped:
+  {% render 'product-display-title', title: product.title %}
+{%- endcomment -%}
+{{- title | replace: ' - ', ' ' | replace: ' – ', ' ' | escape -}}

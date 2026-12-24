@@ -49,6 +49,7 @@
               assign finish = ''
             endif
           -%}
+          {%- capture brand -%}{%- render 'laminate-brand', range: laminate.range.value -%}{%- endcapture -%}
           <li class="u-match" data-laminate-match>
             <span>
               <strong>{{ name | escape }}</strong>
@@ -57,7 +58,7 @@
               {%- endif -%}
             </span>
             <span class="u-match__where">
-              {{- laminate.range.value | escape }}
+              {{- brand | escape }}
               {{ laminate.code.value | escape -}}
             </span>
           </li>

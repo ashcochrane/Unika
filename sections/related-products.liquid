@@ -28,17 +28,8 @@
     data-product-id="{{ product.id }}"
   >
     {% if recommendations.performed and recommendations.products_count > 0 %}
-      {%- liquid
-        # Headings are in sentence case, also one typed all in capitals.
-        assign heading = section.settings.heading
-        assign heading_text = heading | strip_html | strip
-        assign heading_capitals = heading_text | upcase
-        if heading_text == heading_capitals
-          assign heading = heading_text | downcase | capitalize
-        endif
-      -%}
       <h2 class="related-products__heading inline-richtext {{ section.settings.heading_size }}">
-        {{ heading }}
+        {{ section.settings.heading }}
       </h2>
       <ul
         class="grid product-grid grid--{{ section.settings.columns_desktop }}-col-desktop grid--{{ section.settings.columns_mobile }}-col-tablet-down"

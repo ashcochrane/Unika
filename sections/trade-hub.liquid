@@ -203,20 +203,11 @@
         </div>
       </div>
 
-      {%- comment -%} Only sheets with both codes, so this is the home page's number. {%- endcomment -%}
-      {%- assign laminate_count = 0 -%}
-      {% # theme-check-disable PaginationSize %}
-      {%- paginate shop.metaobjects.laminates.values by 300 -%}
-        {%- for laminate in shop.metaobjects.laminates.values -%}
-          {%- if laminate.reference.value.colorfill_code != blank and laminate.reference.value.topseal_code != blank -%}
-            {%- assign laminate_count = laminate_count | plus: 1 -%}
-          {%- endif -%}
-        {%- endfor -%}
-      {%- endpaginate -%}
-      {% # theme-check-enable PaginationSize %}
+      {%- capture laminate_count -%}{%- render 'laminate-count' -%}{%- endcapture -%}
+      {%- assign laminate_count = laminate_count | strip | plus: 0 -%}
       {%- if laminate_count > 0 -%}
         <p class="trade-facts">
-          {{ laminate_count }} laminate sheets matched to a ColorFill and TopSeal code, updated as ranges change.
+          {{ laminate_count }} laminate sheets matched to a ColorFill code, updated as ranges change.
         </p>
       {%- endif -%}
 
@@ -277,7 +268,7 @@
       "type": "text",
       "id": "pad_label",
       "label": "Order pad button",
-      "default": "Order pad",
+      "default": "Quick order pad",
       "info": "The first thing a returning buyer needs. Keep it first."
     },
     { "type": "url", "id": "pad_url", "label": "Order pad link" },

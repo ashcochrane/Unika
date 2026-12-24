@@ -12,7 +12,7 @@
     "main": {
       "type": "trade-order-pad",
       "settings": {
-        "heading": "Order pad",
+        "heading": "Quick order pad",
         "intro": "<p>Everything on your account with a box for each. Type quantities down the list, or find a colour by its code, and send the whole restock to the cart in one go.</p>",
         "submit_label": "Add to cart",
         "color_scheme": "scheme-1",

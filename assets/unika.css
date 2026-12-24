@@ -178,25 +178,7 @@
   cursor: not-allowed;
 }
 
-.u-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 2px solid var(--u-ink);
-  border-radius: var(--u-radius-s);
-  background: var(--u-ground);
-  color: var(--u-ink);
-  font: inherit;
-  font-size: 1.7rem;
-}
-
-.u-input::placeholder {
-  color: var(--u-muted-2);
-}
-
-.u-button:focus-visible,
-.u-input:focus-visible {
+.u-button:focus-visible {
   outline: 3px solid var(--u-ink);
   outline-offset: 2px;
 }
@@ -303,12 +285,56 @@ html body .colour-matcher-add:disabled:not([data-state='busy'], [data-state='suc
   white-space: normal;
 }
 
-/* Inputs */
-.field__input,
-.select__select,
-.customer .field input,
-.customer select {
+/* Every form field, on every page: the look of the header's search field.
+   Dawn's fields draw their border on a box around the input, which goes; the
+   html body prefix outranks its focus rules and those of datatables.css. The
+   product lists' sort control is not a form field: it stays plain, like the
+   filters beside it. */
+html body :is(.field__input, .select__select:not(:where(.facet-filters__sort, .mobile-facets__sort *)), .u-input),
+html body .customer :is(.field input, select),
+html body div.dt-container .dt-input.u-input {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  border: 1px solid var(--u-line-strong);
+  border-radius: var(--u-radius-s);
+  background-color: var(--u-ground);
+  box-shadow: none;
+  color: var(--u-ink);
+  font-family: var(--font-body-family);
   font-size: 1.7rem;
+  letter-spacing: 0;
+}
+
+html body :is(.field__input, .select__select:not(:where(.facet-filters__sort, .mobile-facets__sort *)), .u-input):focus-visible,
+html body .customer :is(.field input, select):focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
+}
+
+.u-input,
+html body div.dt-container .dt-input.u-input {
+  padding: 0 14px;
+}
+
+.u-input::placeholder {
+  color: var(--u-muted-2);
+}
+
+/* As tall as what is typed in it. */
+html body .field__input.text-area {
+  height: auto;
+}
+
+:is(.field, .select, .customer .field, .customer select)::before,
+html body :is(.field, .select, .customer .field, .customer select)::after {
+  content: none;
+}
+
+.field__label,
+.customer .field label {
+  top: 1.2rem;
   letter-spacing: 0;
 }
 
@@ -2070,13 +2096,12 @@ html body .u-colour-page .u-finish__heading {
   color: var(--u-muted);
 }
 
-/* Descriptions pasted into the store bring their own font, size and colour. */
-.u-details__description [style] {
-  background: none !important;
+/* Text pasted into a description brings its own font, size and colour. Only that
+   goes: headings, highlights, bold and links keep the theme's own rules. */
+.u-details__description :is(p, div, span, ul, ol, li, table, td, th)[style] {
   color: inherit !important;
   font-family: inherit !important;
   font-size: inherit !important;
-  line-height: inherit !important;
 }
 
 .u-details__doc-heading {

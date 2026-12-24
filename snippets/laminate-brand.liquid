@@ -1,0 +1,22 @@
+{%- comment -%}
+  The brand a laminate's range is shown as. Most ranges are a brand's own name;
+  the store's data has two that are not. The one place that knows them: every
+  page prints brands through this, and the home page's brand line reads "A and B"
+  as two brands (brandsFromRanges in assets/home-matcher.js).
+
+  The range as stored is still searched (assets/unika-colour.js).
+
+  Accepts:
+  - range: {String} the laminate's range
+
+  Usage, unescaped:
+  {%- capture brand -%}{%- render 'laminate-brand', range: laminate.range.value -%}{%- endcapture -%}
+{%- endcomment -%}
+{%- assign brand = range | strip -%}
+{%- case brand -%}
+  {%- when 'Formica-laminex' -%}
+    {%- assign brand = 'Formica and Laminex' -%}
+  {%- when 'ASD-Motivi' -%}
+    {%- assign brand = 'Motivi' -%}
+{%- endcase -%}
+{{- brand -}}

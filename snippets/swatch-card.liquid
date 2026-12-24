@@ -60,7 +60,8 @@
     endif
     # The sheen darkens the card toward its bottom right, which takes up to an
     # eighth off a dark label's contrast there. One without that to spare (4.5
-    # and an eighth is just under 5.2, and 5.3 leaves some over) is printed on a card with no dark end.
+    # and an eighth is just under 5.2, and 5.3 leaves some over) is printed on a
+    # card with no dark end.
     if ink_contrast > 4.5 and ink_contrast <= 5.3
       assign swatch_classes = swatch_classes | append: ' u-swatch--no-shade'
     endif

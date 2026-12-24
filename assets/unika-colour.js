@@ -57,14 +57,16 @@
     if (isExact) return 0;
     if (name.indexOf(needle) === 0) return 1;
     if (fields.slice(0, 3).join(' ').indexOf(needle) !== -1) return 2;
-    var text = fields.join(' ');
+    // The range as stored too, where the page shows it as another brand name.
+    var text = fields.concat(String(row.s || '').toLowerCase()).join(' ');
     var hasAll = needle.split(/\s+/).every(function (word) {
       return text.indexOf(word) !== -1;
     });
     return hasAll ? 3 : -1;
   }
 
-  /* Rows are {n: name, r: range, c: code, cf: ColorFill code, ts: TopSeal code,
+  /* Rows are {n: name, r: brand, s: range as stored, c: code,
+     cf: ColorFill code, ts: TopSeal code,
      stocked: boolean}. A blank query lists the stocked rows; otherwise the best
      matches (matchRank) come first. Where they tie the stocked rows lead, and
      then it is the rows' own order. */

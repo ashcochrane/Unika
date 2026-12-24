@@ -62,7 +62,7 @@
         <div class="order-pad__find">
           <label class="order-pad__find-label" for="OrderPadFind">Find a product or code</label>
           <input
-            class="order-pad__find-input"
+            class="order-pad__find-input u-input"
             type="search"
             id="OrderPadFind"
             autocomplete="off"
@@ -127,11 +127,12 @@
                   endif
                 endif
               -%}
+              {%- capture display_title -%}{%- render 'product-display-title', title: product.title -%}{%- endcapture -%}
               <tbody class="order-pad__group" data-order-pad-group>
                 {%- if product.variants.size > 1 -%}
                   <tr class="order-pad__group-head">
                     <th scope="colgroup" colspan="5">
-                      <a href="{{ product.url }}">{{ product.title }}</a>
+                      <a href="{{ product.url }}">{{ display_title }}</a>
                     </th>
                   </tr>
                 {%- endif -%}
@@ -177,7 +178,7 @@
                       already in the box, so they are set as multiples instead. Titles that
                       already read as names, like the ColorFill colours, are left alone.
                     endcomment
-                    assign row_label = product.title
+                    assign row_label = display_title
                     if product.variants.size > 1
                       assign row_label = variant.title
                       assign title_as_number = variant.title | plus: 0
@@ -217,11 +218,11 @@
                     <td class="order-pad__col-qty" data-label="Quantity">
                       {%- if variant.available -%}
                         <label class="visually-hidden" for="OrderPad-{{ variant.id }}">
-                          Quantity of {{ product.title }}
+                          Quantity of {{ display_title }}
                           {{ variant.title }}
                         </label>
                         <input
-                          class="order-pad__qty"
+                          class="order-pad__qty u-input"
                           type="number"
                           inputmode="numeric"
                           id="OrderPad-{{ variant.id }}"
@@ -235,7 +236,7 @@
                           autocomplete="off"
                           data-order-pad-qty
                           data-variant-id="{{ variant.id }}"
-                          data-name="{{ product.title | escape }}{% unless product.has_only_default_variant %}, {{ variant.title | escape }}{% endunless %}"
+                          data-name="{{ display_title }}{% unless product.has_only_default_variant %}, {{ variant.title | escape }}{% endunless %}"
                           data-price="{{ variant.price }}"
                         >
                       {%- else -%}
@@ -258,7 +259,7 @@
         <div class="order-pad__save" data-order-pad-save hidden>
           <label class="visually-hidden" for="OrderPadListName">Name this list</label>
           <input
-            class="order-pad__save-input"
+            class="order-pad__save-input u-input"
             type="text"
             id="OrderPadListName"
             placeholder="Name this list"
@@ -294,7 +295,7 @@
   "tag": "section",
   "class": "section",
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Order pad" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Quick order pad" },
     { "type": "richtext", "id": "intro", "label": "Intro" },
     {
       "type": "collection",

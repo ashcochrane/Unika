@@ -88,14 +88,11 @@
 
   {%- liquid
     # Colour names lead the crumbs and the title: "ColorFill – Light Stone" is
-    # Light Stone in the crumbs and "ColorFill Light Stone" as the title. Other
-    # titles drop their spaced hyphen, which would end a line of the heading.
+    # Light Stone in the crumbs and "ColorFill Light Stone" as the title.
     assign u_crumb_name = product.title
-    assign u_page_title = product.title | replace: ' - ', ' '
     assign u_crumb_collection = collection
     if u_is_colour
       assign u_crumb_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
-      assign u_page_title = product.title | replace: ' – ', ' '
       assign u_crumb_collection = collections.colorfill
     endif
     assign u_match_block = section.blocks | where: 'type', 'colorfill_matches' | first
@@ -123,7 +120,7 @@
         <span aria-hidden="true">/</span>
       {%- endif %}
       <span aria-current="page">
-        {{- u_crumb_name | escape -}}
+        {%- render 'product-display-title', title: u_crumb_name -%}
       </span>
     </nav>
 
@@ -204,10 +201,10 @@
                 </p>
               {%- when 'title' -%}
                 <div class="product__title" {{ block.shopify_attributes }}>
-                  <h1 class="u-product__title">{{ u_page_title | escape }}</h1>
+                  <h1 class="u-product__title">{% render 'product-display-title', title: product.title %}</h1>
                   <a href="{{ product.url }}" class="product__title">
                     <h2 class="h1">
-                      {{ u_page_title | escape }}
+                      {% render 'product-display-title', title: product.title %}
                     </h2>
                   </a>
                 </div>

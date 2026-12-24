@@ -17,7 +17,7 @@
       const cell = tr.cells[index];
       return cell ? cell.textContent.trim() : '';
     };
-    return { n: text(1), r: text(0), c: tr.dataset.laminateCode || '', cf: text(2), ts: text(6) };
+    return { n: text(1), r: text(0), s: tr.dataset.range || '', c: tr.dataset.laminateCode || '', cf: text(2), ts: text(6) };
   }
 
   /* The positions of the rows that answer the query, as a Set, or null when it
@@ -62,6 +62,8 @@
   search.append(label, input);
 
   const table = new window.DataTable(element, { layout: { topEnd: search } });
+  const length = element.closest('.dt-container').querySelector('.dt-length select');
+  if (length) length.classList.add('u-input');
   table.search.fixed('laminates', function (text, data, index) {
     return !found || found.has(index);
   });

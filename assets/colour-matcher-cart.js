@@ -16,7 +16,8 @@
 
   /* What an Add button shows. variant is its entry in the map, or undefined
      when there is none this buyer may add. Then the button shows why, which is
-     missing (by default that no product sells the colour), as its only text; failure is the last addFailure() for it;
+     missing (by default that no product sells the colour), as its only text;
+     failure is the last addFailure() for it;
      phase is 'busy' while that colour is being added and 'added' just after.
      Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
   function addView(variant, failure, phase, missing) {

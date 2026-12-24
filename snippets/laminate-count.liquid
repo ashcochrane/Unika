@@ -1,0 +1,21 @@
+{%- comment -%}
+  How many laminates have a ColorFill match: the number the home page and the
+  trade page both print. Prints 0 or more, nothing else.
+
+  Render it beside other paginates, never inside one: they cannot nest.
+
+  Usage:
+  {%- capture laminate_count -%}{%- render 'laminate-count' -%}{%- endcapture -%}
+{%- endcomment -%}
+{%- assign count = 0 -%}
+{% # theme-check-disable PaginationSize %}
+{%- paginate shop.metaobjects.laminates.values by 300 -%}
+  {%- for laminate in shop.metaobjects.laminates.values -%}
+    {%- assign colorfill_code = laminate.reference.value.colorfill_code | strip -%}
+    {%- if colorfill_code != blank -%}
+      {%- assign count = count | plus: 1 -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endpaginate -%}
+{% # theme-check-enable PaginationSize %}
+{{- count -}}

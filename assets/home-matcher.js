@@ -24,23 +24,14 @@
   var BRANDS_NAMED = 5;
   var NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
-  // Ranges in the laminate data that are not simply one brand's name.
-  var RANGE_BRANDS = {
-    'Formica-laminex': ['Formica', 'Laminex'],
-    'ASD-Motivi': ['Motivi'],
-  };
-
-  function own(object, key) {
-    return Object.prototype.hasOwnProperty.call(object, key);
-  }
-
-  /* {range: laminates in it} to [{name, count}], one entry per brand. */
+  /* {brand: laminates in it} to [{name, count}], one entry per brand. "A and B"
+     (snippets/laminate-brand.liquid) counts for both. */
   function brandsFromRanges(ranges) {
     var brands = [];
     Object.keys(ranges).forEach(function (range) {
       var name = range.trim();
       if (!name) return;
-      (own(RANGE_BRANDS, name) ? RANGE_BRANDS[name] : [name]).forEach(function (brand) {
+      name.split(' and ').forEach(function (brand) {
         var known = brands.find(function (entry) {
           return entry.name === brand;
         });

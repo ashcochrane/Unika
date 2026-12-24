@@ -1,7 +1,8 @@
 {% comment %}
   Every laminate as JSON for the colour search: GET /?section_id=laminate-data.
 
-  Keys: n name, r range, c code, f finish, cf ColorFill code, cfh ColorFill hex,
+  Keys: n name, r brand, s range as stored when that differs, c code,
+  f finish, cf ColorFill code, cfh ColorFill hex,
   ts TopSeal code. Each value goes through the json filter on its own, so names
   with quotes or & stay valid.
 
@@ -17,9 +18,14 @@
       [
       {%- for laminate in shop.metaobjects.laminates.values -%}
         {%- assign match = laminate.reference.value -%}
+        {%- assign range = laminate.range.value | strip -%}
+        {%- capture brand -%}{%- render 'laminate-brand', range: range -%}{%- endcapture -%}
         {
           "n": {{ laminate.name.value | strip | json }},
-          "r": {{ laminate.range.value | strip | json }},
+          "r": {{ brand | json }},
+          {%- if brand != range %}
+            "s": {{ range | json }},
+          {%- endif %}
           "c": {{ laminate.code.value | strip | json }},
           "f": {{ laminate.finish.value | strip | json }},
           "cf": {{ match.colorfill_code.value | strip | json }},

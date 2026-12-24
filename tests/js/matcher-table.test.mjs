@@ -31,6 +31,7 @@ test('a table row gives the fields the home search looks at', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(rows[0])), {
     n: 'Concrete Formwood',
     r: 'Formica',
+    s: '',
     c: '6362',
     cf: 'CF436',
     ts: 'TS12',
@@ -39,7 +40,7 @@ test('a table row gives the fields the home search looks at', () => {
 
 test('a row with no ColorFill match still gives its laminate', () => {
   const row = laminateRow({ dataset: { laminateCode: '99' }, cells: [cell('Egger'), cell('Oak')] });
-  assert.deepEqual(JSON.parse(JSON.stringify(row)), { n: 'Oak', r: 'Egger', c: '99', cf: '', ts: '' });
+  assert.deepEqual(JSON.parse(JSON.stringify(row)), { n: 'Oak', r: 'Egger', s: '', c: '99', cf: '', ts: '' });
 });
 
 test('a laminate is found by its own code, which the table does not show', () => {
@@ -56,4 +57,15 @@ test('names, ranges and ColorFill codes find their rows, by position in the tabl
 
 test('a blank search leaves every row in', () => {
   assert.equal(found('  '), null);
+});
+
+test('a row shown as "Formica and Laminex" is found by either brand and by the range as stored', () => {
+  const joint = tableRow('Formica and Laminex', 'Polar White', '6300', 'CF081', 'TS01');
+  joint.dataset.range = 'Formica-laminex';
+  const table = [laminateRow(joint), rows[0]];
+  const find = (query) => [...matchingRows(table, query, matchLaminates)].sort();
+  assert.deepEqual(find('Formica'), [0, 1]);
+  assert.deepEqual(find('Laminex'), [0]);
+  assert.deepEqual(find('laminex polar'), [0]);
+  assert.deepEqual(find('formica-laminex'), [0]);
 });

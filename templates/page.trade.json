@@ -77,7 +77,7 @@
         "color_scheme": "scheme-1",
         "padding_top": 56,
         "padding_bottom": 64,
-        "pad_label": "Order pad",
+        "pad_label": "Quick order pad",
         "pad_url": "/pages/order-pad",
         "reorder_label": "Open",
         "signed_in_fallback": "Your trade account"
