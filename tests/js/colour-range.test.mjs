@@ -12,6 +12,8 @@ const {
   cellView,
   headingText,
   leadVariant,
+  canAdd,
+  entriesFor,
   shippingLine,
   storedFormat,
   inCartText,
@@ -152,6 +154,7 @@ test('the plus names the colour, and the quantity once some are in the cart', ()
     quantity: 0,
     others: '',
     name: 'Add ColorFill Light Stone, CF436',
+    note: '',
     maxed: false,
     message: '',
   });
@@ -200,9 +203,47 @@ test('what is spoken after an add is what the button and its line show', () => {
 });
 
 test('a sold-out variant shows a note, not a plus that fails', () => {
-  const colour = { ...lightStone, variants: { tube: { ...tube, available: false }, kit } };
+  const colour = { ...lightStone, variants: { tube: { ...tube, available: false } } };
   assert.deepEqual(view(colour, 'tube'), { kind: 'note', label: 'Sold out', others: '', message: '' });
-  assert.equal(view(colour, 'kit').kind, 'add');
+  // Refused while the page was open, with the other format still to be had.
+  const kitLeft = { ...lightStone, variants: { tube: { ...tube, available: false }, kit } };
+  assert.equal(view(kitLeft, 'tube').label, 'Boxed kit only');
+  assert.equal(view(kitLeft, 'kit').kind, 'add');
+  const none = { ...lightStone, variants: { tube: { ...tube, available: false }, kit: { ...kit, available: false } } };
+  assert.equal(view(none, 'tube').label, 'Sold out');
+  assert.deepEqual([kitLeft, none].map(canAdd), [true, false]);
+});
+
+// What Liquid sends for a colour whose Single is gone (snippets/buyer-colour-state.liquid).
+const outerLeft = { ...tubeOuter, note: 'outer of 9 only', adds: 'outer of 9' };
+const kitInstead = { ...kit, pack: 'per boxed kit', note: 'boxed kit only', adds: 'boxed kit' };
+
+test('a colour left only in another pack is added as that pack, and says so', () => {
+  const colour = { ...lightStone, variants: { tube: outerLeft, kit: outerLeft } };
+  const shown = view(colour, 'tube');
+  assert.equal(shown.kind, 'add');
+  assert.equal(shown.note, 'outer of 9 only');
+  assert.equal(shown.name, 'Add ColorFill Light Stone, CF436, outer of 9');
+  assert.equal(view(colour, 'tube', { 13: 1 }).name, '1 in cart, add ColorFill Light Stone, CF436, outer of 9');
+});
+
+test('a colour left only as a boxed kit is added as that, under Tube too', () => {
+  const colour = { ...lightStone, variants: { tube: kitInstead, kit } };
+  assert.equal(view(colour, 'tube').name, 'Add ColorFill Light Stone, CB436, boxed kit');
+  assert.equal(view(colour, 'kit').note, '');
+  assert.equal(view(colour, 'kit').name, 'Add ColorFill Light Stone, CB436');
+});
+
+test('the price beside the heading is never that of a pack standing in', () => {
+  const colour = { ...lightStone, variants: { tube: outerLeft } };
+  assert.equal(leadVariant([colour, lightStone], 'tube', false).price, '$13.38 NZD');
+  assert.equal(leadVariant([colour], 'tube', false), null);
+});
+
+test('a variant offered under both formats is refused under both', () => {
+  const colour = { ...lightStone, variants: { tube: { ...kitInstead }, kit: { ...kit } } };
+  assert.equal(entriesFor(colour, 12).length, 2);
+  assert.equal(entriesFor(colour, 11).length, 0);
 });
 
 test('a colour without the chosen format names the format it does come in', () => {
@@ -230,6 +271,7 @@ test('once the cart holds all there is, the quantity stays and the reason shows'
     quantity: 2,
     others: '',
     name: '2 in cart, no more in stock, ColorFill Light Stone, CF436',
+    note: '',
     maxed: true,
     message: 'No more in stock',
   });
@@ -356,7 +398,7 @@ test('an answer lost after the grid has left the page starts no timer', () => {
       failures: {},
       announce() {},
     });
-    grid.refused({ status: 0, body: null }, 0, { id: 11 }, 'Light Stone', () => {});
+    grid.refused({ status: 0, body: null }, 0, { variants: {} }, { id: 11 }, 'Light Stone', () => {});
     return grid.failures[11].kind;
   };
   assert.equal(lose(false), 'retry');

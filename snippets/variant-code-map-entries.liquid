@@ -4,19 +4,16 @@
   across products.
 
   A ColorFill colour sells a Single and an Outer under the same code
-  ("71101000-CF007" and "71101000-CF007-9"), so the variant is chosen by option
-  value, not position: the first variant for the code with an option value
-  containing `prefer`, else the first one for the code. Only variants this buyer
-  may add count (snippets/buyer-variants.liquid), so an AU trade buyer is never
-  handed a Single; a code with none has no record.
+  ("71101000-CF007" and "71101000-CF007-9"). Which variant stands for the code
+  is snippets/buyer-colour-state.liquid's answer: the usual pack of the code's
+  format, or with that sold out whatever is left of the colour, whose pack and
+  price are then in "note". A code with nothing this buyer may add has no record.
 
   Accepts:
   - target: {Product}
-  - prefer: {String} "Single" or "Outer"
-  - compact: {Boolean} emit only id and available, without title and price (optional)
+  - compact: {Boolean} leave out title and price (optional)
 {% endcomment %}
 
-{%- capture may_add -%}{%- render 'buyer-variants', product: target -%}{%- endcapture -%}
 {%- assign seen = ';' -%}
 {%- for variant in target.variants -%}
   {%- assign parts = variant.sku | split: '-' -%}
@@ -26,27 +23,36 @@
     {%- unless seen contains needle -%}
       {%- liquid
         assign seen = seen | append: code | append: ';'
+        assign code_format = 'kit'
+        assign format_value = variant.option1 | downcase
+        if format_value contains 'tube'
+          assign code_format = 'tube'
+        endif
+        capture colour_state
+          render 'buyer-colour-state', product: target, format: code_format, code: code
+        endcapture
+        assign colour_state = colour_state | strip | split: '|'
+        assign available = true
+        assign chosen_id = colour_state[1] | plus: 0
+        if colour_state[0] == 'out'
+          assign available = false
+          assign chosen_id = colour_state[2] | plus: 0
+        endif
         assign chosen = null
         for candidate in target.variants
-          assign candidate_needle = ';' | append: candidate.id | append: ';'
-          unless may_add contains candidate_needle
-            continue
-          endunless
-          assign candidate_parts = candidate.sku | split: '-'
-          assign candidate_code = candidate_parts[1] | strip | upcase
-          if candidate_code == code
-            if chosen == null
-              assign chosen = candidate
-            endif
-            assign candidate_options = candidate.options | join: '|'
-            if candidate_options contains prefer
-              assign chosen = candidate
-              break
-            endif
+          if candidate.id == chosen_id
+            assign chosen = candidate
+            break
           endif
         endfor
         if chosen == null
           continue
+        endif
+
+        assign note = ''
+        if colour_state[0] == 'other'
+          assign note_price = chosen.price | money_with_currency | strip_html
+          assign note = colour_state[3] | capitalize | append: ', ' | append: note_price | json | prepend: ',"note":'
         endif
 
         assign label = target.title
@@ -55,9 +61,11 @@
         endif
       -%}
       {%- if compact -%}
-        |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ chosen.available }}}
+        |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ available -}}
+        {{- note }}}
       {%- else -%}
-        |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ chosen.available }},"title":{{ label | json }},"price":
+        |~|{{ code }}|=|{"id":{{ chosen.id }},"available":{{ available -}}
+        {{- note }},"title":{{ label | json }},"price":
         {{- chosen.price | money_with_currency | json -}}
         }
       {%- endif -%}

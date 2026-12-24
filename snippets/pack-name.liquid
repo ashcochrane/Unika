@@ -1,0 +1,20 @@
+{% comment %}
+  What a variant's pack is called in a sentence: "single", "outer of 9" or
+  "pack of 12". The pack is the last option value; a Single is called "Single"
+  on ColorFill and "1" on TopSeal, and a product with no options is one.
+
+  Accepts:
+  - product: {Product}
+  - variant: {Variant} one of its variants
+
+  Usage:
+  {%- capture pack_name -%}{%- render 'pack-name', product: product, variant: variant -%}{%- endcapture -%}
+{% endcomment %}
+{%- assign pack = variant.options | last -%}
+{%- if product.has_only_default_variant or pack == 'Single' or pack == '1' -%}
+  single
+{%- elsif pack contains 'Outer' -%}
+  {{- pack | downcase -}}
+{%- else -%}
+  {{- pack | prepend: 'pack of ' -}}
+{%- endif -%}

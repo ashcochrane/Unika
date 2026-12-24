@@ -18,11 +18,14 @@
   list setting, as the colour matcher page does.
 
   The fan holds one card per colorfill product whose variant in that map can be
-  bought now, so the fan's Add adds what the result rows' Add would: the Single,
-  or the Outer for an AU trade buyer. The price beside it is that variant's.
+  bought now, so the fan's Add adds what the result rows' Add would: the Single
+  (the Outer for an AU trade buyer), or what is left of the colour once that is
+  sold out, which the button then names (snippets/buyer-colour-state.liquid). The
+  price beside it is that variant's.
   When no colour qualifies (or the collection is empty) the fan is omitted and
   the search column takes the full width. The strip counts the fan's cards, so
-  "in stock" there means what it means in the fan: this buyer can add it now.
+  "in stock" there means what it means in the fan and on every other page: this
+  buyer can add it now.
 {% endcomment %}
 
 {%- liquid
@@ -78,7 +81,7 @@
           endif
 
           # The variant Add adds for this code, read from the map so the choice
-          # (Single, or Outer for an AU trade buyer) is made in one place.
+          # is made in one place.
           assign add_variant = null
           assign map_key = code | json | append: ':{"id":'
           assign map_tail = variant_map | split: map_key

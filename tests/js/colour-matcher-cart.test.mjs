@@ -73,6 +73,20 @@ test('matcher Add: any other refusal gives its reason and leaves Add', () => {
   assert.equal(refused.message, 'This item is not available in your market.');
 });
 
+test('matcher Add: another pack standing in for the usual one is named with its price before the press', () => {
+  const outer = { ...inStock, note: 'Outer of 9, $104.87 NZD' };
+  assert.equal(view(outer).label, 'Add');
+  assert.equal(view(outer).message, 'Outer of 9, $104.87 NZD');
+  assert.equal(view(outer, undefined, 'busy').message, 'Outer of 9, $104.87 NZD');
+  assert.match(view(outer, addFailure(0, null)).message, /^The cart did not answer/);
+});
+
+test('matcher Add: the accessible name says which pack, too', () => {
+  const p = page({ CFA: { id: 1, available: true, note: 'Outer of 9, $104.87 NZD' } });
+  assert.equal(p.button.attrs['aria-label'], 'Add ColorFill CFA, Colour A, Outer of 9, $104.87 NZD');
+  assert.equal(p.row.line.textContent, 'Outer of 9, $104.87 NZD');
+});
+
 /* ---------- The whole script, on a page with one Add button ---------- */
 
 // The home fan reuses one button for every colour, so the script is run here

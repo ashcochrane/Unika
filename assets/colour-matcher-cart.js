@@ -1,7 +1,7 @@
 /**
  * Colour Matcher — add matched ColorFill products to the cart.
  *
- * Reads a { code: {id, available, title, price} } map rendered by Liquid
+ * Reads a { code: {id, available, title, price, note} } map rendered by Liquid
  * (snippets/variant-code-map.liquid), or built by assets/colour-sold-out.js on
  * a sold-out colour's page, and posts to the Cart AJAX API when a
  * row's Add button is clicked. A refused add shows Shopify's reason under the
@@ -22,17 +22,19 @@
   /* What an Add button shows. variant is its entry in the map, or undefined
      when there is none this buyer may add. Then the button shows why, which is
      missing (by default that no product sells the colour), as its only text;
-     failure is the last addFailure() for it;
+     variant.note names the pack and price when it is not the usual one, and
+     shows with the button; failure is the last addFailure() for it;
      phase is 'busy' while that colour is being added and 'added' just after.
      Pure: runs under node --test (tests/js/colour-matcher-cart.test.mjs). */
   function addView(variant, failure, phase, missing) {
     const kind = failure ? failure.kind : '';
-    const message = failure ? failure.message : '';
+    const note = (variant && variant.note) || '';
+    const message = failure ? failure.message : note;
     if (!variant) {
       return { label: missing || 'Not stocked', state: 'unstocked', disabled: true, title: '', message: '' };
     }
-    if (phase === 'busy') return { label: 'Adding', state: 'busy', disabled: true, title: '', message: '' };
-    if (phase === 'added') return { label: 'Added', state: 'success', disabled: true, title: '', message: '' };
+    if (phase === 'busy') return { label: 'Adding', state: 'busy', disabled: true, title: '', message: note };
+    if (phase === 'added') return { label: 'Added', state: 'success', disabled: true, title: '', message: note };
     if (!variant.available || kind === 'soldout') {
       return { label: 'Sold out', state: 'error', disabled: true, title: '', message: message };
     }
@@ -164,7 +166,8 @@
     button.disabled = view.disabled;
     button.title = view.title;
     // The accessible name starts with what the button shows.
-    if (view.label === 'Add') button.setAttribute('aria-label', button.dataset.name);
+    const note = (variants[code] && variants[code].note) || '';
+    if (view.label === 'Add') button.setAttribute('aria-label', button.dataset.name + (note ? ', ' + note : ''));
     else button.setAttribute('aria-label', view.label + ', ColorFill ' + code);
     showMessage(button, view.message);
   }

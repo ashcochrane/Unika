@@ -4,16 +4,18 @@
   a time. Used by templates/collection.colorfill.json and collection.topseal.json.
 
   Colours in stock come first, in a grid with a plus button each; those sold out
-  in every format follow in a band of their own and link to their page. Every
-  colour is in the page; assets/colour-range.js filters in the browser.
+  in every format and pack follow in a band of their own and link to their page.
+  Every colour is in the page; assets/colour-range.js filters in the browser.
 
   A cell in stock carries, per format, the one variant its plus adds, as JSON in
   data-variants: {format: {id, packs, code, price, pack, outer, available}}. That
-  variant is the format's Single, or its Outer for an AU trade buyer
-  (snippets/au-trade-buyer), picked by the Pack (or Quantity) option value as
-  snippets/variant-code-map-entries does; an AU trade buyer is never given a
-  Single. packs name all the format's variants, for the line that says which
-  other packs the cart holds.
+  variant and whether the colour is in stock at all are the answer of
+  snippets/buyer-colour-state: the format's Single (its Outer for an AU trade
+  buyer), or with that sold out what is left of the colour in another pack or
+  format. Then the entry also has note, shown beside the code ("outer of 9
+  only"), and adds, which names the pack on the button; its own price shows.
+  packs name all the variants of that variant's format, for the line that says
+  which other packs the cart holds.
 
   Without scripts every colour is listed with its price, each plus posts the
   first format's variant to /cart/add, and the filter bar does not show.
@@ -59,10 +61,6 @@
   capture au_trade
     render 'au-trade-buyer'
   endcapture
-  assign wants = 'Single'
-  if au_trade contains 'true'
-    assign wants = 'Outer'
-  endif
 
   if line == 'colorfill'
     assign line_name = 'ColorFill'
@@ -92,22 +90,17 @@
 
 {%- comment -%}
   Which variants this buyer may add, by format, before anything is built on it:
-  addable_ids holds those (snippets/buyer-variants.liquid), single_ids the
-  Singles, which are named as such, and format_ids each variant as
-  ",tube:123,". A format
-  is in the range when some colour has a variant in it that this buyer may add;
-  the first of those is the one the page opens with.
+  format_ids has each variant as ",tube:123,". A format is in the range when some
+  colour has a variant in it that this buyer may add; the first of those is the
+  one the page opens with.
 {%- endcomment -%}
 {%- liquid
-  assign addable_ids = ''
-  assign single_ids = ''
   assign format_ids = ''
   assign seen_formats = ''
   for colour in colours
     capture colour_addable
       render 'buyer-variants', product: colour
     endcapture
-    assign addable_ids = addable_ids | append: colour_addable
     for variant in colour.variants
       assign variant_format = 'one'
       if line == 'colorfill'
@@ -119,10 +112,6 @@
       endif
       assign format_ids = format_ids | append: ',' | append: variant_format | append: ':' | append: variant.id | append: ','
 
-      assign pack_value = variant.options | last
-      if colour.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
-        assign single_ids = single_ids | append: ',' | append: variant.id | append: ','
-      endif
       assign addable_id = ';' | append: variant.id | append: ';'
       if colour_addable contains addable_id
         unless seen_formats contains variant_format
@@ -134,7 +123,6 @@
 
   assign default_format = ''
   assign default_detail = ''
-  assign other_only = ''
   assign formats_json = ''
   assign format_count = 0
   for key in format_keys
@@ -157,7 +145,6 @@
       assign default_format = key
       assign default_detail = format_detail
     else
-      assign other_only = format_only | downcase
       assign formats_json = formats_json | append: ','
     endif
     capture entry
@@ -182,7 +169,6 @@
   assign in_stock_cells = ''
   assign sold_out_cells = ''
   assign in_stock_count = 0
-  assign addable_count = 0
   assign sold_out_count = 0
   assign lead_variant = null
   assign lead_pack = ''
@@ -196,75 +182,51 @@
     assign variants_json = ''
     assign default_variant = null
     assign default_pack = ''
-    assign can_add = false
+    assign default_code = ''
+    assign default_state = 'out'
+    assign default_note = ''
+    assign default_adds = ''
 
     for key in format_keys
-      assign pick = null
-      assign fallback = null
-      assign packs_json = ''
-      for variant in colour.variants
-        assign format_id = ',' | append: key | append: ':' | append: variant.id | append: ','
-        unless format_ids contains format_id
-          continue
-        endunless
-
-        assign addable_id = ';' | append: variant.id | append: ';'
-        assign single_id = ',' | append: variant.id | append: ','
-        assign is_single = false
-        assign pack_value = variant.options | last
-        if single_ids contains single_id
-          assign is_single = true
-          assign pack_title = 'single'
-        elsif pack_value contains 'Outer'
-          assign pack_title = pack_value | downcase
-        else
-          assign pack_title = 'pack of ' | append: pack_value
-        endif
-        capture entry
-          echo ',{"id":'
-          echo variant.id
-          echo ',"title":'
-          echo pack_title | json
-          echo '}'
-        endcapture
-        assign packs_json = packs_json | append: entry
-
-        # The pick is the Single, or the pack named Outer. Without one, the
-        # fallback is the first variant, or for an AU trade buyer the last that
-        # buyer may add.
-        assign is_pick = false
-        assign is_fallback = false
-        if wants == 'Single'
-          if is_single and pick == null
-            assign is_pick = true
-          elsif fallback == null
-            assign is_fallback = true
-          endif
-        elsif addable_ids contains addable_id
-          assign is_fallback = true
-          if pack_value contains 'Outer' and pick == null
-            assign is_pick = true
-          endif
-        endif
-        if is_pick
-          assign pick = variant
-          assign pick_title = pack_title
-        elsif is_fallback
-          assign fallback = variant
-          assign fallback_title = pack_title
-        endif
-      endfor
-      if pick == null
-        assign pick = fallback
-        assign pick_title = fallback_title
+      # Kept in the range by the formats some colour comes in.
+      unless seen_formats contains key
+        continue
+      endunless
+      assign asked_format = key
+      if line != 'colorfill'
+        assign asked_format = ''
+      endif
+      capture colour_state
+        render 'buyer-colour-state', product: colour, format: asked_format
+      endcapture
+      assign colour_state = colour_state | strip | split: '|'
+      assign usual_id = colour_state[2] | plus: 0
+      assign pick_id = usual_id
+      if colour_state[0] != 'out'
+        assign pick_id = colour_state[1] | plus: 0
       endif
 
-      if pick != null
-        assign parts = pick.sku | split: '-'
-        assign pick_code = parts[1] | strip | upcase
-        if pick_code != blank
-          assign codes = codes | append: ' ' | append: pick_code
+      assign usual = null
+      assign pick = null
+      for variant in colour.variants
+        if variant.id == usual_id
+          assign usual = variant
         endif
+        if variant.id == pick_id
+          assign pick = variant
+        endif
+      endfor
+
+      if pick != null
+        assign usual_code = usual.sku | split: '-' | slice: 1 | first | strip | upcase
+        assign code_list = codes | append: ' ' | split: ' '
+        if usual_code != blank
+          unless code_list contains usual_code
+            assign codes = codes | append: ' ' | append: usual_code
+          endunless
+        endif
+
+        assign pick_code = pick.sku | split: '-' | slice: 1 | first | strip | upcase
         if hex == blank and pick_code != blank
           assign lookup = pick_code | replace_first: 'CB', 'CF'
           assign needle = ';' | append: lookup | append: '='
@@ -274,14 +236,47 @@
           endif
         endif
 
+        assign pick_format = 'one'
+        for name in format_keys
+          assign format_id = ',' | append: name | append: ':' | append: pick.id | append: ','
+          if format_ids contains format_id
+            assign pick_format = name
+          endif
+        endfor
+        assign packs_json = ''
+        for variant in colour.variants
+          assign format_id = ',' | append: pick_format | append: ':' | append: variant.id | append: ','
+          unless format_ids contains format_id
+            continue
+          endunless
+          capture pack_name
+            render 'pack-name', product: colour, variant: variant
+          endcapture
+          if variant.id == pick.id
+            assign pick_title = pack_name
+          endif
+          capture entry
+            echo ',{"id":'
+            echo variant.id
+            echo ',"title":'
+            echo pack_name | json
+            echo '}'
+          endcapture
+          assign packs_json = packs_json | append: entry
+        endfor
+
         assign pack = 'per ' | append: pick_title
         assign is_outer = true
         if pick_title == 'single'
           assign pack = 'each'
           assign is_outer = false
         endif
-        if pick.available
-          assign can_add = true
+        assign stand_in = ''
+        if colour_state[0] == 'other'
+          assign pack = 'per ' | append: colour_state[3]
+          assign note_json = colour_state[4] | json
+          assign adds_json = colour_state[3] | json
+          assign stand_in = ',"note":' | append: note_json | append: ',"adds":' | append: adds_json
         endif
 
         capture entry
@@ -300,6 +295,7 @@
           echo is_outer
           echo ',"available":'
           echo pick.available
+          echo stand_in
           echo '}'
         endcapture
         if variants_json != blank
@@ -310,9 +306,16 @@
         if key == default_format
           assign default_variant = pick
           assign default_pack = pack
-          if lowest == null or pick.price < lowest
-            assign lowest = pick.price
-            assign lowest_pack = pack
+          assign default_code = pick_code
+          assign default_state = colour_state[0]
+          assign default_note = colour_state[4]
+          assign default_adds = colour_state[3]
+          # "From" is the price of the usual pack, in stock or not.
+          if default_state != 'other'
+            if lowest == null or pick.price < lowest
+              assign lowest = pick.price
+              assign lowest_pack = pack
+            endif
           endif
         endif
       endif
@@ -326,30 +329,26 @@
       continue
     endif
     assign codes = codes | strip
-    assign first_code = codes | split: ' ' | first
 
     # The colour from "ColorFill – Light Stone" or "TopSeal Cartridge - Black", as main-product does.
     assign colour_name = colour.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
 
-    assign default_available = false
-    if default_variant != null and default_variant.available
-      assign default_available = true
-      assign addable_count = addable_count | plus: 1
-      if lead_variant == null
-        assign lead_variant = default_variant
-        assign lead_pack = default_pack
-      endif
+    if default_state == 'in' and lead_variant == null
+      assign lead_variant = default_variant
+      assign lead_pack = default_pack
     endif
   -%}
   {%- capture price_text -%}
     {%- if default_variant != null -%}{{ default_variant.price | money_with_currency }} {{ default_pack }}{%- endif -%}
   {%- endcapture -%}
 
-  {%- if can_add -%}
+  {%- if default_state != 'out' -%}
     {%- assign in_stock_count = in_stock_count | plus: 1 -%}
     {%- liquid
       assign own_price = false
-      if lead_variant != null and default_variant != null
+      if default_state == 'other'
+        assign own_price = true
+      elsif lead_variant != null
         if default_variant.price != lead_variant.price or default_pack != lead_pack
           assign own_price = true
         endif
@@ -369,11 +368,11 @@
           <span class="u-range__text">
             <span class="u-range__name">{{ colour_name | escape }}</span>
             <span class="u-range__code"
-              ><span data-u-colour-code>{{ first_code | escape }}</span
+              ><span data-u-colour-code>{{ default_code | escape }}</span
               ><span class="u-range__note" data-u-colour-note>
-                {%- if default_variant == null or default_available == false -%}
-                  {%- if first_code != blank -%}, {% endif -%}
-                  {%- if default_variant == null -%}{{ other_only }}{%- else -%}sold out{%- endif -%}
+                {%- if default_note != blank -%}
+                  {%- if default_code != blank -%}, {% endif -%}
+                  {{- default_note -}}
                 {%- endif -%}
               </span></span
             >
@@ -388,16 +387,13 @@
           method="post"
           class="u-range__form"
           data-u-colour-form
-          {% unless default_available %}
-            hidden
-          {% endunless %}
         >
           <input type="hidden" name="id" value="{{ default_variant.id }}">
           <input type="hidden" name="quantity" value="1">
           <button
             type="submit"
             class="u-range__add"
-            aria-label="Add {{ line_name }} {{ colour_name | escape }}{% if first_code != blank %}, {{ first_code | escape }}{% endif %}"
+            aria-label="Add {{ line_name }} {{ colour_name | escape }}{% if default_code != blank %}, {{ default_code | escape }}{% endif %}{% if default_adds != blank %}, {{ default_adds }}{% endif %}"
           >
             <span class="u-range__quantity" data-u-colour-quantity></span>
           </button>
@@ -420,7 +416,7 @@
           {% render 'swatch-card', hex: hex, size: 'sm' %}
           <span class="u-range__due-text">
             <span class="u-range__name">{{ colour_name | escape }}</span>
-            <span class="u-range__code">{{ first_code | escape }}</span>
+            <span class="u-range__code">{{ default_code | escape }}</span>
             <span class="u-range__price" hidden>{{ price_text }}</span>
           </span>
         </a>
@@ -458,7 +454,7 @@
   data-line="{{ line_name }}"
   data-hint="RangeHint-{{ section.id }}"
   data-money-sample="{{ 123456789 | money_with_currency | strip_html | escape }}"
-  {% if wants == 'Outer' %}
+  {% if au_trade contains 'true' %}
     data-want-outer
   {% endif %}
   {% if due_back %}
@@ -584,12 +580,12 @@
       <div class="u-wrap u-range__stock" data-u-range-stock>
         <div class="u-range__top">
           <h2 class="u-range__heading" data-u-range-heading="in">
-            {%- if addable_count == 1 -%}
+            {%- if in_stock_count == 1 -%}
               1 colour in stock
-            {%- elsif addable_count == 0 -%}
+            {%- elsif in_stock_count == 0 -%}
               No colours in stock
             {%- else -%}
-              {{ addable_count }} colours in stock
+              {{ in_stock_count }} colours in stock
             {%- endif -%}
           </h2>
           <p

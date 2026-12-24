@@ -4,11 +4,9 @@
   range. The colour being viewed comes first with an Ink outline; the rest are
   in name order, as on the range page.
 
-  "In stock" means this buyer can add the colour now, in any format or pack. The
-  variant is the first available one, tube before boxed kit, that
-  snippets/variant-code-map picks for its code (the Single, or the Outer for an
-  AU trade buyer). When none of those is available it is the first available
-  variant the buyer may add. An AU trade buyer is never given a Single.
+  "In stock" means this buyer can add the colour now, in any format or pack, and
+  the variant is the one snippets/buyer-colour-state.liquid gives: the tube's
+  Single (its Outer for an AU trade buyer), else what is left of the colour.
 
   Each cell carries what an Add needs, for the "Closest colours in stock" block
   of a sold-out colour, inside [data-colours-in-stock]:
@@ -32,7 +30,6 @@
 {% endcomment %}
 
 {%- assign range = collections.colorfill -%}
-{%- capture variant_map -%}{%- render 'variant-code-map', collection_handle: 'colorfill', compact: true -%}{%- endcapture -%}
 {%- capture hex_map -%}{%- render 'colorfill-hex-map' -%}{%- endcapture -%}
 {%- assign hex_map = hex_map | strip -%}
 {%- assign current_cell = '' -%}
@@ -45,7 +42,7 @@
       {%- unless colour.available -%}
         {%- continue -%}
       {%- endunless -%}
-      {%- capture may_add -%}{%- render 'buyer-variants', product: colour -%}{%- endcapture -%}
+      {%- capture colour_state -%}{%- render 'buyer-colour-state', product: colour -%}{%- endcapture -%}
       {%- liquid
         assign code = ''
         for variant in colour.variants
@@ -59,29 +56,15 @@
           continue
         endif
 
+        assign colour_state = colour_state | strip | split: '|'
+        assign add_id = colour_state[1] | plus: 0
         assign add_variant = null
-        assign spare_variant = null
         for variant in colour.variants
-          unless variant.available
-            continue
-          endunless
-          assign needle = ';' | append: variant.id | append: ';'
-          unless may_add contains needle
-            continue
-          endunless
-          if spare_variant == null
-            assign spare_variant = variant
-          endif
-          assign variant_code = variant.sku | split: '-' | slice: 1 | first | strip | upcase
-          assign map_key = variant_code | json | append: ':{"id":' | append: variant.id | append: ','
-          if variant_map contains map_key
+          if variant.id == add_id
             assign add_variant = variant
             break
           endif
         endfor
-        if add_variant == null
-          assign add_variant = spare_variant
-        endif
         if add_variant == null
           continue
         endif

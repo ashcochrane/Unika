@@ -3,13 +3,11 @@
   ";123;;456;", in stock or not. An AU trade buyer buys outers only, so for that
   buyer Singles, and a product with no options, are left out.
 
-  The one place the outers-only rule is applied to variants. The code map
-  (snippets/variant-code-map-entries.liquid), the range pages
-  (sections/colour-range.liquid), the order pad
-  (sections/trade-order-pad.liquid), whether a colour is sold out on
-  its page and its card (snippets/buyer-can-buy.liquid) and the band of colours
-  in stock (snippets/colorfill-siblings.liquid) all read it, so they cannot
-  disagree.
+  The one place the outers-only rule is applied to variants. Whether a colour is
+  in stock (snippets/buyer-colour-state.liquid), the range pages
+  (sections/colour-range.liquid), the order pad (sections/trade-order-pad.liquid)
+  and a sold-out colour's prices (snippets/colour-sold-out.liquid) all read it,
+  so they cannot disagree.
 
   Accepts:
   - product: {Product}

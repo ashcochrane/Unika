@@ -1,0 +1,141 @@
+{% comment %}
+  Whether a colour (ColorFill, TopSeal) can be had by this buyer, and what an
+  Add adds. The one answer behind "in stock" on every page: the home fan, strip
+  and results (through snippets/variant-code-map), the range pages, the colour
+  matcher, the band of colours in stock, the product card and the colour's own
+  page. A colour is in stock when any variant the buyer may add
+  (snippets/buyer-variants.liquid) is available.
+
+  Outputs five fields: "<state>|<add id>|<usual id>|<adds>|<note>".
+  - state: "in" when the usual pack is available, "other" when only another
+    pack or format is, "out" when nothing is
+  - add id: the variant to add; blank when out
+  - usual id: the format's Single, or its Outer for an AU trade buyer (the first
+    pack, or the last, where none is named so); blank when the buyer may add
+    nothing of the colour
+  - adds: only for "other", what the add id is: "outer of 9", "boxed kit" or
+    "boxed kit, outer of 10". Show it with that variant's price
+  - note: only for "other": "outer of 9 only"
+
+  With the usual pack gone, the same format's other packs are offered before the
+  other format, and in the other format the usual pack before its others.
+
+  Accepts:
+  - product: {Product}
+  - format: {String} "tube" or "kit", the format asked for. Blank is the colour
+    in general: its tube, or its kit when it has no tube (optional)
+  - code: {String} only variants with this SKU code or its twin in the other
+    format (CF436 and CB436), for a product that sells several colours (optional)
+
+  Usage:
+  {%- capture colour_state -%}{%- render 'buyer-colour-state', product: product -%}{%- endcapture -%}
+  {%- assign colour_state = colour_state | strip | split: '|' -%}
+{% endcomment %}
+{%- capture may_add -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
+{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
+{%- liquid
+  assign wants_outer = false
+  if au_trade contains 'true'
+    assign wants_outer = true
+  endif
+  assign format_keys = 'tube,kit' | split: ','
+  if format == 'kit'
+    assign format_keys = 'kit,tube' | split: ','
+  endif
+  assign wanted_code = code | upcase | replace_first: 'CB', 'CF'
+
+  assign usual = null
+  assign add = null
+  for format_key in format_keys
+    assign pick = null
+    assign fallback = null
+    assign spare = null
+    for variant in product.variants
+      assign variant_id = ';' | append: variant.id | append: ';'
+      unless may_add contains variant_id
+        continue
+      endunless
+      assign variant_format = 'kit'
+      assign format_value = variant.option1 | downcase
+      if format_value contains 'tube'
+        assign variant_format = 'tube'
+      endif
+      if variant_format != format_key
+        continue
+      endif
+      if wanted_code != blank
+        assign variant_code = variant.sku | split: '-' | slice: 1 | first | strip | upcase | replace_first: 'CB', 'CF'
+        if variant_code != wanted_code
+          continue
+        endif
+      endif
+
+      assign pack_value = variant.options | last
+      if wants_outer
+        assign fallback = variant
+        if pick == null and pack_value contains 'Outer'
+          assign pick = variant
+        endif
+      else
+        if fallback == null
+          assign fallback = variant
+        endif
+        if pick == null
+          if product.has_only_default_variant or pack_value == 'Single' or pack_value == '1'
+            assign pick = variant
+          endif
+        endif
+      endif
+      if spare == null and variant.available
+        assign spare = variant
+      endif
+    endfor
+    if pick == null
+      assign pick = fallback
+    endif
+    if pick == null
+      continue
+    endif
+
+    if usual == null
+      assign usual = pick
+      assign usual_format = format_key
+      if format != blank
+        assign usual_format = format
+      endif
+    endif
+    if add == null and spare != null
+      assign add = spare
+      if pick.available
+        assign add = pick
+      endif
+      assign add_format = format_key
+    endif
+  endfor
+
+  assign state = 'out'
+  assign adds = ''
+  assign note = ''
+  if add != null
+    assign state = 'in'
+    if add.id != usual.id or add_format != usual_format
+      assign state = 'other'
+      capture adds
+        render 'pack-name', product: product, variant: add
+      endcapture
+      if add_format != usual_format
+        assign format_name = 'boxed kit'
+        if add_format == 'tube'
+          assign format_name = 'tube'
+        endif
+        if adds == 'single'
+          assign adds = format_name
+        else
+          assign adds = format_name | append: ', ' | append: adds
+        endif
+      endif
+      assign note = adds | append: ' only'
+    endif
+  endif
+-%}
+{{- state }}|{{ add.id }}|{{ usual.id }}|{{ adds }}|{{ note -}}

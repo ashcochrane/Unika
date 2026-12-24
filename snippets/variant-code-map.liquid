@@ -25,21 +25,13 @@
   {% render 'variant-code-map', product_handles: 'colorfill-box' %}
 {% endcomment %}
 
-{%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
-{%- liquid
-  assign prefer = 'Single'
-  if au_trade contains 'true'
-    assign prefer = 'Outer'
-  endif
--%}
-
 {%- capture records -%}
   {%- if collection_handle != blank -%}
     {%- assign source = collections[collection_handle] -%}
     {% # theme-check-disable PaginationSize %}
     {%- paginate source.products by 250 -%}
       {%- for target in source.products -%}
-        {%- render 'variant-code-map-entries', target: target, prefer: prefer, compact: compact -%}
+        {%- render 'variant-code-map-entries', target: target, compact: compact -%}
       {%- endfor -%}
     {%- endpaginate -%}
     {% # theme-check-enable PaginationSize %}
@@ -47,7 +39,7 @@
     {%- assign handles = product_handles | split: ',' -%}
     {%- for handle in handles limit: 20 -%}
       {%- assign handle_key = handle | strip -%}
-      {%- render 'variant-code-map-entries', target: all_products[handle_key], prefer: prefer, compact: compact -%}
+      {%- render 'variant-code-map-entries', target: all_products[handle_key], compact: compact -%}
     {%- endfor -%}
   {%- endif -%}
 {%- endcapture -%}

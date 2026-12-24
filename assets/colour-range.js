@@ -2,8 +2,8 @@
    code and family, switch format, and add a colour to the cart in one press.
 
    Each colour in stock carries, per format, the one variant its plus button
-   adds (Liquid decides: the Single, or the Outer for an AU trade buyer) as JSON
-   in data-variants. Quantities and the cart bar come from /cart.js, read on
+   adds (Liquid decides: the Single, or the Outer for an AU trade buyer, or with
+   that gone what is left of the colour) as JSON in data-variants. Quantities and the cart bar come from /cart.js, read on
    load, after every add and when the visitor comes back to the page. The pure helpers at the top run under
    node --test (tests/js/colour-range.test.mjs). */
 (function () {
@@ -21,12 +21,34 @@
   }
 
   /* What the plus adds for a colour in this format: {id, packs, code, price, pack,
-     outer, available}, or null when it has nothing for this buyer. wantOuter is
-     true for a buyer of outers only, who must never be given a Single. */
+     outer, available}, or null when it has nothing for this buyer. When that is
+     not the format's usual pack it also has note ("outer of 9 only") and adds,
+     the pack for the button's name. wantOuter is true for a buyer of outers
+     only, who must never be given a Single. */
   function variantFor(colour, format, wantOuter) {
     var variant = colour.variants[format];
     if (!variant || (wantOuter && !variant.outer)) return null;
     return variant;
+  }
+
+  /* Whether any of a colour can be added, in this format or another: what "in
+     stock" means on every page (snippets/buyer-colour-state.liquid). */
+  function canAdd(colour) {
+    return Object.keys(colour.variants).some(function (key) {
+      return colour.variants[key].available;
+    });
+  }
+
+  /* A colour's entries for one variant: more than one when it stands in for the
+     usual pack of another format. */
+  function entriesFor(colour, id) {
+    return Object.keys(colour.variants)
+      .map(function (key) {
+        return colour.variants[key];
+      })
+      .filter(function (variant) {
+        return variant.id === id;
+      });
   }
 
   /* The cart's other packs of a colour in the same format, by the store's own
@@ -62,33 +84,35 @@
   /* Everything a colour in stock shows in this format. {kind: 'add', quantity,
      others, name, maxed, message}: the button, showing how many of the variant
      it adds are in the cart; the line for other packs; the button's accessible
-     name, starting with what it shows (WCAG 2.5.3); and a reason under it after
-     a refused add. Or {kind: 'note', label, others}: why there is no button
+     name, starting with what it shows (WCAG 2.5.3); a note when it adds another
+     pack than usual; and a reason under it after a refused add. Or {kind: 'note', label, others}: why there is no button
      ("Sold out", "Tube only"). options: {format, formats: [{key, only}],
      wantOuter, line}. failure is the last UnikaColour.addFailure() for this
      variant, or undefined. */
   function cellView(colour, options, quantities, failure) {
     var variant = variantFor(colour, options.format, options.wantOuter);
-    if (!variant) {
+    var others = variant ? othersText(variant, quantities) : '';
+    if (!variant || !variant.available) {
       var other = options.formats.filter(function (entry) {
-        return entry.key !== options.format && variantFor(colour, entry.key, options.wantOuter);
+        var instead = entry.key !== options.format && variantFor(colour, entry.key, options.wantOuter);
+        return instead && instead.available;
       })[0];
-      return { kind: 'note', label: other ? other.only : 'Sold out', others: '', message: '' };
+      return { kind: 'note', label: other ? other.only : 'Sold out', others: others, message: '' };
     }
-    var others = othersText(variant, quantities);
-    if (!variant.available) return { kind: 'note', label: 'Sold out', others: others, message: '' };
 
     var maxed = Boolean(variant.maxed);
     var held = inCartText(variant, quantities);
     var parts = held ? [held] : [];
     parts.push(maxed ? 'no more in stock,' : 'add');
     var name = parts.join(', ') + ' ' + options.line + ' ' + withCode(colour.name, variant.code, ', ');
+    if (variant.adds) name += ', ' + variant.adds;
     var message = maxed ? 'No more in stock' : failure ? failure.message : '';
     return {
       kind: 'add',
       quantity: quantities[variant.id] || 0,
       others: others,
       name: name.charAt(0).toUpperCase() + name.slice(1),
+      note: variant.note || '',
       maxed: maxed,
       message: message,
     };
@@ -102,11 +126,11 @@
   }
 
   /* The variant whose price stands beside the heading for all of them: that of
-     the first colour that can be added, or null. */
+     the first colour that can be added in its usual pack, or null. */
   function leadVariant(colours, format, wantOuter) {
     for (var i = 0; i < colours.length; i++) {
       var variant = variantFor(colours[i], format, wantOuter);
-      if (variant && variant.available) return variant;
+      if (variant && variant.available && !variant.note) return variant;
     }
     return null;
   }
@@ -188,6 +212,8 @@
     cellView: cellView,
     headingText: headingText,
     leadVariant: leadVariant,
+    canAdd: canAdd,
+    entriesFor: entriesFor,
     shippingLine: shippingLine,
     storedFormat: storedFormat,
     inCartText: inCartText,
@@ -416,10 +442,7 @@
         var filtered = this.family !== 'all' || this.query.trim() !== '';
         var shown = this.inStock.filter((colour) => colour.shown !== false);
         var soldOut = this.soldOut.filter((colour) => colour.shown !== false).length;
-        var addable = shown.filter((colour) => {
-          var variant = variantFor(colour, this.format, this.wantOuter);
-          return variant && variant.available;
-        }).length;
+        var addable = shown.filter(canAdd).length;
         var none = !shown.length && !soldOut;
 
         setText(this.querySelector('[data-u-range-heading="in"]'), headingText(addable, true, this.dueBack));
@@ -457,10 +480,11 @@
 
         var code = variant ? variant.code : colour.codes[0];
         setText(cell.querySelector('[data-u-colour-code]'), code);
-        setText(cell.querySelector('[data-u-colour-note]'), isNote ? (code ? ', ' : '') + view.label.toLowerCase() : '');
+        var note = isNote ? view.label.toLowerCase() : view.note;
+        setText(cell.querySelector('[data-u-colour-note]'), note ? (code ? ', ' : '') + note : '');
         // A price of its own only when it is not the one beside the heading.
         var ownPrice =
-          variant && this.lead && (variant.price !== this.lead.price || variant.pack !== this.lead.pack)
+          variant && (this.lead ? variant.price !== this.lead.price || variant.pack !== this.lead.pack : !isNote)
             ? variant.price + ' ' + variant.pack
             : '';
         setText(price, ownPrice);
@@ -620,7 +644,7 @@
                       this.added(colour.name, variant);
                       finish();
                     } else {
-                      this.refused(result, before, variant, who, finish);
+                      this.refused(result, before, colour, variant, who, finish);
                       // Under the last card on a phone the reason can lie behind the cart bar.
                       // 'nearest' leaves the page alone when it is in view, and so do we
                       // when the buyer has scrolled on since the press.
@@ -646,14 +670,15 @@
         this.announce('Added ' + withCode(name, variant.code, ' ') + '. ' + inCartText(variant, this.quantities) + '.');
       }
 
-      refused(result, before, variant, who, finish) {
+      refused(result, before, colour, variant, who, finish) {
         var failure = window.UnikaColour.addFailure(result.status, result.body);
         console.error('[colour-range] add to cart refused', result.status, failure.message);
-        if (failure.kind === 'soldout') variant.available = false;
-        if (failure.kind === 'maxed') {
-          variant.maxed = true;
-          variant.maxedAt = this.quantities[variant.id] || 0;
-        }
+        entriesFor(colour, variant.id).forEach((entry) => {
+          if (failure.kind === 'soldout') entry.available = false;
+          if (failure.kind !== 'maxed') return;
+          entry.maxed = true;
+          entry.maxedAt = this.quantities[variant.id] || 0;
+        });
         if (failure.kind === 'retry') {
           // With no count from before the press, the read just made will do.
           failure.before = before === null && this.cartKnown ? this.quantities[variant.id] || 0 : before;
