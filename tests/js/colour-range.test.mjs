@@ -13,19 +13,17 @@ const {
   headingText,
   leadVariant,
   shippingLine,
-  cartQuantities,
   storedFormat,
   inCartText,
   wasAdded,
   addedLate,
   stillMaxed,
-  request,
   toCents,
 } = sandbox.module.exports;
 // The refusal classifier is shared with the matchers, in unika-colour.js.
-const shared = { module: { exports: {} } };
+const shared = { module: { exports: {} }, AbortController, setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../../assets/unika-colour.js', import.meta.url), 'utf8'), shared);
-const { addFailure } = shared.module.exports;
+const { addFailure, cartQuantities, request } = shared.module.exports;
 // Objects made inside the sandbox have another realm's prototype; copy them out.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

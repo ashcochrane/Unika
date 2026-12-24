@@ -129,15 +129,6 @@
     return Math.round(Number(amount) * 100);
   }
 
-  /* {variant id: quantity} from the cart's lines, summed per variant. */
-  function cartQuantities(items) {
-    var out = {};
-    (items || []).forEach(function (item) {
-      out[item.variant_id] = (out[item.variant_id] || 0) + item.quantity;
-    });
-    return out;
-  }
-
   /* The format chosen earlier in this visit, if this page offers it. */
   function storedFormat(stored, formats, fallback) {
     var known = formats.some(function (entry) {
@@ -174,35 +165,6 @@
     return Boolean(variant.maxed) && (quantities[variant.id] || 0) >= variant.maxedAt;
   }
 
-  /* A JSON request that always resolves, to {status, ok, body}. status is 0 when
-     nothing came back within timeout ms, the body included; body is null when
-     it is not JSON. */
-  function request(fetcher, url, options, timeout) {
-    var controller = new AbortController();
-    var timer = setTimeout(function () {
-      controller.abort();
-    }, timeout);
-    return fetcher(url, Object.assign({}, options, { signal: controller.signal }))
-      .then(function (response) {
-        return response
-          .json()
-          .catch(function (error) {
-            if (controller.signal.aborted) throw error;
-            return null;
-          })
-          .then(function (body) {
-            return { status: response.status, ok: response.ok, body: body };
-          });
-      })
-      .catch(function () {
-        return { status: 0, ok: false, body: null };
-      })
-      .then(function (result) {
-        clearTimeout(timer);
-        return result;
-      });
-  }
-
   /* Cart requests run one at a time. Each task is chained after the last and
      its own failure is handed to recover, so a throw in one add (in its result
      handler too) neither leaves its button busy nor stalls the adds after it.
@@ -227,13 +189,11 @@
     headingText: headingText,
     leadVariant: leadVariant,
     shippingLine: shippingLine,
-    cartQuantities: cartQuantities,
     storedFormat: storedFormat,
     inCartText: inCartText,
     wasAdded: wasAdded,
     addedLate: addedLate,
     stillMaxed: stillMaxed,
-    request: request,
     toCents: toCents,
   };
   if (typeof module !== 'undefined' && module.exports) {
@@ -553,10 +513,10 @@
       readCart() {
         this.lastRead = Date.now();
         var options = { headers: { Accept: 'application/json' }, cache: 'no-store' };
-        return request(window.fetch.bind(window), this.root + 'cart.js', options, REQUEST_TIMEOUT).then((result) => {
+        return window.UnikaColour.request(window.fetch.bind(window), this.root + 'cart.js', options, REQUEST_TIMEOUT).then((result) => {
           if (!result.ok || !result.body) throw new Error('cart.js returned ' + result.status);
           var cart = result.body;
-          this.quantities = cartQuantities(cart.items);
+          this.quantities = window.UnikaColour.cartQuantities(cart.items);
           this.cartKnown = true;
           var late = false;
           this.inStock.forEach((colour) => {
@@ -645,7 +605,7 @@
               headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
               body: JSON.stringify({ items: [{ id: variant.id, quantity: 1 }] }),
             };
-            return request(window.fetch.bind(window), this.root + 'cart/add.js', options, REQUEST_TIMEOUT).then(
+            return window.UnikaColour.request(window.fetch.bind(window), this.root + 'cart/add.js', options, REQUEST_TIMEOUT).then(
               (result) =>
                 // After a refusal too: the cart may hold more than this page knew.
                 this.readCart()

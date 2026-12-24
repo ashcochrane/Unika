@@ -167,6 +167,46 @@
     return { kind: kind, message: String(message) };
   }
 
+  /* ---------- Cart requests, shared by the range page and the order pad ---------- */
+
+  /* {variant id: quantity} from the cart's lines, summed per variant. */
+  function cartQuantities(items) {
+    var out = {};
+    (items || []).forEach(function (item) {
+      out[item.variant_id] = (out[item.variant_id] || 0) + item.quantity;
+    });
+    return out;
+  }
+
+  /* A JSON request that always resolves, to {status, ok, body}. status is 0 when
+     nothing came back within timeout ms, the body included; body is null when
+     it is not JSON. */
+  function request(fetcher, url, options, timeout) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () {
+      controller.abort();
+    }, timeout);
+    return fetcher(url, Object.assign({}, options, { signal: controller.signal }))
+      .then(function (response) {
+        return response
+          .json()
+          .catch(function (error) {
+            if (controller.signal.aborted) throw error;
+            return null;
+          })
+          .then(function (body) {
+            return { status: response.status, ok: response.ok, body: body };
+          });
+      })
+      .catch(function () {
+        return { status: 0, ok: false, body: null };
+      })
+      .then(function (result) {
+        clearTimeout(timer);
+        return result;
+      });
+  }
+
   var api = {
     colourFamily: colourFamily,
     labelTone: labelTone,
@@ -175,6 +215,8 @@
     nearest: nearest,
     escapeText: escapeText,
     addFailure: addFailure,
+    cartQuantities: cartQuantities,
+    request: request,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.UnikaColour = api;

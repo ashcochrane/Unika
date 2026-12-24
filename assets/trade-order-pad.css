@@ -212,8 +212,24 @@
   border: 0.1rem solid rgba(var(--color-foreground), 0.15);
 }
 
+.order-pad__group-head th > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The row stays as low, the link reaches 44px. */
 .order-pad__name a {
+  display: inline-block;
+  margin: -12px 0;
+  padding: 12px 0;
   color: inherit;
+}
+
+/* A control reached with Tab stops clear of the header and of the total. */
+.order-pad__table :is(a, input) {
+  scroll-margin-top: calc(var(--header-height, 0px) + 24px);
+  scroll-margin-bottom: 120px;
 }
 
 .order-pad__rule {
@@ -259,6 +275,22 @@
   border-left: 0.3rem solid var(--u-red);
   background-color: rgba(var(--color-foreground), 0.04);
   max-width: 60ch;
+}
+
+/* In the bar, so it is in view wherever on the long list the buyer is. */
+.order-pad__error {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  max-height: 40vh;
+  margin: 0;
+  overflow-y: auto;
+  max-width: none;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.order-pad__error[hidden] {
+  display: none;
 }
 
 /* Running tally -------------------------------------------------- */

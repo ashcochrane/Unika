@@ -13,6 +13,53 @@
 (function () {
   'use strict';
 
+  /* A refused order may still be partly in the cart: when stock runs short on
+     one line, cart/add.js answers 422 yet keeps the other lines and as much of
+     the short one as there is. A reply can also be lost after the cart took the
+     order. So what went in is read from the cart, never from the reply: how far
+     each line rose, up to what was asked. asked is [{id, quantity, name}];
+     before and after are {variant id: quantity}. Returns {id, name, added, left}
+     per line. */
+  function settleOrder(asked, before, after) {
+    return asked.map(function (line) {
+      const rise = Math.max(0, (after[line.id] || 0) - (before[line.id] || 0));
+      const added = Math.min(line.quantity, rise);
+      return { id: line.id, name: line.name, added: added, left: line.quantity - added };
+    });
+  }
+
+  function lineList(lines, key) {
+    return lines
+      .filter(function (line) {
+        return line[key] > 0;
+      })
+      .map(function (line) {
+        return line[key] + ' x ' + line.name;
+      })
+      .join('; ');
+  }
+
+  /* What to tell the buyer about those lines, or '' when all of them went in.
+     reason is the cart's own sentence. Its "Only 1 item was added" counts one
+     line of many, so beside our own list it would be wrong and is left out. */
+  function orderMessage(lines, reason) {
+    const added = lineList(lines, 'added');
+    const left = lineList(lines, 'left');
+    if (!left) return '';
+    const why = /\badded\b/i.test(reason) ? '' : reason;
+    if (!added) return ['Nothing was added to your cart.', reason].filter(Boolean).join(' ');
+    return [
+      'Added to your cart: ' + added + '.',
+      'Not added: ' + left + '.',
+      [why, 'Only what was not added is still filled in below.'].filter(Boolean).join(' '),
+    ].join('\n');
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { settleOrder: settleOrder, orderMessage: orderMessage };
+    return;
+  }
+
   const root = document.querySelector('[data-order-pad]');
   if (!root) return;
 
@@ -33,6 +80,15 @@
   const listNameInput = root.querySelector('[data-order-pad-list-name]');
   const listsEl = root.querySelector('[data-order-pad-lists]');
   const chipsEl = root.querySelector('[data-order-pad-list-chips]');
+
+  // One request that hangs must not hold the pad for ever.
+  const REQUEST_TIMEOUT = 12000;
+  // After an order with no answer: time for the store to finish it unseen.
+  const LATE_ADD_CHECK = 4000;
+  let sending = false;
+  // The last order, {asked, before}, while it is not known what became of it.
+  // Nothing more is sent until the cart has been read and it is settled.
+  let unsettled = null;
 
   const STORAGE_KEY = 'unika:order-pad:lists';
   const cartAddUrl = root.dataset.cartAddUrl;
@@ -69,7 +125,11 @@
   function lineItems() {
     return quantities
       .map(function (input) {
-        return { id: Number(input.dataset.variantId), quantity: Number(input.value) || 0, input: input };
+        return {
+          id: Number(input.dataset.variantId),
+          quantity: Number(input.value) || 0,
+          name: input.dataset.name,
+        };
       })
       .filter(function (line) {
         return line.quantity > 0;
@@ -95,7 +155,7 @@
       linesEl.textContent = lines === 0 ? 'No lines yet' : lines === 1 ? '1 line' : lines + ' lines';
     }
     if (totalEl) totalEl.textContent = lines === 0 ? '' : money.format(cents / 100);
-    if (submitButton) submitButton.disabled = lines === 0;
+    if (submitButton) submitButton.disabled = sending || lines === 0;
     if (clearButton) clearButton.hidden = lines === 0;
     if (saveEl) saveEl.hidden = lines === 0 || !canStore;
   }
@@ -200,9 +260,134 @@
     errorEl.hidden = false;
   }
 
+  /* {variant id: quantity} in the cart, or null when it cannot be read. */
+  function readCart() {
+    const shared = window.UnikaColour;
+    const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    return shared
+      .request(window.fetch.bind(window), root + 'cart.js', { headers: { Accept: 'application/json' } }, REQUEST_TIMEOUT)
+      .then(function (result) {
+        return result.ok && result.body ? shared.cartQuantities(result.body.items) : null;
+      });
+  }
+
+  function wait(ms) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  function setSending(on) {
+    sending = on;
+    if (on) submitButton.setAttribute('aria-busy', 'true');
+    else submitButton.removeAttribute('aria-busy');
+    refreshTally();
+  }
+
+  /* Takes what went in off the quantities, which may have been typed in since. */
+  function takeOff(lines) {
+    lines.forEach(function (line) {
+      const input = quantities.find(function (one) {
+        return Number(one.dataset.variantId) === line.id;
+      });
+      if (input && line.added > 0) input.value = Math.max(0, (Number(input.value) || 0) - line.added);
+    });
+    refreshTally();
+  }
+
+  /* Takes a cart read made after an order and leaves the pad holding only what
+     is still to be added. True when the whole order went in. */
+  function settle(order, after, reason) {
+    const lines = settleOrder(order.asked, order.before, after);
+    takeOff(lines);
+    const message = orderMessage(lines, reason);
+    if (message) showError(message);
+    window.refreshCartCount(); // assets/global.js
+    return !message;
+  }
+
+  function anyAdded(order, after) {
+    return settleOrder(order.asked, order.before, after).some(function (line) {
+      return line.added > 0;
+    });
+  }
+
+  function goToCart() {
+    window.location.href = cartUrl;
+  }
+
+  const UNKNOWN = 'The cart did not answer, so we cannot say what was added. Press the button again to check your cart first.';
+
+  /* Resolves once the pad may be used again. */
+  async function send() {
+    const now = await readCart();
+    if (!now) {
+      showError(unsettled ? UNKNOWN : 'The cart did not answer. Nothing was sent. Please try again.');
+      return;
+    }
+
+    if (unsettled) {
+      const order = unsettled;
+      unsettled = null;
+      if (anyAdded(order, now)) {
+        // The earlier order went in after all. Say so, and send nothing on this press.
+        if (settle(order, now, '')) goToCart();
+        return;
+      }
+    }
+
+    const order = { asked: lineItems(), before: now };
+    if (order.asked.length === 0) return;
+    unsettled = order;
+
+    const result = await window.UnikaColour.request(
+      window.fetch.bind(window),
+      cartAddUrl,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          items: order.asked.map(function (line) {
+            return { id: line.id, quantity: line.quantity };
+          }),
+        }),
+      },
+      REQUEST_TIMEOUT
+    );
+
+    if (result.ok) {
+      unsettled = null;
+      // Emptied first, so that coming Back to this page cannot send it again.
+      takeOff(settleOrder(order.asked, {}, askedQuantities(order.asked)));
+      goToCart();
+      return;
+    }
+
+    const failure = window.UnikaColour.addFailure(result.status, result.body);
+    const refused = result.status === 422;
+    if (!refused) await wait(LATE_ADD_CHECK);
+    const after = await readCart();
+    if (!after) {
+      showError(UNKNOWN);
+      return;
+    }
+    // A 422 is final. Without an answer the order may still land, so unless some
+    // of it is in the cart it stays unsettled and the next press looks first.
+    if (refused || anyAdded(order, after)) unsettled = null;
+    if (settle(order, after, refused ? failure.message : 'The cart did not answer. Please try again.')) goToCart();
+  }
+
+  function askedQuantities(asked) {
+    const out = {};
+    asked.forEach(function (line) {
+      out[line.id] = line.quantity;
+    });
+    return out;
+  }
+
   function submit(event) {
     event.preventDefault();
-    if (errorEl) errorEl.hidden = true;
+    if (sending) return;
 
     const invalid = quantities.find(function (input) {
       return !input.checkValidity();
@@ -211,34 +396,17 @@
       invalid.reportValidity();
       return;
     }
+    if (lineItems().length === 0) return;
 
-    const items = lineItems().map(function (line) {
-      return { id: line.id, quantity: line.quantity };
-    });
-    if (items.length === 0) return;
-
-    submitButton.disabled = true;
-    submitButton.setAttribute('aria-busy', 'true');
-
-    fetch(cartAddUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ items: items }),
-    })
-      .then(function (response) {
-        return response.json().then(function (body) {
-          if (!response.ok) throw new Error(body.description || body.message || 'That did not add to the cart.');
-          return body;
-        });
+    if (errorEl) errorEl.hidden = true;
+    setSending(true);
+    send()
+      .catch(function (error) {
+        console.error('[order-pad] add to cart failed', error);
+        showError(unsettled ? UNKNOWN : 'That did not add to the cart. Please try again.');
       })
       .then(function () {
-        window.location.href = cartUrl;
-      })
-      .catch(function (error) {
-        showError(error.message);
-        window.refreshCartCount(); // assets/global.js: part of the order may be in the cart
-        submitButton.disabled = false;
-        submitButton.removeAttribute('aria-busy');
+        setSending(false);
       });
   }
 

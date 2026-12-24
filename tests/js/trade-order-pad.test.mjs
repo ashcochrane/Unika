@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+// Theme script, run as a classic script (see unika-colour.test.mjs).
+const sandbox = { module: { exports: {} } };
+vm.runInNewContext(readFileSync(new URL('../../assets/trade-order-pad.js', import.meta.url), 'utf8'), sandbox);
+const { settleOrder, orderMessage } = sandbox.module.exports;
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+const black = { id: 1, quantity: 1, name: 'ColorFill Black, Tube 25g / Single' };
+const brown = { id: 2, quantity: 2, name: 'ColorFill Brown, Boxed kit 25g / Outer of 10' };
+const split = (asked, before, after) => plain(settleOrder(asked, before, after)).map((l) => [l.id, l.added, l.left]);
+
+test('order pad: a 422 that kept the good line and part of the short one leaves only the rest', () => {
+  // What Shopify did on 24 December 2026: 422, "Only 1 item was added to your
+  // cart due to availability.", with one of each in the cart, in either order.
+  const reason = 'Only 1 item was added to your cart due to availability.';
+  assert.deepEqual(split([black, brown], {}, { 1: 1, 2: 1 }), [
+    [1, 1, 0],
+    [2, 1, 1],
+  ]);
+  const message = orderMessage(settleOrder([black, brown], {}, { 1: 1, 2: 1 }), reason);
+  assert.equal(
+    message,
+    'Added to your cart: 1 x ColorFill Black, Tube 25g / Single; 1 x ColorFill Brown, Boxed kit 25g / Outer of 10.\n' +
+      'Not added: 1 x ColorFill Brown, Boxed kit 25g / Outer of 10.\n' +
+      'Only what was not added is still filled in below.',
+  );
+});
+
+test('order pad: a refusal that added nothing keeps every quantity and says so', () => {
+  const lines = settleOrder([black, brown], { 1: 4 }, { 1: 4 });
+  assert.deepEqual(
+    plain(lines).map((l) => l.left),
+    [1, 2],
+  );
+  assert.equal(orderMessage(lines, 'X is already sold out.'), 'Nothing was added to your cart. X is already sold out.');
+});
+
+test('order pad: what the cart held before is not taken for this order', () => {
+  assert.deepEqual(split([black, brown], { 1: 5, 2: 1 }, { 1: 6, 2: 1 }), [
+    [1, 1, 0],
+    [2, 0, 2],
+  ]);
+  const message = orderMessage(
+    settleOrder([black, brown], { 1: 5, 2: 1 }, { 1: 6, 2: 1 }),
+    'The maximum quantity of this item is already in your cart.',
+  );
+  assert.match(message, /^Added to your cart: 1 x ColorFill Black/);
+  assert.match(message, /Not added: 2 x ColorFill Brown/);
+  assert.match(message, /The maximum quantity of this item is already in your cart\./);
+});
+
+test('order pad: a lost reply after the whole order went in leaves nothing to add or say', () => {
+  const lines = settleOrder([black, brown], { 2: 1 }, { 1: 1, 2: 3 });
+  assert.ok(plain(lines).every((l) => l.left === 0));
+  assert.equal(orderMessage(lines, 'The cart did not answer.'), '');
+});
+
+test('order pad: a cart that rose by more than was asked, or fell, never gives a negative line', () => {
+  assert.deepEqual(split([black, brown], { 2: 3 }, { 1: 9, 2: 1 }), [
+    [1, 1, 0],
+    [2, 0, 2],
+  ]);
+});

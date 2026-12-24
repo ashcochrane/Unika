@@ -1,6 +1,7 @@
 {% # theme-check-disable PaginationSize %}
 {{ 'trade.css' | asset_url | stylesheet_tag }}
 {{ 'trade-order-pad.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'unika-colour.js' | asset_url }}" defer="defer"></script>
 <script src="{{ 'trade-order-pad.js' | asset_url }}" defer="defer"></script>
 
 {%- style -%}
@@ -231,8 +232,10 @@
                           {% if variant.quantity_rule.max != null %}
                             max="{{ variant.quantity_rule.max }}"
                           {% endif %}
+                          autocomplete="off"
                           data-order-pad-qty
                           data-variant-id="{{ variant.id }}"
+                          data-name="{{ product.title | escape }}{% unless product.has_only_default_variant %}, {{ variant.title | escape }}{% endunless %}"
                           data-price="{{ variant.price }}"
                         >
                       {%- else -%}
@@ -267,6 +270,7 @@
         </div>
 
         <div class="order-pad__bar" data-order-pad-bar>
+          <p class="order-pad__error" role="alert" data-order-pad-error hidden></p>
           <div class="order-pad__tally">
             <span class="order-pad__tally-lines" data-order-pad-lines>No lines yet</span>
             <span class="order-pad__tally-total" data-order-pad-total></span>
@@ -279,8 +283,6 @@
             </button>
           </div>
         </div>
-
-        <p class="order-pad__error" role="alert" data-order-pad-error hidden></p>
       </form>
     </div>
   </div>

@@ -3840,7 +3840,6 @@ html body .u-footer__heading {
     .u-crumbs a,
     .u-details__doc-body li > a,
     .trade-actions__quiet,
-    .order-pad__group-head th > a,
     .title-wrapper-with-link .underlined-link,
     .cart-item__name,
     .pickup-availability-button,
@@ -3855,7 +3854,6 @@ html body .u-footer__heading {
 .u-crumbs a,
 .u-details__doc-body li > a,
 .trade-actions__quiet,
-.order-pad__group-head th > a,
 .title-wrapper-with-link .underlined-link,
 .cart-item__name,
 .pickup-availability-button,
@@ -3919,13 +3917,6 @@ html body .u-footer__heading {
   min-height: 44px;
 }
 
-/* The order pad's product links: the row stays as low, the link reaches 44px. */
-.order-pad__name a {
-  display: inline-block;
-  margin: -12px 0;
-  padding: 12px 0;
-}
-
 /* The variant table (quick order list) on a product page: stepper and remove. */
 .variant-item__quantity .quantity {
   min-height: 48px;
@@ -3938,15 +3929,9 @@ html body quick-order-list-remove-button .button {
 
 /* ---------- Room above and below ---------- */
 
-/* A control reached with Tab stops clear of the header, and on the order pad
-   of the total under it. */
-.u-product-section :is(a, button, input, select),
-.order-pad__table :is(a, input) {
+/* A control reached with Tab stops clear of the header. */
+.u-product-section :is(a, button, input, select) {
   scroll-margin-top: calc(var(--header-height, 0px) + 24px);
-}
-
-.order-pad__table :is(a, input) {
-  scroll-margin-bottom: 120px;
 }
 
 cart-items.is-empty,
