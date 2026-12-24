@@ -46,22 +46,36 @@
   let found = null;
 
   // DataTables' own search box looks only at what the cells show, so this
-  // stands in its place, in the same markup.
+  // stands in its place.
   const search = document.createElement('div');
   search.className = 'dt-search';
-  const label = document.createElement('label');
-  label.htmlFor = 'colour-matcher-search';
-  label.textContent = 'Search:';
-  const input = document.createElement('input');
-  input.type = 'search';
-  input.id = label.htmlFor;
-  input.className = 'dt-input u-input';
+  search.innerHTML =
+    '<label class="visually-hidden" for="colour-matcher-search">Search a laminate, range or code</label>' +
+    '<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none"' +
+    ' stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+    '<circle cx="11" cy="11" r="7"/><path d="M16.2 16.2L21 21"/></svg>' +
+    '<input class="dt-input u-input" type="search" id="colour-matcher-search"' +
+    ' placeholder="Search a laminate, range or code" autocomplete="off" spellcheck="false">';
+  const input = search.querySelector('input');
   input.setAttribute('aria-controls', element.id);
   // The home page's no-JS matcher form lands here as ?q=<laminate>.
   input.value = (new URLSearchParams(window.location.search).get('q') || '').trim();
-  search.append(label, input);
 
-  const table = new window.DataTable(element, { layout: { topEnd: search } });
+  const table = new window.DataTable(element, {
+    layout: {
+      topStart: search,
+      topEnd: 'pageLength',
+      bottomStart: 'info',
+      bottomEnd: { paging: { type: 'simple_numbers', buttons: 5 } },
+    },
+    language: {
+      lengthMenu: 'Show _MENU_',
+      info: 'Showing _START_ to _END_ of _TOTAL_ laminates',
+      infoEmpty: 'No laminates to show',
+      infoFiltered: '(from _MAX_)',
+      zeroRecords: 'Nothing matches that. Try part of the name, or a code.',
+    },
+  });
   const length = element.closest('.dt-container').querySelector('.dt-length select');
   if (length) length.classList.add('u-input');
   table.search.fixed('laminates', function (text, data, index) {

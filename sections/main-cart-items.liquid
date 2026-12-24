@@ -242,10 +242,11 @@
                                 {{- 'icon-info.svg' | inline_asset_content -}}
                               </button>
                             {%- endif -%}
+                            {%- capture display_title -%}{%- render 'product-display-title', title: item.product.title -%}{%- endcapture -%}
                             <quantity-input class="quantity cart-quantity">
                               <button class="quantity__button" name="minus" type="button">
                                 <span class="visually-hidden">
-                                  {{- 'products.product.quantity.decrease' | t: product: item.product.title | escape -}}
+                                  {{- 'products.product.quantity.decrease' | t: product: display_title | escape_once -}}
                                 </span>
                                 <span class="svg-wrapper">
                                   {{- 'icon-minus.svg' | inline_asset_content -}}
@@ -266,13 +267,13 @@
                                 {% endif %}
                                 step="{{ item.variant.quantity_rule.increment }}"
                                 {% # theme-check-enable %}
-                                aria-label="{{ 'products.product.quantity.input_label' | t: product: item.product.title | escape }}"
+                                aria-label="{{ 'products.product.quantity.input_label' | t: product: display_title | escape_once }}"
                                 id="Quantity-{{ item.index | plus: 1 }}"
                                 data-index="{{ item.index | plus: 1 }}"
                               >
                               <button class="quantity__button" name="plus" type="button">
                                 <span class="visually-hidden">
-                                  {{- 'products.product.quantity.increase' | t: product: item.product.title | escape -}}
+                                  {{- 'products.product.quantity.increase' | t: product: display_title | escape_once -}}
                                 </span>
                                 <span class="svg-wrapper">
                                   {{- 'icon-plus.svg' | inline_asset_content -}}

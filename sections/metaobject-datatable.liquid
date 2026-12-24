@@ -92,53 +92,55 @@
   <div class="color-{{ section.settings.color_scheme }} gradient">
     <div class="colour-matcher-wrapper page-width section-{{ section.id }}-padding">
       {% if metaobjects and count > 0 %}
-        <table id="colour-matcher-table" class="display">
-          <thead>
-            <tr>
-              <th>Manufacturer</th>
+        {%- comment -%} The roles are for the phone layout, where CSS takes the table's own away. {%- endcomment -%}
+        <table id="colour-matcher-table" class="display" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">Manufacturer</th>
               {% comment %}
-                <th class="hide-on-mobile">Finish</th>
-                <th class="hide-on-mobile">Code</th>
+                <th role="columnheader" class="hide-on-mobile">Finish</th>
+                <th role="columnheader" class="hide-on-mobile">Code</th>
               {% endcomment %}
-              <th>Sheet name</th>
-              <th>ColorFill code</th>
-              <th class="colour-matcher-order-col">Order</th>
-              <th class="hide-on-mobile">ColorFill colour</th>
-              <th>In stock</th>
-              <th>TopSeal code</th>
-              <th class="hide-on-mobile">TopSeal colour</th>
-              <th>In stock</th>
+              <th role="columnheader">Sheet name</th>
+              <th role="columnheader">ColorFill code</th>
+              <th role="columnheader" class="colour-matcher-order-col">Order</th>
+              <th role="columnheader" class="hide-on-mobile">ColorFill colour</th>
+              <th role="columnheader">In stock</th>
+              <th role="columnheader">TopSeal code</th>
+              <th role="columnheader" class="hide-on-mobile">TopSeal colour</th>
+              <th role="columnheader">In stock</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {% for metaobject in metaobjects %}
               {%- comment -%} The search finds a laminate by this code too (assets/matcher-table.js). {%- endcomment -%}
               {%- assign range = metaobject.range.value | strip -%}
               {%- capture brand -%}{%- render 'laminate-brand', range: range -%}{%- endcapture -%}
               <tr
+                role="row"
                 data-laminate-code="{{ metaobject.code.value | strip | escape }}"
                 {% if brand != range %}
                   data-range="{{ range | escape }}"
                 {% endif %}
               >
-                <td class="u-matcher-brand">{{ brand | escape }}</td>
+                <td role="cell" class="u-matcher-brand" data-label="Brand">{{ brand | escape }}</td>
                 {% comment %}
-                  <td class="hide-on-mobile">
+                  <td role="cell" class="hide-on-mobile">
                     {{ metaobject.finish.value }}
                   </td>
-                  <td class="hide-on-mobile">
+                  <td role="cell" class="hide-on-mobile">
                     {{ metaobject.code.value }}
                   </td>
                 {% endcomment %}
-                <td class="u-matcher-name">{{ metaobject.name.value | escape }}</td>
+                <td role="cell" class="u-matcher-name" data-label="Laminate">{{ metaobject.name.value | escape }}</td>
                 {% if metaobject.reference %}
                   {% assign referenced_metaobject = metaobject.reference.value %}
                   {%- assign cf_code = referenced_metaobject.colorfill_code | strip | upcase -%}
                   {%- assign cf_needle = ';' | append: cf_code | append: ';' -%}
-                  <td class="u-matcher-colorfill" data-label="ColorFill">
+                  <td role="cell" class="u-matcher-colorfill" data-label="ColorFill">
                     {{- referenced_metaobject.colorfill_code | escape -}}
                   </td>
-                  <td class="colour-matcher-order-col">
+                  <td role="cell" class="colour-matcher-order-col">
                     {%- if cf_code != blank and known_codes contains cf_needle -%}
                       <button
                         type="button"
@@ -154,6 +156,7 @@
                   </td>
                   {%- assign cf_hex = referenced_metaobject.colorfill_hex | strip -%}
                   <td
+                    role="cell"
                     class="hide-on-mobile u-matcher-chip-cell u-matcher-colorfill-chip"
                     data-hex="{{ cf_hex | escape }}"
                   >
@@ -165,15 +168,21 @@
                     {%- endif -%}
                   </td>
                   {% if cf_code != blank and in_stock_codes contains cf_needle %}
-                    <td class="colour-matcher-tick u-matcher-colorfill-tick">&#10004;</td>
+                    <td role="cell" class="colour-matcher-tick u-matcher-colorfill-tick">&#10004;</td>
                   {% else %}
-                    <td class="u-matcher-colorfill-tick"></td>
+                    <td
+                      role="cell"
+                      class="u-matcher-colorfill-tick"
+                      {% if cf_code != blank %}
+                        data-label="Not in stock"
+                      {% endif %}
+                    ></td>
                   {% endif %}
-                  <td class="u-matcher-topseal" data-label="TopSeal">
+                  <td role="cell" class="u-matcher-topseal" data-label="TopSeal">
                     {{- referenced_metaobject.topseal_code | escape -}}
                   </td>
                   {%- assign ts_hex = referenced_metaobject.topseal_hex | strip -%}
-                  <td class="hide-on-mobile u-matcher-chip-cell">
+                  <td role="cell" class="hide-on-mobile u-matcher-chip-cell">
                     {%- if ts_hex != blank -%}
                       {%- assign ts_label = 'TopSeal ' | append: referenced_metaobject.topseal_code -%}
                       <span class="u-matcher-chip">
@@ -182,9 +191,15 @@
                     {%- endif -%}
                   </td>
                   {% if referenced_metaobject.topseal_in_stock %}
-                    <td class="colour-matcher-tick u-matcher-topseal-tick">&#10004;</td>
+                    <td role="cell" class="colour-matcher-tick u-matcher-topseal-tick">&#10004;</td>
                   {% else %}
-                    <td class="u-matcher-topseal-tick"></td>
+                    <td
+                      role="cell"
+                      class="u-matcher-topseal-tick"
+                      {% if referenced_metaobject.topseal_code != blank %}
+                        data-label="Not in stock"
+                      {% endif %}
+                    ></td>
                   {% endif %}
                 {% endif %}
               </tr>

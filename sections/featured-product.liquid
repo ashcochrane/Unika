@@ -108,7 +108,7 @@
                 {%- when 'title' -%}
                   <h2 class="product__title {{ block.settings.heading_size }}" {{ block.shopify_attributes }}>
                     {%- unless placeholder -%}
-                      {{ product.title | escape }}
+                      {% render 'product-display-title', title: product.title %}
                     {%- else -%}
                       {{ 'onboarding.product_title' | t }}
                     {%- endunless -%}
@@ -184,10 +184,11 @@
                       </span>
                     </label>
                     <div class="price-per-item__container">
+                      {%- capture display_title -%}{%- render 'product-display-title', title: product.title -%}{%- endcapture -%}
                       <quantity-input class="quantity">
                         <button class="quantity__button" name="minus" type="button">
                           <span class="visually-hidden">
-                            {{- 'products.product.quantity.decrease' | t: product: product.title | escape -}}
+                            {{- 'products.product.quantity.decrease' | t: product: display_title | escape_once -}}
                           </span>
                           <span class="svg-wrapper">
                             {{- 'icon-minus.svg' | inline_asset_content -}}
@@ -211,7 +212,7 @@
                         >
                         <button class="quantity__button" name="plus" type="button">
                           <span class="visually-hidden">
-                            {{- 'products.product.quantity.increase' | t: product: product.title | escape -}}
+                            {{- 'products.product.quantity.increase' | t: product: display_title | escape_once -}}
                           </span>
                           <span class="svg-wrapper">
                             {{- 'icon-plus.svg' | inline_asset_content -}}

@@ -16,8 +16,16 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 /* ---------- brandsFromRanges ---------- */
 
 test('a joint range counts for each of its brands', () => {
-  const brands = plain(brandsFromRanges({ 'Formica and Laminex': 124, Prime: 54, Motivi: 12, Formica: 2 }));
-  assert.deepEqual(brands, [brand('Formica', 126), brand('Laminex', 124), brand('Prime', 54), brand('Motivi', 12)]);
+  const brands = plain(
+    brandsFromRanges({ 'Formica and Laminex': 124, Prime: 54, Motivi: 8, 'ASD-Motivi': 4, Formica: 2 }),
+  );
+  assert.deepEqual(brands, [
+    brand('Formica', 126),
+    brand('Laminex', 124),
+    brand('Prime', 54),
+    brand('Motivi', 8),
+    brand('ASD-Motivi', 4),
+  ]);
 });
 
 test('a range nobody has described is its own brand, blanks are dropped', () => {

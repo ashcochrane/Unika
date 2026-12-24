@@ -327,6 +327,12 @@ html body .field__input.text-area {
   height: auto;
 }
 
+/* iOS zooms the page into a field whose text is under 16px. */
+html body .mobile-facets__sort .select__select {
+  font-size: 1.7rem;
+  letter-spacing: 0;
+}
+
 :is(.field, .select, .customer .field, .customer select)::before,
 html body :is(.field, .select, .customer .field, .customer select)::after {
   content: none;
@@ -336,6 +342,17 @@ html body :is(.field, .select, .customer .field, .customer select)::after {
 .customer .field label {
   top: 1.2rem;
   letter-spacing: 0;
+}
+
+/* A quantity stepper is a field too. */
+.quantity {
+  border: 1px solid var(--u-line-strong);
+  border-radius: var(--u-radius-s);
+}
+
+html body .quantity::before,
+html body .quantity::after {
+  display: none;
 }
 
 /* Prices line up in columns. */
@@ -942,13 +959,7 @@ html body .u-product-section .u-product__title {
   width: auto;
   height: 56px;
   min-height: 0;
-  border: 2px solid var(--u-ink);
   border-radius: var(--u-radius-m);
-}
-
-.u-buy-bar .quantity::before,
-.u-buy-bar .quantity::after {
-  display: none;
 }
 
 .u-buy-bar .quantity__button {
@@ -1489,10 +1500,6 @@ quick-add-modal .u-colour-page .product__info-container > .product__view-details
 
 .u-colour-page .u-option-card__input:checked + .u-option-card {
   box-shadow: inset 0 0 0 2px var(--u-ink);
-}
-
-.u-colour-page .u-buy-bar .quantity {
-  border: 1px solid var(--u-line-strong);
 }
 
 @media screen and (min-width: 750px) {
@@ -2258,13 +2265,6 @@ html body .cart-item__totals .price {
 
 html body .cart-item .quantity {
   min-height: 48px;
-  border: 2px solid var(--u-ink);
-  border-radius: var(--u-radius-s);
-}
-
-html body .cart-item .quantity::before,
-html body .cart-item .quantity::after {
-  display: none;
 }
 
 html body .cart-item .quantity__button {

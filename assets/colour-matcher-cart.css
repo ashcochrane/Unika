@@ -46,13 +46,79 @@ html body .colour-matcher-add[data-state='unstocked']:disabled {
   width: 30px;
 }
 
-div.dt-container .dt-search input.u-input {
-  width: min(320px, 100%);
-  margin-left: 0;
+/* Above the table: what to look for, then how many rows to show. */
+.colour-matcher-wrapper div.dt-container .dt-layout-cell:has(.dt-search) {
+  flex: 1;
 }
 
-div.dt-container .dt-length select.u-input {
-  margin-right: 6px;
+div.dt-container .dt-search {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+}
+
+div.dt-container .dt-search svg {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 14px;
+  color: var(--u-ink);
+  pointer-events: none;
+}
+
+html body div.dt-container .dt-search input.u-input {
+  width: 100%;
+  margin: 0;
+  padding-left: 44px;
+}
+
+.colour-matcher-wrapper div.dt-container :is(.dt-length, .dt-info) {
+  color: var(--u-muted);
+  font-size: 1.6rem;
+}
+
+.colour-matcher-wrapper div.dt-container .dt-length {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html body div.dt-container .dt-length select.u-input {
+  width: 72px;
+  height: 44px;
+  padding: 0 28px 0 12px;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%231a1c22' stroke-linecap='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 10px 6px;
+  font-size: 1.6rem;
+}
+
+/* Under it: where the buyer is in the list, and the other pages. */
+.colour-matcher-wrapper div.dt-container .dt-paging .dt-paging-button {
+  margin: 0;
+  padding: 0 10px;
+  border-radius: var(--u-radius-s);
+  color: var(--u-ink) !important;
+  font-family: var(--font-body-family);
+  font-size: 1.6rem;
+}
+
+.colour-matcher-wrapper div.dt-container .dt-paging .dt-paging-button:not(.current, .disabled):hover {
+  border-color: transparent;
+  background: var(--u-surface);
+}
+
+.colour-matcher-wrapper div.dt-container .dt-paging .dt-paging-button:is(.current, .current:hover) {
+  border-color: var(--u-ink);
+  background: var(--u-ground);
+  font-weight: 700;
+}
+
+.colour-matcher-wrapper div.dt-container .dt-paging .dt-paging-button:focus-visible {
+  outline: 3px solid var(--u-ink);
+  outline-offset: 2px;
 }
 
 /* In the Order column of a colour this buyer cannot add. */
@@ -92,23 +158,32 @@ div.dt-container .dt-length select.u-input {
   overflow-x: auto;
 }
 
-/* While more columns sit off to the right, the
-   right edge fades out so the table reads as scrollable. assets/colour-matcher-cart.js
-   sets data-u-more, and clears it once the table is scrolled to its end. */
+/* While more columns sit off to the right, the right edge fades out so the
+   table reads as scrollable. assets/colour-matcher-cart.js sets data-u-more, and
+   clears it once the table is scrolled to its end. */
 .colour-matcher-wrapper div.dt-container div.dt-layout-row.dt-layout-table div.dt-layout-cell[data-u-more] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
 
+/* Where DataTables stacks its controls: the search fills the line, and the
+   pages alone are enough to get about. */
 @media screen and (max-width: 767px) {
-  .colour-matcher-wrapper div.dt-container :is(.dt-length, .dt-search) {
+  .colour-matcher-wrapper div.dt-container .dt-search {
+    max-width: none;
+  }
+
+  .colour-matcher-wrapper div.dt-container .dt-length {
+    display: none;
+  }
+
+  .colour-matcher-wrapper div.dt-container .dt-info {
     text-align: left;
   }
 
-  .colour-matcher-wrapper div.dt-container .dt-search input.u-input {
-    display: block;
-    width: 100%;
-    margin-top: 4px;
+  .colour-matcher-wrapper div.dt-container .dt-paging {
+    margin-inline: -10px;
+    text-align: left;
   }
 }
 
@@ -120,8 +195,25 @@ div.dt-container .dt-length select.u-input {
     display: block;
   }
 
-  #colour-matcher-table thead {
-    display: none;
+  /* Out of sight, still there for a screen reader. Its headings sort, so they
+     come into view when one is reached with Tab. */
+  #colour-matcher-table thead:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The one swatch a card shows keeps its heading. */
+  #colour-matcher-table thead th:nth-child(5) {
+    display: block;
+  }
+
+  #colour-matcher-table thead:focus-within,
+  #colour-matcher-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
   }
 
   #colour-matcher-table tbody tr {
@@ -148,7 +240,7 @@ div.dt-container .dt-length select.u-input {
   }
 
   #colour-matcher-table tbody .hide-on-mobile:not(.u-matcher-colorfill-chip),
-  #colour-matcher-table tbody td:empty {
+  #colour-matcher-table tbody td:empty:not([data-label]) {
     display: none;
   }
 
@@ -208,6 +300,17 @@ div.dt-container .dt-length select.u-input {
     content: ' In stock';
   }
 
+  /* Plain to the eye from where they stand, so only a screen reader is told. */
+  #colour-matcher-table :is(.u-matcher-name, .u-matcher-brand, td:empty)[data-label]::before {
+    content: attr(data-label) ' ';
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* The cell gives way to its button and, under the whole card, the reason. */
   #colour-matcher-table .colour-matcher-order-col {
     display: contents;
@@ -225,11 +328,5 @@ div.dt-container .dt-length select.u-input {
   #colour-matcher-table .colour-matcher-message {
     grid-row: 5;
     grid-column: 2 / -1;
-  }
-
-  /* All the page numbers fit on one line. */
-  .colour-matcher-wrapper div.dt-container .dt-paging .dt-paging-button {
-    margin: 0;
-    padding: 0 8px;
   }
 }
