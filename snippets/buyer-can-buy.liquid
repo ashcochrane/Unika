@@ -1,4 +1,4 @@
-{% comment %}
+{%- comment -%}
   Outputs "true" when a ColorFill colour has a variant in stock that this buyer
   may add (snippets/buyer-colour-state.liquid), so product.available alone does
   not decide it: a colour with only Singles left is sold out to an AU trade buyer.
@@ -9,7 +9,7 @@
   Usage:
   {%- capture can_buy -%}{%- render 'buyer-can-buy', product: product -%}{%- endcapture -%}
   {%- if can_buy contains 'true' -%} … {%- endif -%}
-{% endcomment %}
+{%- endcomment -%}
 {%- capture colour_state -%}{%- render 'buyer-colour-state', product: product -%}{%- endcapture -%}
 {%- assign state = colour_state | strip | split: '|' | first -%}
 {%- if state != 'out' -%}true{%- endif -%}

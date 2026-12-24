@@ -1,4 +1,4 @@
-{% comment %}
+{%- comment -%}
   Whether a colour (ColorFill, TopSeal) can be had by this buyer, and what an
   Add adds. The one answer behind "in stock" on every page: the home fan, strip
   and results (through snippets/variant-code-map), the range pages, the colour
@@ -30,7 +30,7 @@
   Usage:
   {%- capture colour_state -%}{%- render 'buyer-colour-state', product: product -%}{%- endcapture -%}
   {%- assign colour_state = colour_state | strip | split: '|' -%}
-{% endcomment %}
+{%- endcomment -%}
 {%- capture may_add -%}{%- render 'buyer-variants', product: product -%}{%- endcapture -%}
 {%- capture au_trade -%}{%- render 'au-trade-buyer' -%}{%- endcapture -%}
 {%- liquid
