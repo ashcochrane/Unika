@@ -3941,11 +3941,11 @@ html body quick-order-list-remove-button .button {
 /* A control reached with Tab stops clear of the header, and on the order pad
    of the total under it. */
 .u-product-section :is(a, button, input, select),
-.order-pad__qty {
+.order-pad__table :is(a, input) {
   scroll-margin-top: calc(var(--header-height, 0px) + 24px);
 }
 
-.order-pad__qty {
+.order-pad__table :is(a, input) {
   scroll-margin-bottom: 120px;
 }
 
