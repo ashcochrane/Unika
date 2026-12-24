@@ -50,28 +50,9 @@
   // Keep the header's cart count in step after an Add, on any page with Add buttons.
   // Registered before the variant-map check: the colour range page has no map
   // and dispatches colour-matcher:added from assets/colour-range.js.
-  function refreshCartCount() {
-    const bubble = document.getElementById('cart-icon-bubble');
-    if (!bubble) return;
-    const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-    fetch(root + '?sections=cart-icon-bubble')
-      .then(function (response) {
-        if (!response.ok) throw new Error('cart-icon-bubble section returned ' + response.status);
-        return response.json();
-      })
-      .then(function (sections) {
-        const html = sections && sections['cart-icon-bubble'];
-        if (!html) return;
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        const fresh = doc.querySelector('.shopify-section');
-        if (fresh) bubble.innerHTML = fresh.innerHTML;
-      })
-      .catch(function (error) {
-        console.error('[colour-matcher] cart count refresh failed', error);
-      });
-  }
-
-  document.addEventListener('colour-matcher:added', refreshCartCount);
+  document.addEventListener('colour-matcher:added', function () {
+    window.refreshCartCount(); // assets/global.js
+  });
 
   // Mark the table's scroll box while columns remain off to the right, for the
   // fade edge in colour-matcher-cart.css. DataTables builds and redraws the

@@ -6,6 +6,28 @@ function getFocusableElements(container) {
   );
 }
 
+/* Brings the header's cart count up to date after an add this page made itself.
+   A refused add needs it too: Shopify may have added the part it had in stock. */
+function refreshCartCount() {
+  const bubble = document.getElementById('cart-icon-bubble');
+  if (!bubble) return;
+  const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+  fetch(root + '?sections=cart-icon-bubble')
+    .then((response) => {
+      if (!response.ok) throw new Error('cart-icon-bubble section returned ' + response.status);
+      return response.json();
+    })
+    .then((sections) => {
+      const html = sections && sections['cart-icon-bubble'];
+      if (!html) return;
+      const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('.shopify-section');
+      if (fresh) bubble.innerHTML = fresh.innerHTML;
+    })
+    .catch((error) => {
+      console.error('[cart count] refresh failed', error);
+    });
+}
+
 class SectionId {
   static #separator = '__';
 

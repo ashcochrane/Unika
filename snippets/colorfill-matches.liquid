@@ -39,11 +39,21 @@
       {%- if cf_code != blank -%}
         {%- assign needle = ';' | append: cf_code | append: ';' -%}
         {%- if codes contains needle -%}
+          {%- liquid
+            # Some names already end with their finish: "White Ipanema FG".
+            assign name = laminate.name.value | strip
+            assign finish = laminate.finish.value | strip
+            assign name_end = name | split: ' ' | last | downcase
+            assign finish_key = finish | downcase
+            if name_end == finish_key
+              assign finish = ''
+            endif
+          -%}
           <li class="u-match" data-laminate-match>
             <span>
-              <strong>{{ laminate.name.value | escape }}</strong>
-              {%- if laminate.finish.value != blank %}
-                <span class="u-match__finish">{{ laminate.finish.value | escape }}</span>
+              <strong>{{ name | escape }}</strong>
+              {%- if finish != blank %}
+                <span class="u-match__finish">{{ finish | escape }}</span>
               {%- endif -%}
             </span>
             <span class="u-match__where">

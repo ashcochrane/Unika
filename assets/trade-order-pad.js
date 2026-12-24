@@ -236,6 +236,7 @@
       })
       .catch(function (error) {
         showError(error.message);
+        window.refreshCartCount(); // assets/global.js: part of the order may be in the cart
         submitButton.disabled = false;
         submitButton.removeAttribute('aria-busy');
       });

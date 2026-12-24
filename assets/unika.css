@@ -551,8 +551,9 @@ product-info.u-product-section {
   font-size: 1.5rem;
 }
 
+/* A phone shows only the step above; without one, Home is that step. */
 @media screen and (max-width: 749px) {
-  .u-crumbs__home {
+  .u-crumbs:has(a:not(.u-crumbs__home)) .u-crumbs__home {
     display: none;
   }
 }
@@ -627,6 +628,7 @@ product-info.u-product-section {
 
 html body .u-product-section .u-product__title {
   margin: 0;
+  text-wrap: balance;
   font-weight: 800 !important; /* templates' custom CSS sets h1 bold */
   font-size: 2.8rem;
   line-height: 1.12;
@@ -929,6 +931,15 @@ html body .u-product-section .u-product__title {
 
 .u-buy-bar__total {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A narrow buy column has no room for the stepper beside "Add to cart" and its
+   total, which would break in two. */
+@media screen and (min-width: 750px) and (max-width: 989px) {
+  .u-buy-bar .product-form__buttons {
+    flex-basis: 100%;
+  }
 }
 
 .product-form__submit[disabled]:not(.u-buy-bar__submit--add) .u-buy-bar__total {
@@ -2020,6 +2031,15 @@ html body .u-colour-page .u-finish__heading {
 .u-details__description {
   max-width: 38em;
   color: var(--u-muted);
+}
+
+/* Descriptions pasted into the store bring their own font, size and colour. */
+.u-details__description [style] {
+  background: none !important;
+  color: inherit !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
 }
 
 .u-details__doc-heading {

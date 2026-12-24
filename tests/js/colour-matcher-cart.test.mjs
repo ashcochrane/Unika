@@ -127,6 +127,7 @@ function page(variants) {
   };
   const window = {
     UnikaColour: load('unika-colour.js'),
+    refreshCartCount() {}, // assets/global.js
     addEventListener() {},
     setTimeout(handler, ms) {
       timers.push({ at: now + ms, handler });

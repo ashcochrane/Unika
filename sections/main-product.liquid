@@ -88,9 +88,10 @@
 
   {%- liquid
     # Colour names lead the crumbs and the title: "ColorFill – Light Stone" is
-    # Light Stone in the crumbs and "ColorFill Light Stone" as the title.
+    # Light Stone in the crumbs and "ColorFill Light Stone" as the title. Other
+    # titles drop their spaced hyphen, which would end a line of the heading.
     assign u_crumb_name = product.title
-    assign u_page_title = product.title
+    assign u_page_title = product.title | replace: ' - ', ' '
     assign u_crumb_collection = collection
     if u_is_colour
       assign u_crumb_name = product.title | split: '–' | last | split: ' - ' | last | split: ' (' | first | strip
